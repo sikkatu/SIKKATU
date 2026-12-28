@@ -1,0 +1,418 @@
+{
+  "$defs": {
+    "src": {
+      "description": "document:page:table (d1:25:2-1.3), or owner for what a person gave",
+      "pattern": "^(owner|d[1-9][0-9]*:[1-9][0-9]*(:.*)?)$",
+      "type": "string"
+    },
+    "value": {
+      "additionalProperties": false,
+      "properties": {
+        "also": {
+          "items": {
+            "$ref": "#/$defs/src"
+          },
+          "type": "array"
+        },
+        "q": {
+          "maxLength": 120,
+          "type": "string"
+        },
+        "src": {
+          "$ref": "#/$defs/src"
+        },
+        "v": true,
+        "when": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "v",
+        "src"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/sikkatu/SIKKATU/schema/vendor-vent.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "confirmed": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "flow": {
+      "description": "Flow at pressure",
+      "items": {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "pa"
+            ]
+          }
+        ],
+        "properties": {
+          "m3h": {
+            "$ref": "#/$defs/value",
+            "description": "Flow, m³/h",
+            "properties": {
+              "v": {
+                "maximum": 5000,
+                "minimum": 1,
+                "type": "number"
+              }
+            }
+          },
+          "pa": {
+            "$ref": "#/$defs/value",
+            "description": "Pressure, Pa",
+            "properties": {
+              "v": {
+                "maximum": 1000,
+                "minimum": 0.5,
+                "type": "number"
+              }
+            }
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "history": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "now": true,
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "was": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "was",
+          "now",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "items": {
+      "description": "Devices",
+      "items": {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "model"
+            ]
+          }
+        ],
+        "properties": {
+          "air_c": {
+            "additionalProperties": false,
+            "description": "Air temperature in use, °C",
+            "minProperties": 1,
+            "properties": {
+              "max": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "maximum": 90,
+                    "minimum": -70,
+                    "type": "number"
+                  }
+                }
+              },
+              "min": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "maximum": 90,
+                    "minimum": -70,
+                    "type": "number"
+                  }
+                }
+              },
+              "nom": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "maximum": 90,
+                    "minimum": -70,
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "type": "object"
+          },
+          "damping_db": {
+            "$ref": "#/$defs/value",
+            "description": "Noise from outdoors reduced by, dB(A)",
+            "properties": {
+              "v": {
+                "maximum": 80,
+                "minimum": 5,
+                "type": "number"
+              }
+            }
+          },
+          "duct_mm": {
+            "$ref": "#/$defs/value",
+            "description": "Diameter of the duct, mm",
+            "properties": {
+              "v": {
+                "maximum": 500,
+                "minimum": 60,
+                "type": "number"
+              }
+            }
+          },
+          "flow_m3h": {
+            "$ref": "#/$defs/value",
+            "description": "Largest flow, m³/h",
+            "properties": {
+              "v": {
+                "maximum": 5000,
+                "minimum": 3,
+                "type": "number"
+              }
+            }
+          },
+          "house_wall_mm": {
+            "additionalProperties": false,
+            "description": "For a wall this thick, mm",
+            "minProperties": 1,
+            "properties": {
+              "max": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "maximum": 2000,
+                    "minimum": 20,
+                    "type": "number"
+                  }
+                }
+              },
+              "min": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "maximum": 2000,
+                    "minimum": 20,
+                    "type": "number"
+                  }
+                }
+              },
+              "nom": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "maximum": 2000,
+                    "minimum": 20,
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "type": "object"
+          },
+          "model": {
+            "$ref": "#/$defs/value",
+            "description": "Model",
+            "properties": {
+              "v": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          },
+          "power": {
+            "$ref": "#/$defs/value",
+            "description": "Power supply",
+            "properties": {
+              "v": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          },
+          "power_w": {
+            "$ref": "#/$defs/value",
+            "description": "Power input, W",
+            "properties": {
+              "v": {
+                "maximum": 3000,
+                "minimum": 0.5,
+                "type": "number"
+              }
+            }
+          },
+          "size_mm": {
+            "additionalProperties": false,
+            "description": "Dimensions",
+            "minProperties": 1,
+            "properties": {
+              "d": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "type": "number"
+                  }
+                }
+              },
+              "h": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "type": "number"
+                  }
+                }
+              },
+              "w": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "type": "object"
+          },
+          "sort": {
+            "$ref": "#/$defs/value",
+            "description": "What it is",
+            "properties": {
+              "v": {
+                "enum": [
+                  "inlet",
+                  "hood",
+                  "fan"
+                ],
+                "type": "string"
+              }
+            }
+          },
+          "sound_db": {
+            "$ref": "#/$defs/value",
+            "description": "Sound pressure, dB(A)",
+            "properties": {
+              "v": {
+                "maximum": 90,
+                "minimum": 10,
+                "type": "number"
+              }
+            }
+          },
+          "weight_kg": {
+            "$ref": "#/$defs/value",
+            "description": "Weight, kg",
+            "properties": {
+              "v": {
+                "maximum": 200,
+                "minimum": 0.05,
+                "type": "number"
+              }
+            }
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "kind": {
+      "const": "vent"
+    },
+    "maker": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "pack": {
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
+      "type": "string"
+    },
+    "series": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "edition": {
+            "type": "string"
+          },
+          "file": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^d[1-9][0-9]*$",
+            "type": "string"
+          },
+          "pages": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "file",
+          "sha256",
+          "pages"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "confirmed"
+      ]
+    }
+  },
+  "required": [
+    "pack",
+    "kind",
+    "maker",
+    "series",
+    "sources"
+  ],
+  "title": "Sikkatu pack.json, air inlets, fans, hoods",
+  "type": "object"
+}

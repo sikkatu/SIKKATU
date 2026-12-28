@@ -1,0 +1,208 @@
+{
+  "pack": "midea-mi2-g-vrf-indoor",
+  "kind": "vrf-indoor",
+  "status": "confirmed",
+  "maker": "Midea",
+  "series": "MI2-G",
+  "sources": [
+    {"id": "d1", "file": "midea-mi2-g-engineering-data.pdf", "sha256": "dd5a083ebcfd6e7a7a45909ae8e92b690fd8af6264a82000e607c2b6d07547ed", "edition": "201806", "pages": 20}
+  ],
+  "items": [
+    {
+      "model": {"v": "MI2-22GDN1", "src": "d1:2:1.1", "q": "Model | MI2-22GDN1"},
+      "type": {"v": "wall", "src": "d1:2:1.1", "q": "Table 1.1: MI2-22(28,36,45)GDN1 specifications"},
+      "cooling_kw": {"v": 2.2, "src": "d1:2:1.1", "q": "Cooling Capacity kW | 2.2", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 2.4, "src": "d1:2:1.1", "q": "Heating Capacity kW | 2.4", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 28, "src": "d1:2:1.1", "q": "Cooling Power input W | 28", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 28, "src": "d1:2:1.1", "q": "Heating Power input W | 28", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1 phase, 220-240V, 50Hz", "src": "d1:2:1.1", "q": "Power supply | 1 phase, 220-240V, 50Hz"},
+      "airflow_m3h": {"v": [422,411,402,393,380,368,356], "src": "d1:2:1.1", "q": "Air flow rate m³ /h | 422/411/402/393/380/368/356", "when": "Fan motor speed and air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [31,30,30,30,29,29,29], "src": "d1:2:1.1", "q": "Sound pressure level dB(A) | 31/30/30/30/29/ 29/29", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured in a semi-anechoic chamber."},
+      "sound_power_db": {"v": [46,45,45,45,44,44,44], "src": "d1:2:1.1", "q": "Sound power level dB(A) | 46/45/45/45/44/ 44/44"},
+      "size_mm": {"w": {"v": 835, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 835×280×203", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 280, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 835×280×203", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 203, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 835×280×203", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "weight_kg": {"v": 8.4, "src": "d1:2:1.1", "q": "Unit Net/Gross weight kg | 8.4/12.1"},
+      "liquid_mm": {"v": 6.35, "src": "d1:2:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "gas_mm": {"v": 12.7, "src": "d1:2:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "drain_mm": {"v": 16, "src": "d1:2:1.1", "q": "Pipe connections Drain pipe mm | OD Φ16"}
+    },
+    {
+      "model": {"v": "MI2-28GDN1", "src": "d1:2:1.1", "q": "Model | MI2-28GDN1"},
+      "type": {"v": "wall", "src": "d1:2:1.1", "q": "Table 1.1: MI2-22(28,36,45)GDN1 specifications"},
+      "cooling_kw": {"v": 2.8, "src": "d1:2:1.1", "q": "Cooling Capacity kW | 2.8", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 3.2, "src": "d1:2:1.1", "q": "Heating Capacity kW | 3.2", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 28, "src": "d1:2:1.1", "q": "Cooling Power input W | 28", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 28, "src": "d1:2:1.1", "q": "Heating Power input W | 28", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1 phase, 220-240V, 50Hz", "src": "d1:2:1.1", "q": "Power supply | 1 phase, 220-240V, 50Hz"},
+      "airflow_m3h": {"v": [417,402,386,370,353,338,316], "src": "d1:2:1.1", "q": "Air flow rate m³ /h | 417/402/386/370/353/338/316", "when": "Fan motor speed and air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [31,30,30,30,29,29,29], "src": "d1:2:1.1", "q": "Sound pressure level dB(A) | 31/30/30/30/29/ 29/29", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured in a semi-anechoic chamber."},
+      "sound_power_db": {"v": [46,45,45,45,44,44,44], "src": "d1:2:1.1", "q": "Sound power level dB(A) | 46/45/45/45/44/ 44/44"},
+      "size_mm": {"w": {"v": 835, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 835×280×203", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 280, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 835×280×203", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 203, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 835×280×203", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "weight_kg": {"v": 9.5, "src": "d1:2:1.1", "q": "Unit Net/Gross weight kg | 9.5/13.1"},
+      "liquid_mm": {"v": 6.35, "src": "d1:2:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "gas_mm": {"v": 12.7, "src": "d1:2:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "drain_mm": {"v": 16, "src": "d1:2:1.1", "q": "Pipe connections Drain pipe mm | OD Φ16"}
+    },
+    {
+      "model": {"v": "MI2-36GDN1", "src": "d1:2:1.1", "q": "Model | MI2-36GDN1"},
+      "type": {"v": "wall", "src": "d1:2:1.1", "q": "Table 1.1: MI2-22(28,36,45)GDN1 specifications"},
+      "cooling_kw": {"v": 3.6, "src": "d1:2:1.1", "q": "Cooling Capacity kW | 3.6", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 4, "src": "d1:2:1.1", "q": "Heating Capacity kW | 4.0", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 30, "src": "d1:2:1.1", "q": "Cooling Power input W | 30", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 30, "src": "d1:2:1.1", "q": "Heating Power input W | 30", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1 phase, 220-240V, 50Hz", "src": "d1:2:1.1", "q": "Power supply | 1 phase, 220-240V, 50Hz"},
+      "airflow_m3h": {"v": [656,628,591,573,544,515,488], "src": "d1:2:1.1", "q": "Air flow rate m³ /h | 656/628/591/573/544/515/488", "when": "Fan motor speed and air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [33,32,32,31,31,30,30], "src": "d1:2:1.1", "q": "Sound pressure level dB(A) | 33/32/32/31/31/ 30/30", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured in a semi-anechoic chamber."},
+      "sound_power_db": {"v": [48,47,47,46,46,45,45], "src": "d1:2:1.1", "q": "Sound power level dB(A) | 48/47/47/46/46/ 45/45"},
+      "size_mm": {"w": {"v": 990, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 990×315×223", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 315, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 990×315×223", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 223, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 990×315×223", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "weight_kg": {"v": 11.4, "src": "d1:2:1.1", "q": "Unit Net/Gross weight kg | 11.4/15.5"},
+      "liquid_mm": {"v": 6.35, "src": "d1:2:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "gas_mm": {"v": 12.7, "src": "d1:2:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "drain_mm": {"v": 16, "src": "d1:2:1.1", "q": "Pipe connections Drain pipe mm | OD Φ16"}
+    },
+    {
+      "model": {"v": "MI2-45GDN1", "src": "d1:2:1.1", "q": "Model | MI2-45GDN1"},
+      "type": {"v": "wall", "src": "d1:2:1.1", "q": "Table 1.1: MI2-22(28,36,45)GDN1 specifications"},
+      "cooling_kw": {"v": 4.5, "src": "d1:2:1.1", "q": "Cooling Capacity kW | 4.5", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 5, "src": "d1:2:1.1", "q": "Heating Capacity kW | 5.0", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 40, "src": "d1:2:1.1", "q": "Cooling Power input W | 40", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 40, "src": "d1:2:1.1", "q": "Heating Power input W | 40", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1 phase, 220-240V, 50Hz", "src": "d1:2:1.1", "q": "Power supply | 1 phase, 220-240V, 50Hz"},
+      "airflow_m3h": {"v": [594,563,535,507,478,450,424], "src": "d1:2:1.1", "q": "Air flow rate m³ /h | 594/563/535/507/478/450/424", "when": "Fan motor speed and air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [35,34,33,33,32,31,31], "src": "d1:2:1.1", "q": "Sound pressure level dB(A) | 35/34/33/33/32/ 31/31", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured in a semi-anechoic chamber."},
+      "sound_power_db": {"v": [50,49,48,48,47,46,46], "src": "d1:2:1.1", "q": "Sound power level dB(A) | 50/49/48/48/47/ 46/46"},
+      "size_mm": {"w": {"v": 990, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 990×315×223", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 315, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 990×315×223", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 223, "src": "d1:2:1.1", "q": "Unit Net dimensions (WxHxD) mm | 990×315×223", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "weight_kg": {"v": 12.8, "src": "d1:2:1.1", "q": "Unit Net/Gross weight kg | 12.8/16.9"},
+      "liquid_mm": {"v": 6.35, "src": "d1:2:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "gas_mm": {"v": 12.7, "src": "d1:2:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "drain_mm": {"v": 16, "src": "d1:2:1.1", "q": "Pipe connections Drain pipe mm | OD Φ16"}
+    },
+    {
+      "model": {"v": "MI2-56GDN1", "src": "d1:3:1.2", "q": "Model | MI2-56GDN1"},
+      "type": {"v": "wall", "src": "d1:3:1.2", "q": "Table 1.2: MI2-56(71,80,90)GDN1 specifications"},
+      "cooling_kw": {"v": 5.6, "src": "d1:3:1.2", "q": "Cooling Capacity kW | 5.6", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 6.3, "src": "d1:3:1.2", "q": "Heating Capacity kW | 6.3", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 45, "src": "d1:3:1.2", "q": "Cooling Power input W | 45", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 45, "src": "d1:3:1.2", "q": "Heating Power input W | 45", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1 phase, 220-240V, 50Hz", "src": "d1:3:1.2", "q": "Power supply | 1 phase, 220-240V, 50Hz"},
+      "airflow_m3h": {"v": [747,713,685,648,613,578,547], "src": "d1:3:1.2", "q": "Air flow rate m³ /h | 747/713/685/648/613/578/547", "when": "Fan motor speed and air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [38,37,36,36,35,34,34], "src": "d1:3:1.2", "q": "Sound pressure level dB(A) | 38/37/36/36/35/34/34", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured in a semi-anechoic chamber."},
+      "sound_power_db": {"v": [53,52,51,51,50,49,49], "src": "d1:3:1.2", "q": "Sound power level dB(A) | 53/52/51/51/50/49/49"},
+      "size_mm": {"w": {"v": 990, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 990×315×223", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 315, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 990×315×223", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 223, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 990×315×223", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "weight_kg": {"v": 12.8, "src": "d1:3:1.2", "q": "Unit Net/Gross weight kg | 12.8/16.9"},
+      "liquid_mm": {"v": 9.53, "src": "d1:3:1.2", "q": "Pipe connections Liquid/Gas pipe mm | Ф9.53/Ф15.9"},
+      "gas_mm": {"v": 15.9, "src": "d1:3:1.2", "q": "Pipe connections Liquid/Gas pipe mm | Ф9.53/Ф15.9"},
+      "drain_mm": {"v": 16, "src": "d1:3:1.2", "q": "Pipe connections Drain pipe mm | OD Φ16"}
+    },
+    {
+      "model": {"v": "MI2-71GDN1", "src": "d1:3:1.2", "q": "Model | MI2-71GDN1"},
+      "type": {"v": "wall", "src": "d1:3:1.2", "q": "Table 1.2: MI2-56(71,80,90)GDN1 specifications"},
+      "cooling_kw": {"v": 7.1, "src": "d1:3:1.2", "q": "Cooling Capacity kW | 7.1", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 8, "src": "d1:3:1.2", "q": "Heating Capacity kW | 8.0", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 55, "src": "d1:3:1.2", "q": "Cooling Power input W | 55", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 55, "src": "d1:3:1.2", "q": "Heating Power input W | 55", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1 phase, 220-240V, 50Hz", "src": "d1:3:1.2", "q": "Power supply | 1 phase, 220-240V, 50Hz"},
+      "airflow_m3h": {"v": [1195,1130,1065,1005,940,875,809], "src": "d1:3:1.2", "q": "Air flow rate m³ /h | 1195/1130/1065/ 1005/940/875/809", "when": "Fan motor speed and air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [44,43,42,39,38,37,36], "src": "d1:3:1.2", "q": "Sound pressure level dB(A) | 44/43/42/39/38/37/36", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured in a semi-anechoic chamber."},
+      "sound_power_db": {"v": [59,58,57,54,53,52,51], "src": "d1:3:1.2", "q": "Sound power level dB(A) | 59/58/57/54/53/52/51"},
+      "size_mm": {"w": {"v": 1194, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 1194×343×262", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 343, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 1194×343×262", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 262, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 1194×343×262", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "weight_kg": {"v": 17, "src": "d1:3:1.2", "q": "Unit Net/Gross weight kg | 17.0/22.4"},
+      "liquid_mm": {"v": 9.53, "src": "d1:3:1.2", "q": "Pipe connections Liquid/Gas pipe mm | Ф9.53/Ф15.9"},
+      "gas_mm": {"v": 15.9, "src": "d1:3:1.2", "q": "Pipe connections Liquid/Gas pipe mm | Ф9.53/Ф15.9"},
+      "drain_mm": {"v": 16, "src": "d1:3:1.2", "q": "Pipe connections Drain pipe mm | OD Φ16"}
+    },
+    {
+      "model": {"v": "MI2-80GDN1", "src": "d1:3:1.2", "q": "Model | MI2-80GDN1"},
+      "type": {"v": "wall", "src": "d1:3:1.2", "q": "Table 1.2: MI2-56(71,80,90)GDN1 specifications"},
+      "cooling_kw": {"v": 8, "src": "d1:3:1.2", "q": "Cooling Capacity kW | 8.0", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 9, "src": "d1:3:1.2", "q": "Heating Capacity kW | 9.0", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 55, "src": "d1:3:1.2", "q": "Cooling Power input W | 55", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 55, "src": "d1:3:1.2", "q": "Heating Power input W | 55", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1 phase, 220-240V, 50Hz", "src": "d1:3:1.2", "q": "Power supply | 1 phase, 220-240V, 50Hz"},
+      "airflow_m3h": {"v": [1195,1130,1065,1005,940,875,809], "src": "d1:3:1.2", "q": "Air flow rate m³ /h | 1195/1130/1065/ 1005/940/875/809", "when": "Fan motor speed and air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [44,43,42,39,38,37,36], "src": "d1:3:1.2", "q": "Sound pressure level dB(A) | 44/43/42/39/38/37/36", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured in a semi-anechoic chamber."},
+      "sound_power_db": {"v": [59,58,57,54,53,52,51], "src": "d1:3:1.2", "q": "Sound power level dB(A) | 59/58/57/54/53/52/51"},
+      "size_mm": {"w": {"v": 1194, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 1194×343×262", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 343, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 1194×343×262", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 262, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 1194×343×262", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "weight_kg": {"v": 17, "src": "d1:3:1.2", "q": "Unit Net/Gross weight kg | 17.0/22.4"},
+      "liquid_mm": {"v": 9.53, "src": "d1:3:1.2", "q": "Pipe connections Liquid/Gas pipe mm | Ф9.53/Ф15.9"},
+      "gas_mm": {"v": 15.9, "src": "d1:3:1.2", "q": "Pipe connections Liquid/Gas pipe mm | Ф9.53/Ф15.9"},
+      "drain_mm": {"v": 16, "src": "d1:3:1.2", "q": "Pipe connections Drain pipe mm | OD Φ16"}
+    },
+    {
+      "model": {"v": "MI2-90GDN1", "src": "d1:3:1.2", "q": "Model | MI2-90GDN1"},
+      "type": {"v": "wall", "src": "d1:3:1.2", "q": "Table 1.2: MI2-56(71,80,90)GDN1 specifications"},
+      "cooling_kw": {"v": 9, "src": "d1:3:1.2", "q": "Cooling Capacity kW | 9.0", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 10, "src": "d1:3:1.2", "q": "Heating Capacity kW | 10.0", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 82, "src": "d1:3:1.2", "q": "Cooling Power input W | 82", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 82, "src": "d1:3:1.2", "q": "Heating Power input W | 82", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1 phase, 220-240V, 50Hz", "src": "d1:3:1.2", "q": "Power supply | 1 phase, 220-240V, 50Hz"},
+      "airflow_m3h": {"v": [1421,1300,1125,1067,1005,934,867], "src": "d1:3:1.2", "q": "Air flow rate m³ /h | 1421/1300/1125/ 1067/1005/934/867", "when": "Fan motor speed and air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [48,46,45,43,41,40,38], "src": "d1:3:1.2", "q": "Sound pressure level dB(A) | 48/46/45/43/41/40/38", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured in a semi-anechoic chamber."},
+      "sound_power_db": {"v": [63,61,60,58,56,55,53], "src": "d1:3:1.2", "q": "Sound power level dB(A) | 63/61/60/58/56/55/53"},
+      "size_mm": {"w": {"v": 1194, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 1194×343×262", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 343, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 1194×343×262", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 262, "src": "d1:3:1.2", "q": "Unit Net dimensions (WxHxD) mm | 1194×343×262", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "weight_kg": {"v": 17, "src": "d1:3:1.2", "q": "Unit Net/Gross weight kg | 17.0/22.4"},
+      "liquid_mm": {"v": 9.53, "src": "d1:3:1.2", "q": "Pipe connections Liquid/Gas pipe mm | Ф9.53/Ф15.9"},
+      "gas_mm": {"v": 15.9, "src": "d1:3:1.2", "q": "Pipe connections Liquid/Gas pipe mm | Ф9.53/Ф15.9"},
+      "drain_mm": {"v": 16, "src": "d1:3:1.2", "q": "Pipe connections Drain pipe mm | OD Φ16"}
+    }
+  ],
+  "cooling": [
+    {
+      "size_kw": {"v": 2.2, "src": "d1:10:6.1", "q": "Capacity (kW) | 2.2"},
+      "out_c": {"v": [10,12,14,16,18,20,21,23,25,27,29,31,33,35,37,39,42,44,46], "src": "d1:10:6.1", "q": "Outdoor air temperature (°C DB)"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:10:6.1", "q": "Table 6.1: Wall mounted cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "tc_kw": {"v": [[1.5,1.8,2.1,2.2,2.3,2.6,2.9],[1.5,1.8,2.1,2.2,2.3,2.6,2.8],[1.5,1.8,2.1,2.2,2.3,2.6,2.8],[1.5,1.8,2.1,2.2,2.3,2.6,2.8],[1.5,1.8,2.1,2.2,2.3,2.6,2.8],[1.5,1.8,2.1,2.2,2.3,2.6,2.7],[1.5,1.8,2.1,2.2,2.3,2.6,2.7],[1.5,1.8,2.1,2.2,2.3,2.5,2.7],[1.5,1.8,2.1,2.2,2.3,2.5,2.6],[1.5,1.8,2.1,2.2,2.3,2.5,2.6],[1.5,1.8,2.1,2.2,2.3,2.4,2.5],[1.5,1.8,2.1,2.2,2.3,2.4,2.5],[1.5,1.8,2.1,2.2,2.3,2.4,2.4],[1.5,1.8,2.1,2.2,2.3,2.3,2.4],[1.5,1.8,2.1,2.2,2.3,2.3,2.3],[1.5,1.8,2.1,2.2,2.2,2.3,2.3],[1.5,1.8,2.1,2.2,2.2,2.3,2.3],[1.5,1.8,2.1,2.2,2.2,2.3,2.3],[1.5,1.8,2.1,2.2,2.2,2.3,2.3]], "src": "d1:10:6.1", "q": "Table 6.1: Wall mounted cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "sc_kw": {"v": [[1.3,1.4,1.5,1.5,1.6,1.6,1.5],[1.3,1.4,1.5,1.5,1.6,1.6,1.5],[1.3,1.4,1.5,1.5,1.6,1.6,1.5],[1.3,1.4,1.5,1.5,1.6,1.6,1.5],[1.3,1.4,1.5,1.5,1.6,1.6,1.4],[1.3,1.4,1.5,1.5,1.6,1.6,1.4],[1.3,1.4,1.5,1.5,1.6,1.6,1.4],[1.3,1.4,1.5,1.5,1.6,1.5,1.4],[1.3,1.4,1.5,1.5,1.6,1.5,1.4],[1.3,1.4,1.5,1.5,1.6,1.5,1.4],[1.3,1.4,1.5,1.5,1.6,1.4,1.4],[1.3,1.4,1.5,1.5,1.6,1.4,1.4],[1.3,1.4,1.5,1.5,1.6,1.4,1.4],[1.3,1.4,1.5,1.5,1.6,1.3,1.4],[1.3,1.4,1.5,1.5,1.6,1.3,1.4],[1.3,1.4,1.5,1.5,1.5,1.3,1.4],[1.3,1.4,1.5,1.5,1.5,1.3,1.4],[1.3,1.4,1.5,1.5,1.5,1.3,1.4],[1.3,1.4,1.5,1.5,1.5,1.3,1.4]], "src": "d1:10:6.1", "q": "Table 6.1: Wall mounted cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC kW"}
+    },
+    {
+      "size_kw": {"v": 2.8, "src": "d1:10:6.1", "q": "Capacity (kW) | 2.8"},
+      "out_c": {"v": [10,12,14,16,18,20,21,23,25,27,29,31,33,35,37,39,42,44,46], "src": "d1:10:6.1", "q": "Outdoor air temperature (°C DB)"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:10:6.1", "q": "Table 6.1: Wall mounted cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "tc_kw": {"v": [[1.9,2.3,2.6,2.8,3,3.3,3.7],[1.9,2.3,2.6,2.8,3,3.3,3.6],[1.9,2.3,2.6,2.8,3,3.3,3.6],[1.9,2.3,2.6,2.8,3,3.3,3.5],[1.9,2.3,2.6,2.8,3,3.3,3.5],[1.9,2.3,2.6,2.8,3,3.3,3.4],[1.9,2.3,2.6,2.8,3,3.3,3.4],[1.9,2.3,2.6,2.8,3,3.3,3.4],[1.9,2.3,2.6,2.8,3,3.2,3.3],[1.9,2.3,2.6,2.8,3,3.2,3.3],[1.9,2.3,2.6,2.8,3,3.1,3.2],[1.9,2.3,2.6,2.8,3,3.1,3.2],[1.9,2.3,2.6,2.8,3,3.1,3.1],[1.9,2.3,2.6,2.8,2.9,3,3.1],[1.9,2.3,2.6,2.8,2.9,3,3],[1.9,2.3,2.6,2.8,2.9,3,3],[1.9,2.3,2.6,2.8,2.9,3,3],[1.9,2.3,2.6,2.8,2.9,3,3],[1.9,2.3,2.6,2.8,2.9,3,3]], "src": "d1:10:6.1", "q": "Table 6.1: Wall mounted cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "sc_kw": {"v": [[1.6,1.8,1.9,1.9,1.9,2,2],[1.6,1.8,1.9,1.9,1.9,2,2],[1.6,1.8,1.9,1.9,1.9,2,2],[1.6,1.8,1.9,1.9,1.9,2,1.9],[1.6,1.8,1.9,1.9,1.9,2,1.9],[1.6,1.8,1.9,1.9,1.9,2,1.9],[1.6,1.8,1.9,1.9,1.9,2,1.9],[1.6,1.8,1.9,1.9,1.9,2,1.9],[1.6,1.8,1.9,1.9,1.9,1.9,1.9],[1.6,1.8,1.9,1.9,1.9,1.9,1.9],[1.6,1.8,1.9,1.9,1.9,1.8,1.8],[1.6,1.8,1.9,1.9,1.9,1.8,1.7],[1.6,1.8,1.9,1.9,1.9,1.8,1.7],[1.6,1.8,1.9,1.9,1.9,1.8,1.7],[1.6,1.8,1.9,1.9,1.9,1.8,1.7],[1.6,1.8,1.9,1.9,1.9,1.9,1.7],[1.6,1.8,1.9,1.9,1.9,1.9,1.7],[1.6,1.8,1.9,1.9,1.9,1.9,1.7],[1.6,1.8,1.9,1.9,1.9,1.9,1.7]], "src": "d1:10:6.1", "q": "Table 6.1: Wall mounted cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC kW"}
+    },
+    {
+      "size_kw": {"v": 3.6, "src": "d1:11:6.1", "q": "Capacity (kW) | 3.6"},
+      "out_c": {"v": [10,12,14,16,18,20,21,23,25,27,29,31,33,35,37,39,42,44,46], "src": "d1:11:6.1", "q": "Outdoor air temperature (°C DB)"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:11:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "tc_kw": {"v": [[2.5,2.9,3.4,3.6,3.8,4.3,4.7],[2.5,2.9,3.4,3.6,3.8,4.3,4.7],[2.5,2.9,3.4,3.6,3.8,4.3,4.6],[2.5,2.9,3.4,3.6,3.8,4.3,4.5],[2.5,2.9,3.4,3.6,3.8,4.3,4.5],[2.5,2.9,3.4,3.6,3.8,4.3,4.4],[2.5,2.9,3.4,3.6,3.8,4.3,4.4],[2.5,2.9,3.4,3.6,3.8,4.1,4.3],[2.5,2.9,3.4,3.6,3.8,4.1,4.2],[2.5,2.9,3.4,3.6,3.8,4,4.2],[2.5,2.9,3.4,3.6,3.8,4,4.1],[2.5,2.9,3.4,3.6,3.8,4.2,4.1],[2.5,2.9,3.4,3.6,3.8,4.2,3.9],[2.5,2.9,3.4,3.6,3.8,4.2,3.9],[2.5,2.9,3.4,3.6,3.7,3.8,3.9],[2.5,2.9,3.4,3.6,3.7,3.8,3.8],[2.5,2.9,3.4,3.6,3.7,3.8,3.8],[2.5,2.9,3.4,3.6,3.7,3.8,3.8],[2.5,2.9,3.4,3.6,3.7,3.8,3.8]], "src": "d1:11:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "sc_kw": {"v": [[1.9,2.1,2.3,2.4,2.5,2.4,2.5],[1.9,2.1,2.3,2.4,2.5,2.4,2.5],[1.9,2.1,2.3,2.4,2.5,2.4,2.4],[1.9,2.1,2.3,2.4,2.5,2.4,2.4],[1.9,2.1,2.3,2.4,2.5,2.4,2.4],[1.9,2.1,2.3,2.4,2.5,2.4,2.3],[1.9,2.1,2.3,2.4,2.5,2.4,2.3],[1.9,2.1,2.3,2.4,2.5,2.3,2.2],[1.9,2.1,2.3,2.4,2.5,2.3,2.2],[1.9,2.1,2.3,2.4,2.5,2.2,2.2],[1.9,2.1,2.3,2.4,2.5,2.2,2.2],[1.9,2.1,2.3,2.4,2.5,2.6,2.2],[1.9,2.1,2.3,2.4,2.5,2.6,2.1],[1.9,2.1,2.3,2.4,2.5,2.6,2.1],[1.9,2.1,2.3,2.4,2.4,2.3,2.1],[1.9,2.1,2.3,2.4,2.4,2.3,2.1],[1.9,2.1,2.3,2.4,2.4,2.3,2.1],[1.9,2.1,2.3,2.4,2.4,2.3,2.1],[1.9,2.1,2.3,2.4,2.4,2.3,2.1]], "src": "d1:11:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"}
+    },
+    {
+      "size_kw": {"v": 4.5, "src": "d1:11:6.1", "q": "Capacity (kW) | 4.5"},
+      "out_c": {"v": [10,12,14,16,18,20,21,23,25,27,29,31,33,35,37,39,42,44,46], "src": "d1:11:6.1", "q": "Outdoor air temperature (°C DB)"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:11:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "tc_kw": {"v": [[3.1,3.7,4.2,4.5,4.8,5.3,5.9],[3.1,3.7,4.2,4.5,4.8,5.3,5.9],[3.1,3.7,4.2,4.5,4.8,5.3,5.8],[3.1,3.7,4.2,4.5,4.8,5.3,5.6],[3.1,3.7,4.2,4.5,4.8,5.3,5.7],[3.1,3.7,4.2,4.5,4.8,5.3,5.7],[3.1,3.7,4.2,4.5,4.8,5.3,5.6],[3.1,3.7,4.2,4.5,4.8,5.3,5.5],[3.1,3.7,4.2,4.5,4.8,5.2,5.4],[3.1,3.7,4.2,4.5,4.8,5.1,5.2],[3.1,3.7,4.2,4.5,4.8,5.1,5.2],[3.1,3.7,4.2,4.5,4.8,5,5.1],[3.1,3.7,4.2,4.5,4.8,4.9,5.1],[3.1,3.7,4.2,4.5,4.8,4.8,5],[3.1,3.7,4.2,4.5,4.8,4.8,4.9],[3.1,3.7,4.2,4.5,4.6,4.7,4.8],[3.1,3.7,4.2,4.5,4.6,4.7,4.8],[3.1,3.7,4.2,4.5,4.6,4.7,4.8],[3.1,3.7,4.2,4.5,4.6,4.7,4.8]], "src": "d1:11:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "sc_kw": {"v": [[2.4,2.6,2.8,2.9,3,3.4,3],[2.4,2.6,2.8,2.9,3,3.4,3],[2.4,2.6,2.8,2.9,3,3.4,3],[2.4,2.6,2.8,2.9,3,3.4,2.9],[2.4,2.6,2.8,2.9,3,3.4,3],[2.4,2.6,2.8,2.9,3,3.4,3],[2.4,2.6,2.8,2.9,3,3.4,3],[2.4,2.6,2.8,2.9,3,3.4,3],[2.4,2.6,2.8,2.9,3,3,2.9],[2.4,2.6,2.8,2.9,3,3,2.8],[2.4,2.6,2.8,2.9,3,2.9,2.8],[2.4,2.6,2.8,2.9,3,2.9,2.7],[2.4,2.6,2.8,2.9,3,2.8,2.7],[2.4,2.6,2.8,2.9,3,2.8,2.7],[2.4,2.6,2.8,2.9,3,2.9,2.6],[2.4,2.6,2.8,2.9,2.8,2.8,2.6],[2.4,2.6,2.8,2.9,2.8,2.8,2.6],[2.4,2.6,2.8,2.9,2.8,2.8,2.6],[2.4,2.6,2.8,2.9,2.8,3.1,2.6]], "src": "d1:11:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"}
+    },
+    {
+      "size_kw": {"v": 5.6, "src": "d1:12:6.1", "q": "Capacity (kW) | 5.6"},
+      "out_c": {"v": [10,12,14,16,18,20,21,23,25,27,29,31,33,35,37,39,42,44,46], "src": "d1:12:6.1", "q": "Outdoor air temperature (°C DB)"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:12:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "tc_kw": {"v": [[3.9,4.6,5.3,5.6,5.9,6.6,7.3],[3.9,4.6,5.3,5.6,5.9,6.6,7.2],[3.9,4.6,5.3,5.6,5.9,6.6,7.1],[3.9,4.6,5.3,5.6,5.9,6.6,7],[3.9,4.6,5.3,5.6,5.9,6.6,6.8],[3.9,4.6,5.3,5.6,5.9,6.6,6.7],[3.9,4.6,5.3,5.6,5.9,6.6,6.6],[3.9,4.6,5.3,5.6,5.9,6.6,6.6],[3.9,4.6,5.3,5.6,5.9,6.6,6.5],[3.9,4.6,5.3,5.6,5.9,6.4,6.4],[3.9,4.6,5.3,5.6,5.9,6.3,6.4],[3.9,4.6,5.3,5.6,5.9,6.2,6.2],[3.9,4.6,5.3,5.6,5.9,6.2,6.2],[3.9,4.6,5.3,5.6,5.9,6,6],[3.9,4.6,5.3,5.6,5.9,5.9,6],[3.9,4.6,5.3,5.6,5.7,5.8,6],[3.9,4.6,5.3,5.6,5.7,5.8,6],[3.9,4.6,5.3,5.6,5.7,5.8,6],[3.9,4.6,5.3,5.6,5.7,5.8,6]], "src": "d1:12:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "sc_kw": {"v": [[2.7,3,3.3,3.4,3.5,3.6,3.5],[2.7,3,3.3,3.4,3.5,3.6,3.5],[2.7,3,3.3,3.4,3.5,3.6,3.5],[2.7,3,3.3,3.4,3.5,3.6,3.4],[2.7,3,3.3,3.4,3.5,3.6,3.4],[2.7,3,3.3,3.4,3.5,3.6,3.3],[2.7,3,3.3,3.4,3.5,3.6,3.3],[2.7,3,3.3,3.4,3.5,3.6,3.3],[2.7,3,3.3,3.4,3.5,3.6,3.2],[2.7,3,3.3,3.4,3.5,3.5,3.2],[2.7,3,3.3,3.4,3.5,3.5,3.3],[2.7,3,3.3,3.4,3.5,3.4,3.2],[2.7,3,3.3,3.4,3.5,3.4,3.2],[2.7,3,3.3,3.4,3.5,3.3,3.1],[2.7,3,3.3,3.4,3.5,3.2,3.1],[2.7,3,3.3,3.4,3.4,3.2,3.1],[2.7,3,3.3,3.4,3.4,3.2,3.1],[2.7,3,3.3,3.4,3.4,3.2,3.1],[2.7,3,3.3,3.4,3.7,3.2,3.1]], "src": "d1:12:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"}
+    },
+    {
+      "size_kw": {"v": 7.1, "src": "d1:12:6.1", "q": "Capacity (kW) | 7.1"},
+      "out_c": {"v": [10,12,14,16,18,20,21,23,25,27,29,31,33,35,37,39,42,44,46], "src": "d1:12:6.1", "q": "Outdoor air temperature (°C DB)"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:12:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "tc_kw": {"v": [[4.9,5.8,6.7,7.1,7.5,8.4,9.2],[4.9,5.8,6.7,7.1,7.5,8.4,9.1],[4.9,5.8,6.7,7.1,7.5,8.4,9],[4.9,5.8,6.7,7.1,7.5,8.4,8.9],[4.9,5.8,6.7,7.1,7.5,8.4,8.7],[4.9,5.8,6.7,7.1,7.5,8.4,8.5],[4.9,5.8,6.7,7.1,7.5,8.4,8.4],[4.9,5.8,6.7,7.1,7.5,8.4,8.3],[4.9,5.8,6.7,7.1,7.5,8.4,8.2],[4.9,5.8,6.7,7.1,7.5,8.1,8.2],[4.9,5.8,6.7,7.1,7.5,8,8.1],[4.9,5.8,6.7,7.1,7.5,7.9,7.8],[4.9,5.8,6.7,7.1,7.5,7.8,7.8],[4.9,5.8,6.7,7.1,7.5,7.6,7.7],[4.9,5.8,6.7,7.1,7.4,7.5,7.6],[4.9,5.8,6.7,7.1,7.2,7.4,7.6],[4.9,5.8,6.7,7.1,7.2,7.4,7.6],[4.9,5.8,6.7,7.1,7.2,7.4,7.6],[4.9,5.8,6.7,7.1,7.2,7.4,7.6]], "src": "d1:12:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "sc_kw": {"v": [[3.6,4,4.3,4.5,4.4,4.5,4.6],[3.6,4,4.3,4.5,4.4,4.5,4.5],[3.6,4,4.3,4.5,4.4,4.5,4.5],[3.6,4,4.3,4.5,4.4,4.5,4.4],[3.6,4,4.3,4.5,4.4,4.5,4.3],[3.6,4,4.3,4.5,4.4,4.5,4.2],[3.6,4,4.3,4.5,4.4,4.5,4.2],[3.6,4,4.3,4.5,4.4,4.5,4.1],[3.6,4,4.3,4.5,4.4,4.5,4.1],[3.6,4,4.3,4.5,4.4,4.3,4.1],[3.6,4,4.3,4.5,4.5,4.3,4.1],[3.6,4,4.3,4.5,4.5,4.3,4],[3.6,4,4.3,4.5,4.5,4.2,4],[3.6,4,4.3,4.5,4.5,4.1,3.9],[3.6,4,4.3,4.5,4.4,4.1,4],[3.6,4,4.3,4.5,4.3,4.1,4],[3.6,4,4.3,4.5,4.3,4.1,4],[3.6,4,4.3,4.5,4.3,4.1,4],[3.6,4,4.3,4.5,4.3,4.1,4]], "src": "d1:12:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"}
+    },
+    {
+      "size_kw": {"v": 8, "src": "d1:13:6.1", "q": "Capacity (kW) | 8.0"},
+      "out_c": {"v": [10,12,14,16,18,20,21,23,25,27,29,31,33,35,37,39,42,44,46], "src": "d1:13:6.1", "q": "Outdoor air temperature (°C DB)"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:13:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "tc_kw": {"v": [[5.5,6.6,7.5,8,8.4,9.4,10.4],[5.5,6.6,7.5,8,8.4,9.4,10.2],[5.5,6.6,7.5,8,8.4,9.4,10.2],[5.5,6.6,7.5,8,8.4,9.4,10],[5.5,6.6,7.5,8,8.4,9.4,9.8],[5.5,6.6,7.5,8,8.4,9.4,9.6],[5.5,6.6,7.5,8,8.4,9.4,9.4],[5.5,6.6,7.5,8,8.4,9.4,9.4],[5.5,6.6,7.5,8,8.4,9.4,9.3],[5.5,6.6,7.5,8,8.4,9.1,9.2],[5.5,6.6,7.5,8,8.4,9,9.1],[5.5,6.6,7.5,8,8.4,8.9,8.8],[5.5,6.6,7.5,8,8.4,8.8,8.8],[5.5,6.6,7.5,8,8.4,8.6,8.6],[5.5,6.6,7.5,8,8.3,8.4,8.6],[5.5,6.6,7.5,8,8.1,8.3,8.6],[5.5,6.6,7.5,8,8.1,8.3,8.6],[5.5,6.6,7.5,8,8.1,8.3,8.6],[5.5,6.6,7.5,8,8.1,8.3,8.6]], "src": "d1:13:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "sc_kw": {"v": [[4.4,4.9,5.3,5.5,5.4,5.5,5.6],[4.4,4.9,5.3,5.5,5.4,5.5,5.5],[4.4,4.9,5.3,5.5,5.4,5.5,5.5],[4.4,4.9,5.3,5.5,5.4,5.5,5.4],[4.4,4.9,5.3,5.5,5.4,5.5,5.3],[4.4,4.9,5.3,5.5,5.4,5.5,5.2],[4.4,4.9,5.3,5.5,5.4,5.5,5.1],[4.4,4.9,5.3,5.5,5.4,5.5,5.1],[4.4,4.9,5.3,5.5,5.4,5.5,5],[4.4,4.9,5.3,5.5,5.4,5.3,5.1],[4.4,4.9,5.3,5.5,5.5,5.3,5],[4.4,4.9,5.3,5.5,5.5,5.2,4.8],[4.4,4.9,5.3,5.5,5.5,5.2,4.8],[4.4,4.9,5.3,5.5,5.5,5.1,4.8],[4.4,4.9,5.3,5.5,5.4,5,4.9],[4.4,4.9,5.3,5.5,5.3,5,4.9],[4.4,4.9,5.3,5.5,5.3,5,4.9],[4.4,4.9,5.3,5.5,5.3,5,4.9],[4.4,4.9,5.3,5.5,5.3,5,4.9]], "src": "d1:13:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"}
+    },
+    {
+      "size_kw": {"v": 9, "src": "d1:13:6.1", "q": "Capacity (kW) | 9.0"},
+      "out_c": {"v": [10,12,14,16,18,20,21,23,25,27,29,31,33,35,37,39,42,44,46], "src": "d1:13:6.1", "q": "Outdoor air temperature (°C DB)"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:13:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "tc_kw": {"v": [[6.2,7.3,8.4,9,9.6,10.6,11.7],[6.2,7.3,8.4,9,9.6,10.6,11.5],[6.2,7.3,8.4,9,9.6,10.6,11.4],[6.2,7.3,8.4,9,9.6,10.6,11.3],[6.2,7.3,8.4,9,9.6,10.6,11],[6.2,7.3,8.4,9,9.6,10.6,10.8],[6.2,7.3,8.4,9,9.6,10.6,10.6],[6.2,7.3,8.4,9,9.6,10.6,10.5],[6.2,7.3,8.4,9,9.6,10.6,10.4],[6.2,7.3,8.4,9,9.6,10.3,10.4],[6.2,7.3,8.4,9,9.6,10.1,10.3],[6.2,7.3,8.4,9,9.6,10,9.9],[6.2,7.3,8.4,9,9.6,9.9,9.9],[6.2,7.3,8.4,9,9.5,9.6,9.7],[6.2,7.3,8.4,9,9.3,9.5,9.6],[6.2,7.3,8.4,9,9.2,9.4,9.6],[6.2,7.3,8.4,9,9.2,9.4,9.6],[6.2,7.3,8.4,9,9.2,9.4,9.6],[6.2,7.3,8.4,9,9.2,9.4,9.6]], "src": "d1:13:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"},
+      "sc_kw": {"v": [[4.9,5.3,5.8,5.9,6,6.1,6],[4.9,5.3,5.8,5.9,6,6.1,5.9],[4.9,5.3,5.8,5.9,6,6.1,5.9],[4.9,5.3,5.8,5.9,6,6.1,5.8],[4.9,5.3,5.8,5.9,6,6.1,5.8],[4.9,5.3,5.8,5.9,6,6.1,5.7],[4.9,5.3,5.8,5.9,6,6.1,5.6],[4.9,5.3,5.8,5.9,6,6.1,5.5],[4.9,5.3,5.8,5.9,6,6.1,5.5],[4.9,5.3,5.8,5.9,6,5.9,5.4],[4.9,5.3,5.8,5.9,6,5.7,5.4],[4.9,5.3,5.8,5.9,6,5.7,5.3],[4.9,5.3,5.8,5.9,6,5.6,5.3],[4.9,5.3,5.8,5.9,6,5.5,5.3],[4.9,5.3,5.8,5.9,5.8,5.4,5.3],[4.9,5.3,5.8,5.9,5.7,5.3,5.3],[4.9,5.3,5.8,5.9,5.7,5.3,5.3],[4.9,5.3,5.8,5.9,5.7,5.3,5.3],[4.9,5.3,5.8,5.9,5.7,5.3,5.3]], "src": "d1:13:6.1", "q": "Table 6.1: Wall mounted cooling capacity (continued) | Indoor air temperature (°C WB/DB) 14/20 TC kW"}
+    }
+  ],
+  "history": [],
+  "confirmed": {"by": "reader", "sha256": "a97d32fe03512096fe77c1a00e80cc7c6c8993b51db1c72fdeedf3a26b33b831"}
+}

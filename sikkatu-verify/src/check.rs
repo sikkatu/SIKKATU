@@ -16,6 +16,7 @@ use sikkatu_model::{Code, Issue, Project, Sha256Hex};
 use sikkatu_norms::NormPackage;
 
 use crate::cad::CadView;
+use crate::packs::Packs;
 use crate::rules::RulePack;
 
 /// The areas of the checks, in the order `verify.all` runs them.
@@ -95,6 +96,8 @@ pub struct Beside<'a> {
     /// The core of SikkatuCAD, when `cadtool` or `cad-lib` is there (`inputs/local/
     /// tools.json` decides).
     pub cad: Option<&'a dyn CadView>,
+    /// The makers' data of the project (`inputs/vendor/`, PR 8.3).
+    pub packs: Option<&'a dyn Packs>,
 }
 
 /// What a check reads. Built with [`CheckCtx::new`].
@@ -117,6 +120,7 @@ pub struct CheckCtx<'a> {
     pub rafters: Option<&'a RoofFrame>,
     pub rafters_rules: Option<&'a Sha256Hex>,
     pub cad: Option<&'a dyn CadView>,
+    pub packs: Option<&'a dyn Packs>,
 }
 
 impl<'a> CheckCtx<'a> {
@@ -137,6 +141,7 @@ impl<'a> CheckCtx<'a> {
             rafters: beside.rafters,
             rafters_rules: beside.rafters_rules,
             cad: beside.cad,
+            packs: beside.packs,
         }
     }
 }
@@ -165,6 +170,10 @@ pub trait Check: Send + Sync {
     /// the answer at all, neither among those that ran nor among the skipped (PR 8.2).
     fn concerns(&self, _model: &Project) -> bool {
         true
+    }
+    /// The same when its scope alone is asked for.
+    fn asked(&self, model: &Project) -> bool {
+        self.concerns(model)
     }
     /// Why the check does not run on this context (`no-release`, `no-cad-view`,
     /// `no-results`), or `None` when it runs. A check that does not run is listed in

@@ -1,0 +1,36 @@
+{
+  "pack": "midea-smk-d140hhn1-3-vrf-hydro",
+  "kind": "vrf-hydro",
+  "status": "confirmed",
+  "maker": "Midea",
+  "series": "SMK-D140HHN1-3",
+  "sources": [
+    {"id": "d1", "file": "midea-smk-d140hhn1-3-engineering-data.pdf", "sha256": "21ee3d16edeb3667abf035895006c5a666eb6f04ab92d8812a645be5d80cc690", "edition": "Ver. 2020‐03", "pages": 53}
+  ],
+  "items": [
+    {
+      "model": {"v": "SMK-D140HHN1-3", "src": "d1:1:cover", "q": "SMK-D140HHN1-3"},
+      "heat_kw": {"v": 14, "src": "d1:7:#1", "q": "Heating capacity Rated Water outlet : 45°C, inlet 40°C Outdoor air : 7°C DB / 6°C WB kW | 14"},
+      "water_c": {"min": {"v": 25, "src": "d1:7:#1", "q": "Domestic Hot Water Operation Range Water Side, Min °C | 25"}, "max": {"v": 80, "src": "d1:7:#1", "q": "Domestic Hot Water Operation Range Water Side, Max °C | 80"}},
+      "air_c": {"min": {"v": -20, "src": "d1:7:#1", "q": "Domestic Hot Water Operation Range Ambient, Min °C | -20"}, "max": {"v": 43, "src": "d1:7:#1", "q": "Domestic Hot Water Operation Range Ambient, Max °C | 43"}},
+      "water_m3h": {"min": {"v": 1.2, "src": "d1:7:#1", "q": "Water Flow Rate Minimum m³/h | 1.2"}, "nom": {"v": 2.4, "src": "d1:7:#1", "q": "Water Flow Rate Nominal m³/h | 2.4"}, "max": {"v": 2.9, "src": "d1:7:#1", "q": "Water Flow Rate Maximum m³/h | 2.9"}},
+      "water_bar": {"min": {"v": 1, "src": "d1:7:#1", "q": "Design pressure Allowed water pressure Mpa | 0.1~0.3"}, "max": {"v": 3, "src": "d1:7:#1", "q": "Design pressure Allowed water pressure Mpa | 0.1~0.3"}},
+      "water_mm": {"v": 25.4, "src": "d1:7:#1", "q": "Water circuit Inlet piping connection diameter mm | 25.4"},
+      "liquid_mm": {"v": 9.52, "src": "d1:7:#1", "q": "R410a refrigerant circuit Liquid piping connection diameter mm | 9.52"},
+      "gas_mm": {"v": 12.7, "src": "d1:7:#1", "q": "R410a refrigerant circuit Gas piping connection diameter mm | 12.7"},
+      "phase": {"v": "1-ph", "src": "d1:8:#1", "q": "Power supply Phase | 1-ph"},
+      "volts": {"min": {"v": 220, "src": "d1:8:#1", "q": "Power supply Voltage V | 220 ~ 240"}, "max": {"v": 240, "src": "d1:8:#1", "q": "Power supply Voltage V | 220 ~ 240"}},
+      "mca_a": {"v": 16, "src": "d1:8:#1", "q": "Current Amperes Maximum running current (MCA) A | 16"},
+      "mfa_a": {"v": 20, "src": "d1:8:#1", "q": "Current Amperes Recommended Fuse A | 20"},
+      "size_mm": {"w": {"v": 450, "src": "d1:7:#1", "q": "Net Dimensions Width mm | 450"}, "h": {"v": 795, "src": "d1:7:#1", "q": "Net Dimensions Height mm | 795"}, "d": {"v": 300, "src": "d1:7:#1", "q": "Net Dimensions Depth mm | 300"}},
+      "weight_kg": {"v": 63, "src": "d1:7:#1", "q": "Weight Unit kg | 63"},
+      "sound_db": {"v": 43, "src": "d1:7:#1", "q": "Sound pressure level Nom. dB (A) | 43"},
+      "sound_power_db": {"v": 54, "src": "d1:7:#1", "q": "Sound Power Level Nom. dB (A) | 54"},
+      "room_c": {"min": {"v": 0, "src": "d1:8:#1", "q": "Unit Location Ambient, Min-Max °C | 0~40"}, "max": {"v": 40, "src": "d1:8:#1", "q": "Unit Location Ambient, Min-Max °C | 0~40"}},
+      "tank_pipe_max_m": {"v": 5, "src": "d1:47:text", "q": "The pipe length between the hydro module and tank should be less than 5 meters."}
+    }
+  ],
+  "heating": [],
+  "history": [],
+  "confirmed": {"by": "reader", "sha256": "be2a27b414ce3c9fb58c860cff2ecd4a4c101c13b3306760a1b9be7e128ede1c"}
+}

@@ -795,6 +795,14 @@ fn every_call_code_has_mapping() {
     );
     see(r, "llm-budget-exhausted");
 
+    // A document of a maker is read by a model, and by nothing else.
+    let pdf = repo().join("tests/vendor/vi01/doc.pdf");
+    fs::copy(pdf, b.join("inputs/doc.pdf")).unwrap();
+    let args = json!({"file": "inputs/doc.pdf", "kind": "vrf-outdoor"});
+    c = call("vendor.ingest", args, &b);
+    c.llm = Some("off".into());
+    see(dispatch(&c, &user()), "llm-off");
+
     // A restore whose snapshot was changed after it: the replay of the journal goes
     // through while the file is as it was, and differs at that line after.
     let rp = root.join("replay");

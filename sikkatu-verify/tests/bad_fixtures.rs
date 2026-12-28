@@ -14,14 +14,19 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use sikkatu_model::design::Design;
+use sikkatu_model::mep::{basis, PackRef};
 use sikkatu_model::patch::apply_patch;
 use sikkatu_model::rafters::{RafterKind, RoofFrame};
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::{Results, Second};
-use sikkatu_model::{from_json_str, Code, RafterWish};
+use sikkatu_model::{from_json_str, Code, Issue, Project, RafterWish, Sha256Hex};
+use sikkatu_vendor::issues::of_house;
+use sikkatu_vendor::pack::Pack;
+use sikkatu_vendor::read::Settled;
+use sikkatu_vendor::review::Review;
 use sikkatu_verify::{
-    verify_in, verify_text, Beside, CadRecorded, Scope, Suite, VerifyReport, BARS, DESIGN,
-    NO_FRAME, RAFTERS, RESULTS,
+    verify_in, verify_text, Beside, CadRecorded, Packs, Scope, Suite, VerifyReport, BARS, DESIGN,
+    NO_FRAME, NO_PACKS, RAFTERS, RESULTS, STALE_MEP, VENDOR,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
@@ -104,7 +109,7 @@ fn bad_fixtures() {
         let Some(stem) = name.strip_suffix(".patch.json") else {
             continue;
         };
-        let of_runs = [".results", ".design", ".rebar", ".rafters"];
+        let of_runs = [".results", ".design", ".rebar", ".rafters", ".vendor"];
         if of_runs.iter().any(|kind| stem.ends_with(kind)) {
             continue;
         }
@@ -317,6 +322,100 @@ fn bad_rebar_fixtures() {
     let checks = Suite::standard().checks();
     let check = checks.iter().find(|c| c.id() == BARS).unwrap();
     assert_eq!(seen, check.codes().into_iter().collect());
+}
+
+/// The makers' data a house is designed by, as they are read from the disk.
+struct OnePack(Pack, Review);
+
+impl Packs for OnePack {
+    fn issues(&self, model: &Project) -> Vec<Issue> {
+        of_house(model, |name| {
+            (name == self.0.pack).then(|| (self.0.clone(), self.1.clone()))
+        })
+    }
+}
+
+/// Spoiled data of a maker: `<code>.vendor.patch.json` is a JSON Patch to a pack that a person
+/// has confirmed and to what there is to look at in it. The check `vendor` finds nothing in the
+/// pack as it is and exactly the code in the spoiled one. A pack that is not there, or that
+/// says something else than the house refers to, is not confirmed either.
+#[test]
+fn bad_vendor_fixtures() {
+    let good = Pack::read(&read(
+        "vendor/midea/midea-smk-d140hhn1-3-vrf-hydro.pack.json",
+    ))
+    .unwrap();
+    let whole = |pack: &Pack| Review::of(pack, Settled::default(), Vec::new(), Vec::new());
+    let house = |sha: &Sha256Hex| {
+        let mut model = from_json_str(&read("fixtures/house-a/project.json")).unwrap();
+        model.mep.inputs.packs = vec![PackRef {
+            pack: good.pack.clone(),
+            sha256: sha.clone(),
+        }];
+        model.mep.derived_from = Some(basis(&model).unwrap());
+        model
+    };
+    let judged = |model: &Project, packs: &OnePack, scope: Option<Scope>| -> VerifyReport {
+        let beside = Beside {
+            packs: Some(packs),
+            ..Beside::default()
+        };
+        verify_in(model, scope, beside).unwrap()
+    };
+    let (model, as_is) = (house(&good.sha256()), OnePack(good.clone(), whole(&good)));
+    let r = judged(&model, &as_is, Some(Scope::Mep));
+    assert_eq!(r.issues, []);
+    assert_eq!(r.checks_run, ["schema", VENDOR, STALE_MEP]);
+    let mut seen = BTreeSet::new();
+    for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().to_string();
+        let Some(stem) = name.strip_suffix(".vendor.patch.json") else {
+            continue;
+        };
+        let code = Code::parse(stem).unwrap_or_else(|| panic!("{name}: no code"));
+        let patch: Value = serde_json::from_str(&read(&format!("fixtures/bad/{name}"))).unwrap();
+        let mut spoiled = serde_json::json!({
+            "pack": serde_json::from_str::<Value>(&good.text()).unwrap(),
+            "review": whole(&good),
+        });
+        apply_patch(&mut spoiled, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let pack = Pack::from_json(&spoiled["pack"]).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        let review: Review = serde_json::from_value(spoiled["review"].clone()).unwrap();
+        let model = house(&pack.sha256());
+        let packs = OnePack(pack.clone(), review.after(&pack, ""));
+        let found = judged(&model, &packs, Some(Scope::Mep)).issues;
+        let codes: Vec<&str> = found.iter().map(|i| i.code.as_str()).collect();
+        assert_eq!(codes, [code.as_str()], "{name}");
+        let words = format!("{} {}", found[0].message, found[0].hint);
+        assert!(!words.contains(['{', '}']), "{words}");
+        seen.insert(code);
+    }
+    let checks = Suite::standard().checks();
+    let check = checks.iter().find(|c| c.id() == VENDOR).unwrap();
+    assert_eq!(seen, check.codes().into_iter().collect());
+    // Another pack than the one the house was designed by, and none at all.
+    let other = Sha256Hex::parse(&"0".repeat(64)).unwrap();
+    let mut gone = house(&good.sha256());
+    gone.mep.inputs.packs[0].pack = "midea-hydro".to_string();
+    gone.mep.derived_from = Some(basis(&gone).unwrap());
+    for model in [house(&other), gone] {
+        let found = judged(&model, &as_is, Some(Scope::Mep)).issues;
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].code, Code::VendorUnconfirmed);
+    }
+    // A house whose services nobody has designed is asked about its packs only when they are
+    // asked for; a gate that has no files of the project says so.
+    let mut waits = house(&other);
+    waits.mep.derived_from = None;
+    let all = judged(&waits, &as_is, None);
+    assert!(
+        !all.checks_run.iter().any(|c| c == VENDOR),
+        "{:?}",
+        all.checks_run
+    );
+    assert_eq!(judged(&waits, &as_is, Some(Scope::Mep)).issues.len(), 1);
+    let bare = verify_in(&model, Some(Scope::Mep), Beside::default()).unwrap();
+    assert_eq!(bare.checks_skipped[0].reason, NO_PACKS);
 }
 
 /// Spoiled rafters: `<code>.rafters.patch.json` is a JSON Patch to the frame of the roof of

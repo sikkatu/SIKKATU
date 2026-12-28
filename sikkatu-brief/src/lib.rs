@@ -29,6 +29,7 @@ mod geology_depths;
 pub mod geology_read;
 pub mod geology_tables;
 pub mod geology_text;
+pub mod grids;
 pub mod limits;
 pub mod logs;
 pub mod numbers;

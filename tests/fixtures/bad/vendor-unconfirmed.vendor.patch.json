@@ -1,0 +1,4 @@
+[
+  {"op": "replace", "path": "/pack/status", "value": "draft"},
+  {"op": "remove", "path": "/pack/confirmed"}
+]

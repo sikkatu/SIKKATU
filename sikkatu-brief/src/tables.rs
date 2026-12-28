@@ -90,7 +90,7 @@ fn sort(text: &str) -> Sort {
 }
 
 /// The words of a line without the signs of a font of its own: a box or a bullet before a row.
-fn read(words: &[Word]) -> impl Iterator<Item = &Word> {
+pub(crate) fn read(words: &[Word]) -> impl Iterator<Item = &Word> {
     read_all(words.iter())
 }
 
@@ -110,7 +110,7 @@ fn count(words: &[Word], of: Sort) -> usize {
 
 /// Whether a word is what a column of numbers has: a number, or the dash of a value there is
 /// none of.
-fn is_value(w: &Word) -> bool {
+pub(crate) fn is_value(w: &Word) -> bool {
     sort(&w.text) == Sort::Number || is_dash(&w.text)
 }
 
@@ -164,15 +164,15 @@ fn is_one(cell: &[&Word]) -> bool {
 const BORDER: i32 = 35;
 
 /// The rows and the columns a cell reaches over, each from the first to the last.
-type Reach = ((usize, usize), (usize, usize));
+pub(crate) type Reach = ((usize, usize), (usize, usize));
 
 /// The boxes that drawn lines part a piece of a page into.
-struct Boxes {
+pub(crate) struct Boxes {
     /// Where the standing lines are, and the lying ones.
-    xs: Vec<i32>,
-    ys: Vec<i32>,
+    pub(crate) xs: Vec<i32>,
+    pub(crate) ys: Vec<i32>,
     /// The cell each box is of: several boxes between which there is no line are one.
-    cells: Vec<Vec<usize>>,
+    pub(crate) cells: Vec<Vec<usize>>,
 }
 
 /// The places of lines, those nearer than a border one.
@@ -206,7 +206,7 @@ fn grouped(n: usize, pairs: impl IntoIterator<Item = (usize, usize)>) -> Vec<usi
 
 impl Boxes {
     /// The boxes of every group of lines that cross one another.
-    fn all(rules: &Rules) -> Vec<Boxes> {
+    pub(crate) fn all(rules: &Rules) -> Vec<Boxes> {
         let (lying, standing) = (&rules.lying, &rules.standing);
         let meets = |at: i32, r: &Rule| at >= r.from - BORDER && at <= r.to + BORDER;
         let n = lying.len();
@@ -268,7 +268,7 @@ impl Boxes {
         whole.then_some(boxes)
     }
 
-    fn reach(&self, cell: usize) -> Reach {
+    pub(crate) fn reach(&self, cell: usize) -> Reach {
         let mut out = ((usize::MAX, 0), (usize::MAX, 0));
         for (r, row) in self.cells.iter().enumerate() {
             for c in (0..row.len()).filter(|c| row[*c] == cell) {
@@ -280,7 +280,7 @@ impl Boxes {
     }
 
     /// The box a point is in.
-    fn at(&self, x: i32, y: i32) -> Option<(usize, usize)> {
+    pub(crate) fn at(&self, x: i32, y: i32) -> Option<(usize, usize)> {
         let within = |all: &[i32], v: i32| {
             let i = all.partition_point(|a| *a <= v);
             (i > 0 && i < all.len()).then(|| i - 1)
@@ -721,7 +721,7 @@ pub fn find_all(page: &Page) -> (Vec<Table>, Option<Log>) {
 }
 
 /// The tables among the lines of a page from `start` to `end` by the places of their words.
-fn by_words(page: &Page, start: usize, end: usize) -> Vec<Table> {
+pub(crate) fn by_words(page: &Page, start: usize, end: usize) -> Vec<Table> {
     let places = &page.places[..end];
     let mut out: Vec<Table> = Vec::new();
     let mut i = start;

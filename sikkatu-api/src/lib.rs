@@ -17,6 +17,7 @@ mod jobs;
 mod lent;
 mod mcp;
 mod multipart;
+mod packs;
 mod shelf;
 pub mod stdio;
 pub mod token;

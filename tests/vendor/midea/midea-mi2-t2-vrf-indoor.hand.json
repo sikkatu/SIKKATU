@@ -1,0 +1,67 @@
+{
+ "kind": "vrf-indoor",
+ "checked": "reader",
+ "docs": [
+  {
+   "file": "midea-mi2-t2-engineering-data.pdf",
+   "sha256": "489080cf55e61ec5ea88b62dfafe040baec282a243e00cf65004e3017fa8d1d6",
+   "index": {
+    "maker": "Midea",
+    "series": "MI2-T2",
+    "edition": "201711",
+    "model": null,
+    "parts": [
+     {
+      "part": "items",
+      "groups": [
+       "g2"
+      ]
+     },
+     {
+      "part": "cooling",
+      "groups": [
+       "g5"
+      ]
+     }
+    ]
+   },
+   "a": {
+    "g2": [
+     {
+      "part": "items",
+      "records": "columns",
+      "fields": [
+       "r1 model",
+       "r2 power",
+       "r3 cooling_kw",
+       "r5 cooling_input_w",
+       "r6 heating_kw",
+       "r8 heating_input_w",
+       "r20 airflow_m3h",
+       "r21 static_pa",
+       "r22 sound_db",
+       "r23 size_mm",
+       "r25 weight_kg",
+       "r30 liquid_mm",
+       "r30 gas_mm 2",
+       "r31 drain_mm"
+      ]
+     }
+    ],
+    "g5": [
+     {
+      "part": "cooling",
+      "records": "matrix",
+      "fields": [
+       "c1 size_kw",
+       "c2 out_c",
+       "r2 in_c",
+       "c3 tc_kw",
+       "c4 sc_kw"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

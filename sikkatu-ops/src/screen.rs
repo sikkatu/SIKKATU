@@ -191,6 +191,8 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
         "analysis": said_of(&model, root)?,
         "roof": rafters(&model, roof, sheets.as_ref()),
         "sheets": sheets,
+        // What the makers of equipment say, and what of it waits for the user (PR 8.3).
+        "packs": crate::packs::packs(root, &model),
         "files": files(root, &model, roof)?,
         "changes": changes(root),
         // Whether a report on the soil is read and waits for what the user says to it.

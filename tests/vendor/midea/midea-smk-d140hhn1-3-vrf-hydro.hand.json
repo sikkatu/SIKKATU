@@ -1,0 +1,71 @@
+{
+ "kind": "vrf-hydro",
+ "checked": "reader",
+ "docs": [
+  {
+   "file": "midea-smk-d140hhn1-3-engineering-data.pdf",
+   "sha256": "21ee3d16edeb3667abf035895006c5a666eb6f04ab92d8812a645be5d80cc690",
+   "index": {
+    "maker": "Midea",
+    "series": "SMK-D140HHN1-3",
+    "edition": "Ver. 2020‐03",
+    "model": "SMK-D140HHN1-3",
+    "parts": [
+     {
+      "part": "items",
+      "groups": [
+       "g1",
+       "g2"
+      ]
+     }
+    ]
+   },
+   "a": {
+    "g1": [
+     {
+      "part": "items",
+      "records": "columns",
+      "fields": [
+       "r2 heat_kw",
+       "r4 size_mm.h",
+       "r5 size_mm.w",
+       "r6 size_mm.d",
+       "r10 weight_kg",
+       "r12 water_m3h.min",
+       "r13 water_m3h.nom",
+       "r14 water_m3h.max",
+       "r15 water_mm",
+       "r18 water_bar",
+       "r25 gas_mm",
+       "r26 liquid_mm",
+       "r28 sound_db",
+       "r29 sound_power_db",
+       "r34 air_c.min",
+       "r35 air_c.max",
+       "r36 water_c.min",
+       "r37 water_c.max"
+      ]
+     }
+    ],
+    "g2": [
+     {
+      "part": "items",
+      "records": "columns",
+      "fields": [
+       "r8 room_c",
+       "r10 phase",
+       "r12 volts",
+       "r14 mca_a",
+       "r15 mfa_a"
+      ]
+     }
+    ]
+   },
+   "text": {
+    "facts": [
+     "l1 tank_pipe_max_m 1"
+    ]
+   }
+  }
+ ]
+}

@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use common::*;
 use serde_json::{json, Value};
 use sikkatu_api::{tools, Limits, Server, Settings, Token};
-use sikkatu_ops::{sha256_hex, Registry, Store};
+use sikkatu_ops::{dispatch, sha256_hex, Actor, Call, Channel, Env, Registry, Store};
 
 /// The key of the page of `s`.
 fn key(s: &Running) -> String {
@@ -49,6 +49,7 @@ fn view_page_is_open_and_empty() {
         ("/view/app.js", "text/javascript; charset=utf-8"),
         ("/view/solid.js", "text/javascript; charset=utf-8"),
         ("/view/sheets.js", "text/javascript; charset=utf-8"),
+        ("/view/packs.js", "text/javascript; charset=utf-8"),
         ("/view/app.css", "text/css; charset=utf-8"),
     ] {
         let r = with(&s, "", &format!("GET {path}"), b"");
@@ -67,7 +68,7 @@ fn view_page_is_open_and_empty() {
     let words = with(&s, "", "GET /view/texts", b"").json();
     // Every word the scripts ask for is there: an unknown one would be `undefined` in them.
     let mut asked = 0;
-    for name in ["app.js", "solid.js", "sheets.js"] {
+    for name in ["app.js", "solid.js", "sheets.js", "packs.js"] {
         let script = with(&s, "", &format!("GET /view/{name}"), b"").body;
         let script = String::from_utf8(script).unwrap();
         for part in script.split("words.").skip(1) {
@@ -436,6 +437,154 @@ fn view_chooses_deletes_and_brings_back_a_house() {
     }
     let log = s.log.lock().unwrap().join("\n");
     assert!(log.contains(" DELETE /view/house/two - two 200 "), "{log}");
+}
+
+/// What a document of a maker says is settled at the page and by nobody else: the page of the
+/// document is beside its values, the user chooses one of two readings, writes another or says
+/// that there is none, and confirms what he has seen.
+#[test]
+fn view_packs_are_settled_by_the_user_alone() {
+    let s = server();
+    let house = s.projects().join("house");
+    let own = repo().join("tests/vendor/vi03");
+    std::fs::create_dir_all(house.join("inputs")).unwrap();
+    std::fs::copy(own.join("doc.pdf"), house.join("inputs/doc.pdf")).unwrap();
+    let mut read = Call::new("vendor.ingest");
+    read.args = json!({"file": "inputs/doc.pdf", "kind": "copper"});
+    read.project = Some(house.display().to_string());
+    read.llm = Some(format!(
+        "replay:{}",
+        own.join("ingest.replay.json").display()
+    ));
+    let r = dispatch(&read, &Env::new(Actor::Agent, Channel::Cli));
+    let name = r
+        .result
+        .as_ref()
+        .unwrap_or_else(|| panic!("{}", r.to_json()))["pack"]
+        .as_str();
+    let name = name.unwrap().to_string();
+    let key = key(&s);
+
+    // The house says that it waits.
+    let of_house = || with(&s, &key, "GET /view/house", b"").json()["house"]["packs"][0].take();
+    let now = of_house();
+    assert_eq!(
+        (&now["pack"], &now["open"]),
+        (&json!(name), &json!(3)),
+        "{now}"
+    );
+    let at = format!("/view/pack/house/{name}");
+    let show = || with(&s, &key, &format!("GET {at}"), b"").json();
+    let pack = show();
+    assert_eq!(pack["status"], "draft");
+    let todo = pack["todo"].as_array().unwrap();
+    let path = |n: usize| todo[n]["path"].as_str().unwrap();
+    assert_eq!((todo.len(), path(0)), (3, "tubes/15,1,R250/bar"));
+
+    // The page of the document is a picture and marks, and nothing of it runs or is fetched.
+    let leaf = with(&s, &key, &format!("GET /view/page/house/{name}/d1/1"), b"");
+    assert_eq!(leaf.headers["content-type"], "image/svg+xml; charset=utf-8");
+    assert_eq!(
+        leaf.headers["content-security-policy"],
+        "default-src 'none'; img-src data:"
+    );
+    let svg = String::from_utf8(leaf.body).unwrap();
+    for n in 0..2 {
+        assert!(svg.contains(&format!("data-id=\"{}#{n}\"", path(0))), "{n}");
+    }
+    for line in [
+        format!("GET /view/pack/house/{name}x"),
+        format!("GET /view/page/house/{name}/d1/2"),
+        format!("GET /view/page/house/{name}/d1/x"),
+        format!("GET /view/page/house/{name}/d2/1"),
+        format!("GET /view/page/house/{name}/d1"),
+    ] {
+        assert_eq!(
+            with(&s, &key, &line, b"").no(),
+            bad(404, "http-path"),
+            "{line}"
+        );
+    }
+
+    let post = format!("POST {at}");
+    let say = |v: Value| with(&s, &key, &post, v.to_string().as_bytes());
+    // Who has the token is the agent: it looks, and settles nothing.
+    let first = json!({"path": path(0), "value": 58, "reason": "page 1"});
+    assert_eq!(with(&s, TOKEN, &format!("GET {at}"), b"").json(), pack);
+    for other in ["", TOKEN] {
+        let r = with(&s, other, &post, first.to_string().as_bytes());
+        assert_eq!(r.no(), no(401, "unauthorized", ""));
+    }
+    // Nothing is settled without saying where it is from, or confirmed while something waits.
+    let r = say(json!({"path": path(0), "value": 58}));
+    assert_eq!(r.no(), no(422, "bad-args", "arg-missing"));
+    let r = say(json!({"confirm": pack["sha256"]}));
+    assert_eq!(r.no(), no(422, "op-failed", "vendor-unsettled"));
+    for odd in [
+        json!({}),
+        json!({"path": path(0)}),
+        json!({"path": path(0), "value": 1, "text": "1"}),
+        json!({"confirm": pack["sha256"], "path": path(0)}),
+        json!({"confirm": "x"}),
+        json!({"op": "vendor.set"}),
+    ] {
+        assert_eq!(say(odd.clone()).no(), bad(400, "call-not-json"), "{odd}");
+    }
+    assert_eq!(
+        with(&s, &key, &post, b"value=58").no(),
+        bad(400, "call-not-json")
+    );
+    // What is no pressure is told in words, and nothing changes.
+    let r = say(json!({"path": path(0), "text": "\u{43c}\u{43d}\u{43e}\u{433}\u{43e}"})).json();
+    let told = r["told"].as_str().unwrap();
+    assert!(
+        told.contains("\u{43c}\u{43d}\u{43e}\u{433}\u{43e}") && !told.contains('{'),
+        "{told}"
+    );
+    assert_eq!(show(), pack);
+
+    // One of the two, another one with its reason, none.
+    let left = |v: &Value| v["todo"].as_array().unwrap().len();
+    assert_eq!(left(&say(first).json()), 2);
+    let own = json!({"path": path(1), "text": "37,5", "reason": "the label"});
+    assert_eq!(left(&say(own).json()), 1);
+    let now = say(json!({"path": path(2), "none": true, "reason": "page 1"})).json();
+    assert_eq!((left(&now), of_house()["open"].take()), (0, json!(0)));
+    let of = |name: &str| {
+        let all = now["parts"][0]["records"].as_array().unwrap().iter();
+        let one = all.clone().find(|r| r["record"] == name).unwrap();
+        let values = one["values"].as_array().unwrap().iter();
+        let bar = values.clone().find(|v| v["field"] == "bar");
+        let text = bar.map(|v| v["text"].as_str().unwrap().split(' ').next().unwrap());
+        text.map(str::to_string)
+    };
+    let each = ["15,1,R250", "22,1,R250", "28,1.5,R250"].map(of);
+    assert_eq!(
+        each,
+        [Some("58".to_string()), Some("37,5".to_string()), None]
+    );
+    // What he confirms is what he has seen, not what it was before.
+    let r = say(json!({"confirm": pack["sha256"]}));
+    assert_eq!(r.status, 422, "{}", r.json());
+    let done = say(json!({"confirm": now["sha256"]})).json();
+    assert_eq!(
+        (&done["status"], &of_house()["status"]),
+        (&json!("confirmed"), &json!("confirmed"))
+    );
+    // The journal says that it was the user.
+    let mut lines = s.lines("house");
+    lines.retain(|l| l.op != "vendor.ingest");
+    assert!(lines.iter().all(|l| l.actor == Actor::User));
+    lines.retain(|l| l.result == "ok");
+    let ops: Vec<&str> = lines.iter().map(|l| &l.op[..]).collect();
+    assert_eq!(
+        ops,
+        ["vendor.set", "vendor.set", "vendor.set", "vendor.confirm"]
+    );
+
+    let r = with(&s, &key, &format!("DELETE {at}"), b"");
+    assert_eq!(r.no(), bad(405, "http-method"));
+    assert_eq!(r.headers["allow"], "GET, POST");
 }
 
 /// A house a call is at work in stays.

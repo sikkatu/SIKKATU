@@ -1,0 +1,36 @@
+[
+ {
+  "index": {
+   "maker": "KUPRUM",
+   "series": "EN 1057",
+   "edition": null,
+   "model": null,
+   "parts": [
+    {
+     "part": "tubes",
+     "groups": ["g1"]
+    }
+   ]
+  },
+  "a": {
+   "g1": [
+    {
+     "part": "tubes",
+     "records": "rows",
+     "fields": ["c1 mm", "c2 wall_mm", "c4 bar", "c5 kg_m"],
+     "all": ["temper=R250"]
+    }
+   ]
+  },
+  "b": {
+   "g1": [
+    {
+     "part": "tubes",
+     "records": "rows",
+     "fields": ["c1 mm", "c2 wall_mm", "c5 kg_m"],
+     "all": ["temper=R250"]
+    }
+   ]
+  }
+ }
+]

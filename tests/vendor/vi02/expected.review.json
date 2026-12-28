@@ -1,0 +1,26 @@
+{
+  "pack": "nordvik-hm-140-vrf-hydro",
+  "sha256": "a4ffbc6a09e346cadfe30ad5a8a8835bebc987ed25b5ac66b01a8609cda2b7cd",
+  "open": [
+    {
+      "path": "items/HM-D140H3/heat_kw",
+      "code": "vendor-range",
+      "values": [
+        {
+          "v": 14000,
+          "src": "d1:1:1",
+          "q": "Heating capacity Rated, water 40/45 °C kW | 14000",
+          "by": [
+            "words",
+            "model"
+          ]
+        }
+      ]
+    }
+  ],
+  "look": [],
+  "must": [],
+  "need": [],
+  "curves": [],
+  "unread": []
+}

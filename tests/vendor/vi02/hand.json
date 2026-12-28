@@ -1,0 +1,28 @@
+[
+ {
+  "index": {
+   "maker": "NORDVIK",
+   "series": "HM-140",
+   "edition": null,
+   "model": "HM-D140H3",
+   "parts": [
+    {
+     "part": "items",
+     "groups": ["g1"]
+    }
+   ]
+  },
+  "a": {
+   "g1": [
+    {
+     "part": "items",
+     "records": "columns",
+     "fields": ["r2 heat_kw", "r3 water_m3h.min", "r4 water_m3h.nom", "r5 water_m3h.max", "r6 air_c.min", "r7 air_c.max", "r8 water_c.min", "r9 water_c.max", "r10 gas_mm", "r11 liquid_mm", "r12 water_mm", "r13 size_mm.h", "r14 size_mm.w", "r15 size_mm.d", "r16 weight_kg", "r17 room_c"]
+    }
+   ]
+  },
+  "text": {
+   "facts": ["l1 tank_pipe_max_m 1"]
+  }
+ }
+]

@@ -1,0 +1,39 @@
+[
+ {
+  "index": {
+   "maker": "NORDVIK",
+   "series": "HR-T",
+   "edition": "2026-01 V1",
+   "model": null,
+   "parts": [
+    {
+     "part": "items",
+     "groups": ["g1"]
+    },
+    {
+     "part": "combinations",
+     "groups": ["g2"]
+    }
+   ]
+  },
+  "a": {
+   "g1": [
+    {
+     "part": "items",
+     "records": "columns",
+     "fields": ["r1 model", "r2 hp", "r3 power", "r4 cooling_kw", "r5 cooling_input_kw", "r6 heating_kw", "r7 heating_input_kw", "r8 max_indoor", "r9 charge_kg", "r10 liquid_mm", "r11 gas_low_mm", "r12 gas_high_mm", "r13 size_mm", "r14 weight_kg", "r15 sound_db", "r16 cooling_c", "r17 heating_c"]
+    }
+   ],
+   "g2": [
+    {
+     "part": "combinations",
+     "records": "rows",
+     "fields": ["c1 hp", "c2 modules", "c3 cooling_kw", "c4 max_indoor"]
+    }
+   ]
+  },
+  "text": {
+   "facts": ["l1 front_mm 1", "l1 back_mm 2", "l1 side_mm 3", "l1 between_mm 4"]
+  }
+ }
+]

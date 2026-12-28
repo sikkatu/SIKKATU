@@ -625,6 +625,6 @@ mod tests {
                 }
             });
         }
-        assert_eq!(task_name("vendor"), "vendor");
+        assert_eq!(task_name("other"), "other");
     }
 }

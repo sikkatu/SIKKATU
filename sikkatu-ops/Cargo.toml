@@ -18,6 +18,7 @@ sikkatu-plan.workspace = true
 sikkatu-solve.workspace = true
 sikkatu-design.workspace = true
 sikkatu-mep.workspace = true
+sikkatu-vendor.workspace = true
 sikkatu-docs.workspace = true
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }

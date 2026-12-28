@@ -1,0 +1,164 @@
+{
+  "pack": "midea-v6r-vrf-joints",
+  "kind": "vrf-joints",
+  "status": "confirmed",
+  "maker": "Midea",
+  "series": "V6R",
+  "sources": [
+    {"id": "d1", "file": "midea-v6r-engineering-data.pdf", "sha256": "72e9421ef40f125a797b28771fbafdc63425dada28127b125da1459326d206ae", "edition": "Ver. 2021‐08", "pages": 178}
+  ],
+  "items": [
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":8,"to":8}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 8"},
+      "model": {"v": "FQZHN-02SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 8 | FQZHN-02SB1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":10,"to":10}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 10"},
+      "model": {"v": "FQZHN-02SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 10 | FQZHN-02SB1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":12,"to":12}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 12"},
+      "model": {"v": "FQZHN-03SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 12 | FQZHN-03SB1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":14,"to":16}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 14-16"},
+      "model": {"v": "FQZHN-03SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 14-16 | FQZHN-03SB1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":18,"to":18}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 18"},
+      "model": {"v": "FQZHN-03SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 18 | FQZHN-03SB1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":20,"to":22}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 20-22"},
+      "model": {"v": "FQZHN-03SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 20-22 | FQZHN-03SB1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":24,"to":24}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 24"},
+      "model": {"v": "FQZHN-04SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 24 | FQZHN-04SB1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":26,"to":34}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 26-34"},
+      "model": {"v": "FQZHN-04SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 26-34 | FQZHN-04SB1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":36,"to":36}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 36"},
+      "model": {"v": "FQZHN-05SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 36 | FQZHN-05SB1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":38,"to":54}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 38-54"},
+      "model": {"v": "FQZHN-05SB1", "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Branch joint kit | 38-54 | FQZHN-05SB1"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":168}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | < 168"},
+      "model": {"v": "FQZHN-01SB1", "src": "d1:134:3-4.9", "q": "Branch joint kit | < 168 | FQZHN-01SB1"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":224,"from":168}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 168 ≤ A < 224"},
+      "model": {"v": "FQZHN-02SB1", "src": "d1:134:3-4.9", "q": "Branch joint kit | 168 ≤ A < 224 | FQZHN-02SB1"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":330,"from":224}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 224 ≤ A < 330"},
+      "model": {"v": "FQZHN-02SB1", "src": "d1:134:3-4.9", "q": "Branch joint kit | 224 ≤ A < 330 | FQZHN-02SB1"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":470,"from":330}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 330 ≤ A < 470"},
+      "model": {"v": "FQZHN-03SB1", "src": "d1:134:3-4.9", "q": "Branch joint kit | 330 ≤ A < 470 | FQZHN-03SB1"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":710,"from":470}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 470 ≤ A < 710"},
+      "model": {"v": "FQZHN-03SB1", "src": "d1:134:3-4.9", "q": "Branch joint kit | 470 ≤ A < 710 | FQZHN-03SB1"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":1040,"from":710}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 710 ≤ A < 1040"},
+      "model": {"v": "FQZHN-04SB1", "src": "d1:134:3-4.9", "q": "Branch joint kit | 710 ≤ A < 1040 | FQZHN-04SB1"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"from":1040}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 1040 ≤ A"},
+      "model": {"v": "FQZHN-05SB1", "src": "d1:134:3-4.9", "q": "Branch joint kit | 1040 ≤ A | FQZHN-05SB1"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":168}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | < 168"},
+      "model": {"v": "FQZHN-01SB1", "src": "d1:135:3-4.10", "q": "Branch joint kit | < 168 | FQZHN-01SB1"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":224,"from":168}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 168 ≤ B < 224"},
+      "model": {"v": "FQZHN-02SB1", "src": "d1:135:3-4.10", "q": "Branch joint kit | 168 ≤ B < 224 | FQZHN-02SB1"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":330,"from":224}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 224 ≤ B < 330"},
+      "model": {"v": "FQZHN-02SB1", "src": "d1:135:3-4.10", "q": "Branch joint kit | 224 ≤ B < 330 | FQZHN-02SB1"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":470,"from":330}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 330 ≤ B < 470"},
+      "model": {"v": "FQZHN-03SB1", "src": "d1:135:3-4.10", "q": "Branch joint kit | 330 ≤ B < 470 | FQZHN-03SB1"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":710,"from":470}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 470 ≤ B < 710"},
+      "model": {"v": "FQZHN-03SB1", "src": "d1:135:3-4.10", "q": "Branch joint kit | 470 ≤ B < 710 | FQZHN-03SB1"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":1040,"from":710}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 710 ≤ B < 1040"},
+      "model": {"v": "FQZHN-04SB1", "src": "d1:135:3-4.10", "q": "Branch joint kit | 710 ≤ B < 1040 | FQZHN-04SB1"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"from":1040}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 1040 ≤ B"},
+      "model": {"v": "FQZHN-05SB1", "src": "d1:135:3-4.10", "q": "Branch joint kit | 1040 ≤ B | FQZHN-05SB1"}
+    },
+    {
+      "place": {"v": "indoor", "src": "d1:135:3-4.11", "q": "Table 3-4.11: Indoor unit auxiliary pipes (a to m) and branch joint kits between MS and downstream indoor units"},
+      "index": {"v": {"below":56}, "src": "d1:135:3-4.11", "q": "Capacity of indoor units (× 100W) | A < 56"},
+      "model": {"v": "FQZHN-01D", "src": "d1:135:3-4.11", "q": "Branch joint kit | A < 56 | FQZHN-01D"}
+    },
+    {
+      "place": {"v": "indoor", "src": "d1:135:3-4.11", "q": "Table 3-4.11: Indoor unit auxiliary pipes (a to m) and branch joint kits between MS and downstream indoor units"},
+      "index": {"v": {"below":160,"from":56}, "src": "d1:135:3-4.11", "q": "Capacity of indoor units (× 100W) | 56 ≤ A < 160"},
+      "model": {"v": "FQZHN-01D", "src": "d1:135:3-4.11", "q": "Branch joint kit | 56 ≤ A < 160 | FQZHN-01D"}
+    },
+    {
+      "place": {"v": "indoor", "src": "d1:135:3-4.11", "q": "Table 3-4.11: Indoor unit auxiliary pipes (a to m) and branch joint kits between MS and downstream indoor units"},
+      "index": {"v": {"below":224,"from":160}, "src": "d1:135:3-4.11", "q": "Capacity of indoor units (× 100W) | 160 ≤ A <224"},
+      "model": {"v": "FQZHN-01D", "src": "d1:135:3-4.11", "q": "Branch joint kit | 160 ≤ A <224 | FQZHN-01D"}
+    },
+    {
+      "place": {"v": "indoor", "src": "d1:135:3-4.11", "q": "Table 3-4.11: Indoor unit auxiliary pipes (a to m) and branch joint kits between MS and downstream indoor units"},
+      "index": {"v": {"from":224}, "src": "d1:135:3-4.11", "q": "Capacity of indoor units (× 100W) | 224 ≤ A"},
+      "model": {"v": "FQZHN-02D", "src": "d1:135:3-4.11", "q": "Branch joint kit | 224 ≤ A | FQZHN-02D"}
+    },
+    {
+      "place": {"v": "outdoor", "src": "d1:134:3-4.7", "q": "Table 3-4.7: Outdoor unit branch joint kits (L, M)"},
+      "units": {"v": 2, "src": "d1:134:3-4.7", "q": "Number of outdoor units | 2"},
+      "model": {"v": "FQZHW-02SB1", "src": "d1:134:3-4.7", "q": "Branch joint kit | 2 | L: FQZHW-02SB1"}
+    },
+    {
+      "place": {"v": "outdoor", "src": "d1:134:3-4.7", "q": "Table 3-4.7: Outdoor unit branch joint kits (L, M)"},
+      "units": {"v": 3, "src": "d1:134:3-4.7", "q": "Number of outdoor units | 3"},
+      "model": {"v": "FQZHW-03SB1", "src": "d1:134:3-4.7", "q": "Branch joint kit | 3 | L+M: FQZHW-03SB1"}
+    }
+  ],
+  "history": [],
+  "confirmed": {"by": "reader", "sha256": "5f3a09a6aad2070f4eb9d8e971673bbd42500a3523665b48cf2f482017653fa3"}
+}

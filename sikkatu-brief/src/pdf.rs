@@ -76,11 +76,30 @@ pub struct Page {
     pub sides: Vec<Side>,
     /// The lines drawn on it.
     pub rules: Rules,
+    /// The straight strokes of its drawings, whichever way they go; only a page that is read
+    /// with [`Pdf::marked`] has them (PR 8.3).
+    pub strokes: Vec<Stroke>,
     /// Whether pictures take much of it: a scan with the foot of the report under it, say.
     pub picture: bool,
     /// Whether it is a picture of a sheet, and its text one that another program has recognized
     /// there and nobody sees: its figures may be wrong.
     pub recognized: bool,
+    /// The sheet itself; none of a page of lines only (PR 8.3).
+    pub sheet: Option<Sheet>,
+}
+
+/// The sheet of a page as it is held to be read, in the units of its words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sheet {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+    /// How wide it is, hundredths of a millimetre.
+    pub width: i32,
+    /// By how many degrees, clockwise, a picture of the page ([`Pdf::leaf`]) is turned to be
+    /// read: a table may be printed lying on a standing sheet.
+    pub turn: i32,
 }
 
 /// A line of text on its side, and where it is from its top to its bottom.
@@ -105,6 +124,14 @@ pub struct Rule {
 pub struct Rules {
     pub lying: Vec<Rule>,
     pub standing: Vec<Rule>,
+}
+
+/// A straight stroke of a drawing: its ends, each as far to the right and down as it is, in
+/// hundredths of the size of the print of the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stroke {
+    pub from: (i32, i32),
+    pub to: (i32, i32),
 }
 
 /// Where a line stands on its page, and its words in it. All in hundredths of the size of the
@@ -148,8 +175,10 @@ impl Page {
             places: Vec::new(),
             sides: Vec::new(),
             rules: Rules::default(),
+            strokes: Vec::new(),
             picture: false,
             recognized: false,
+            sheet: None,
         }
     }
 
@@ -500,6 +529,181 @@ fn in_rows(sides: &[SideLine], rows: &[Vec<Span>]) -> Vec<Vec<Span>> {
     out.into_iter().map(row).collect()
 }
 
+/// What is printed smaller than this beside other print is raised, sizes of that.
+const RAISED: f32 = 0.78;
+
+/// Where a raised sign goes: into which span, and where in it.
+#[derive(Clone, Copy, PartialEq)]
+enum Raised {
+    Before(usize),
+    /// In place of its blank with this number: `m /h` with a 3 over the blank.
+    In(usize, usize),
+    After(usize),
+}
+
+/// The spans with the raised numbers written as such, each in the span it belongs to: files put
+/// them on the line itself, or a little over it.
+fn raised(all: Vec<Span>) -> Vec<Span> {
+    let sign = |c: char| match c {
+        '0'..='9' => "\u{2070}\u{b9}\u{b2}\u{b3}\u{2074}\u{2075}\u{2076}\u{2077}\u{2078}\u{2079}"
+            .chars()
+            .nth(c as usize - '0' as usize),
+        ',' => Some(c),
+        'o' | '\u{ba}' | '\u{b0}' => Some('\u{b0}'),
+        _ => None,
+    };
+    let as_raised = |s: &Span| -> Option<String> {
+        let text = s.text.trim();
+        let short = (1..4).contains(&text.chars().count());
+        text.chars()
+            .map(sign)
+            .collect::<Option<String>>()
+            .filter(|_| short)
+    };
+    let place = |s: &Span| -> Option<Raised> {
+        let near = |o: &Span| {
+            let (low, high) = (o.yc - 0.75 * o.h, o.yc + 1.1 * o.h);
+            s.size <= RAISED * o.size && s.yc > low && s.yc < high && !o.text.trim().is_empty()
+        };
+        let gap = 0.35 * s.size.max(1.0);
+        let find = |of: &dyn Fn(&Span) -> bool| all.iter().position(|o| near(o) && of(o));
+        // The degrees of `\u{b0}C` stand before what they are of.
+        if s.text.trim().chars().all(|c| !c.is_ascii_digit()) {
+            return find(&|o| (o.x0 - s.x1).abs() < gap).map(Raised::Before);
+        }
+        let blank = |o: &Span| -> Option<usize> {
+            if o.widths.len() != o.text.chars().count() || s.x0 < o.x0 || s.x0 > o.x1 {
+                return None;
+            }
+            let mut x = o.x0;
+            o.text
+                .chars()
+                .zip(&o.widths)
+                .enumerate()
+                .find_map(|(k, (c, w))| {
+                    let at = x;
+                    x += w;
+                    (k > 0 && c.is_whitespace() && (at - s.x0).abs() < gap).then_some(k)
+                })
+        };
+        find(&|o| (s.x0 - o.x1).abs() < gap)
+            .map(Raised::After)
+            .or_else(|| {
+                let i = find(&|o| blank(o).is_some())?;
+                blank(&all[i]).map(|k| Raised::In(i, k))
+            })
+    };
+    let mut marks: Vec<(usize, Raised, String)> = all
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| Some((i, place(s)?, as_raised(s)?)))
+        .collect();
+    // The later blanks of a span first: the number of the others stays what it is.
+    marks.sort_by_key(|(_, to, _)| match to {
+        Raised::In(_, k) => std::cmp::Reverse(*k),
+        _ => std::cmp::Reverse(0),
+    });
+    let mut all = all;
+    for (_, to, text) in &marks {
+        let (Raised::Before(i) | Raised::In(i, _) | Raised::After(i)) = *to;
+        let o = &mut all[i];
+        let of_letter = o.widths.len() == o.text.chars().count();
+        let letters: Vec<char> = o.text.chars().collect();
+        let end = letters
+            .iter()
+            .rposition(|c| !c.is_whitespace())
+            .map_or(0, |k| k + 1);
+        let (from, to) = match *to {
+            Raised::Before(_) => (0, 0),
+            Raised::In(_, k) if k < end => (k, k + 1),
+            _ => (end, letters.len()),
+        };
+        o.text = letters[..from]
+            .iter()
+            .copied()
+            .chain(text.chars())
+            .chain(letters[to..].iter().copied())
+            .collect();
+        if of_letter {
+            o.widths
+                .splice(from..to, text.chars().map(|_| 0.3 * o.size));
+        } else {
+            o.widths.clear();
+        }
+    }
+    let gone: Vec<usize> = marks.iter().map(|m| m.0).collect();
+    let kept = all
+        .into_iter()
+        .enumerate()
+        .filter(|(i, _)| !gone.contains(i));
+    kept.map(|(_, s)| s).collect()
+}
+
+/// The spans with the last figures of numbers that a narrow column has broken off, each again at
+/// its own number. Where the rows of a table are of a fixed height the figure falls onto the
+/// number of the next row and nobody sees it: `57.9` is printed, and its `8` stands on the `57.7`
+/// below, which it is no part of. Under the last row it stands on nothing, and is told by its
+/// place: that of the others of its column.
+fn wrapped(all: Vec<Span>) -> Vec<Span> {
+    let figures = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
+    let part = |s: &Span| s.text.trim().len() < 3 && figures(s.text.trim());
+    let number = |s: &Span| {
+        let t = s.text.trim();
+        t.contains('.') && t.len() > 2 && figures(&t.replace('.', ""))
+    };
+    // Inside `o`, to its left and to its right.
+    let within = |s: &Span, o: &Span| o.x0 < s.x0 && s.x0 + 0.6 * (s.x1 - s.x0) < o.x1;
+    let above = |s: &Span| -> Option<usize> {
+        let over = |o: &Span| {
+            let up = o.yc - s.yc;
+            number(o) && up > 0.6 * o.h && up < 1.7 * o.h && within(s, o)
+        };
+        let over = all.iter().enumerate().filter(|(_, o)| over(o));
+        over.min_by(|a, b| a.1.yc.total_cmp(&b.1.yc))
+            .map(|(i, _)| i)
+    };
+    let (mut to, mut alone) = (Vec::new(), Vec::new());
+    for (i, s) in all.iter().enumerate().filter(|(_, s)| part(s)) {
+        let on = |o: &Span| number(o) && (o.yc - s.yc).abs() < 0.4 * o.h && within(s, o);
+        match (all.iter().any(on), above(s)) {
+            (true, Some(a)) => to.push((i, a)),
+            (false, Some(a)) => alone.push((i, a)),
+            _ => {}
+        }
+    }
+    let place = |(i, a): (usize, usize)| (all[i].x0, all[a].x0, all[a].yc - all[i].yc);
+    let sure: Vec<(f32, f32, f32)> = to.iter().map(|p| place(*p)).collect();
+    let alike = |p: (usize, usize)| {
+        let (x, of, up) = place(p);
+        let same = |s: &&(f32, f32, f32)| {
+            (s.0 - x).abs() < 0.6 && (s.1 - of).abs() < 0.6 && (s.2 - up).abs() < 0.6
+        };
+        sure.iter().filter(same).count() > 1
+    };
+    to.extend(alone.into_iter().filter(|p| alike(*p)));
+    let mut all = all;
+    for (from, a) in &to {
+        let figures = all[*from].text.trim().to_string();
+        let o = &mut all[*a];
+        let of_letter = o.widths.len() == o.text.chars().count();
+        o.text.truncate(o.text.trim_end().len());
+        o.widths.truncate(o.text.chars().count());
+        for c in figures.chars() {
+            o.text.push(c);
+            o.widths.push(0.0);
+        }
+        if !of_letter {
+            o.widths.clear();
+        }
+    }
+    let gone: Vec<usize> = to.iter().map(|(i, _)| *i).collect();
+    let kept = all
+        .into_iter()
+        .enumerate()
+        .filter(|(i, _)| !gone.contains(i));
+    kept.map(|(_, s)| s).collect()
+}
+
 /// The signs a letter of Thai has above or below it take no place of their own.
 fn width(text: &str) -> usize {
     let takes =
@@ -607,6 +811,9 @@ impl Grid {
     }
 }
 
+/// The dots of an inch of a page that a person looks at, and how well it is kept.
+const LEAF_DPI: u32 = 130;
+const LEAF_JPEG_QUALITY: u8 = 75;
 /// Pictures that take more of a sheet than this are what it is for, and one that takes so much is
 /// a picture of the whole of it.
 const PICTURE: f32 = 0.4;
@@ -617,6 +824,8 @@ const THIN: f32 = 2.5;
 const SAME: f32 = 1.5;
 /// Parts of a line no further apart than this are one, points.
 const JOINED: f32 = 3.0;
+/// A stroke shorter than this is a dash or a mark of a scale, points.
+const STROKE: f32 = 9.0;
 
 impl Grid {
     /// A line of text on its side by itself.
@@ -633,6 +842,56 @@ impl Grid {
             top: hundredths(-to),
             bottom: hundredths(-from),
         }
+    }
+
+    /// The straight strokes of what the page draws, as they are drawn.
+    fn strokes(
+        &self,
+        paths: &[PathContent],
+        place: &dyn Fn(f32, f32) -> (f32, f32),
+    ) -> Vec<Stroke> {
+        let mut out = Vec::new();
+        let hundredths = |v: f32| (v / self.size * 100.0).round() as i32;
+        let mut put = |a: (f32, f32), b: (f32, f32)| {
+            let ((ax, ay), (bx, by)) = (place(a.0, a.1), place(b.0, b.1));
+            if (ax - bx).abs().max((ay - by).abs()) >= STROKE {
+                let end = |x: f32, y: f32| (hundredths(x - self.left), hundredths(-y));
+                out.push(Stroke {
+                    from: end(ax, ay),
+                    to: end(bx, by),
+                });
+            }
+        };
+        let drawn = |p: &&PathContent| {
+            p.stroke_color
+                .as_ref()
+                .is_some_and(|c| c.r + c.g + c.b < 2.85)
+        };
+        for p in paths.iter().filter(drawn) {
+            let (mut start, mut last) = ((0.0, 0.0), None);
+            for op in &p.operations {
+                match *op {
+                    PathOperation::MoveTo(x, y) => {
+                        start = (x, y);
+                        last = Some(start);
+                    }
+                    PathOperation::LineTo(x, y) => {
+                        if let Some(from) = last {
+                            put(from, (x, y));
+                        }
+                        last = Some((x, y));
+                    }
+                    PathOperation::CurveTo(.., x, y) => last = Some((x, y)),
+                    PathOperation::ClosePath => {
+                        if let Some(from) = last {
+                            put(from, start);
+                        }
+                    }
+                    PathOperation::Rectangle(..) => {}
+                }
+            }
+        }
+        out
     }
 
     /// The straight lines of what the page draws: strokes along the page and across it, thin
@@ -749,6 +1008,16 @@ impl Pdf {
 
     /// Page `index` (from 0).
     pub fn page(&self, index: usize) -> Result<Page, PdfError> {
+        self.read(index, false)
+    }
+
+    /// Page `index` (from 0) with the raised signs told apart (PR 8.3): `m\u{b3}/h`, `50%\u{b2}`, `Cooling\u{b9}`.
+    /// The number of a note is then no digit of what it stands after.
+    pub fn marked(&self, index: usize) -> Result<Page, PdfError> {
+        self.read(index, true)
+    }
+
+    fn read(&self, index: usize, marked: bool) -> Result<Page, PdfError> {
         let what = format!("page {}", index + 1);
         let mut spans = guarded(&what, || {
             self.doc.extract_spans(index).map_err(|e| e.to_string())
@@ -801,6 +1070,9 @@ impl Pdf {
                 (words, across.map(|s| SideLine::across(s, up)).collect())
             }
         };
+        if marked {
+            v = wrapped(raised(v));
+        }
         v.sort_by(|a, b| b.yc.total_cmp(&a.yc).then(a.x0.total_cmp(&b.x0)));
         let mut rows: Vec<Vec<Span>> = Vec::new();
         for s in v {
@@ -818,6 +1090,7 @@ impl Pdf {
         }
         let grid = Grid::of(&rows);
         let mut page = Page::of_lines(index as u32 + 1, Vec::new());
+        page.sheet = self.sheet(index, &grid, on_side, up, &place);
         let (sheet, pictures) = self.pictures(index);
         let area = |b: &Rect| (b.width * b.height).abs();
         page.picture = pictures.iter().map(area).sum::<f32>() > PICTURE * sheet;
@@ -847,9 +1120,54 @@ impl Pdf {
             let paths = guarded(&what, || {
                 self.doc.extract_paths(index).map_err(|e| e.to_string())
             });
-            page.rules = grid.rules(&paths.unwrap_or_default(), &place);
+            let paths = paths.unwrap_or_default();
+            page.rules = grid.rules(&paths, &place);
+            if marked {
+                page.strokes = grid.strokes(&paths, &place);
+            }
         }
         Ok(page)
+    }
+
+    /// The sheet of a page whose words `grid` places, held as `place` has it.
+    fn sheet(
+        &self,
+        index: usize,
+        grid: &Grid,
+        on_side: bool,
+        up: bool,
+        place: &dyn Fn(f32, f32) -> (f32, f32),
+    ) -> Option<Sheet> {
+        let read = guarded(&format!("page {}", index + 1), || {
+            let seen = self
+                .doc
+                .get_page_visible_box(index)
+                .map_err(|e| e.to_string())?;
+            let turned = self
+                .doc
+                .get_page_rotation(index)
+                .map_err(|e| e.to_string())?;
+            Ok((seen, turned))
+        });
+        let ((x0, y0, x1, y1), turned) = read.ok()?;
+        // Of a sheet that is shown upside down the reader gives upright words where they are seen.
+        let held = match (on_side, up) {
+            (false, _) if turned == 180 => 180,
+            (false, _) => 0,
+            (true, true) => 90,
+            (true, false) => 270,
+        };
+        let ((ax, ay), (bx, by)) = (place(x0, y0), place(x1, y1));
+        let hundredths = |v: f32| (v / grid.size * 100.0).round() as i32;
+        let out = Sheet {
+            left: hundredths(ax.min(bx) - grid.left),
+            top: hundredths(-ay.max(by)),
+            right: hundredths(ax.max(bx) - grid.left),
+            bottom: hundredths(-ay.min(by)),
+            width: ((ax - bx).abs() * 2540.0 / 72.0).round() as i32,
+            turn: (held - turned).rem_euclid(360),
+        };
+        (out.right > out.left && out.bottom > out.top).then_some(out)
     }
 
     /// The area of a page, and where its pictures are; none when that cannot be read.
@@ -1005,6 +1323,17 @@ impl Pdf {
     /// Every page with its lines.
     pub fn pages(&self) -> Result<Vec<Page>, PdfError> {
         (0..self.pages).map(|i| self.page(i)).collect()
+    }
+
+    /// Page `index` (from 0) as a person looks at it on a screen, JPEG (PR 8.3).
+    pub fn leaf(&self, index: usize) -> Result<Vec<u8>, PdfError> {
+        let mut o = RenderOptions::with_dpi(LEAF_DPI).as_jpeg(LEAF_JPEG_QUALITY);
+        o.max_output_pixels = SCAN_MAX_PIXELS;
+        guarded(&format!("page {}", index + 1), || {
+            render_page(&self.doc, index, &o)
+                .map(|r| r.data)
+                .map_err(|e| e.to_string())
+        })
     }
 
     /// Page `index` (from 0) as a JPEG at [`SCAN_DPI`].
@@ -1227,6 +1556,85 @@ mod tests {
     fn pdf(name: &str) -> Pdf {
         let bytes = std::fs::read(dir().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
         open(&bytes).unwrap_or_else(|e| panic!("{name}: {e:?}"))
+    }
+
+    /// A span of `text` at `x0`, its middle at `yc`, in print of the size `size`: every sign of
+    /// half of that.
+    fn span(text: &str, x0: f32, yc: f32, size: f32) -> Span {
+        let n = text.chars().count();
+        Span {
+            yc,
+            x0,
+            x1: x0 + n as f32 * size / 2.0,
+            h: size,
+            size,
+            text: text.to_string(),
+            widths: vec![size / 2.0; n],
+            turned: Turned::No,
+        }
+    }
+
+    fn texts(all: &[Span]) -> Vec<&str> {
+        all.iter().map(|s| &s.text[..]).collect()
+    }
+
+    #[test]
+    fn raised_signs_are_told_from_the_figures_beside_them() {
+        // The number of a note after a value, on its line and over it.
+        for up in [0.0, 3.0] {
+            let all = raised(vec![
+                span("64", 100.0, 50.0, 10.0),
+                span("3", 110.0, 50.0 + up, 6.0),
+            ]);
+            assert_eq!(texts(&all), ["64\u{b3}"]);
+        }
+        // A unit whose figure stands over a blank left for it.
+        let all = raised(vec![
+            span("m /h", 100.0, 50.0, 10.0),
+            span("3", 105.0, 53.0, 6.0),
+        ]);
+        assert_eq!(texts(&all), ["m\u{b3}/h"]);
+        // The degrees stand before what they are of.
+        let all = raised(vec![
+            span("o", 96.8, 53.0, 6.0),
+            span("C(DB)", 100.0, 50.0, 10.0),
+        ]);
+        assert_eq!(texts(&all), ["\u{b0}C(DB)"]);
+        // A figure of the same print, one further away and a word are what they were.
+        for (text, x0, size) in [("3", 110.0, 10.0), ("3", 125.0, 6.0), ("kW", 110.0, 6.0)] {
+            let all = raised(vec![
+                span("64", 100.0, 50.0, 10.0),
+                span(text, x0, 50.0, size),
+            ]);
+            assert_eq!(texts(&all), ["64", text]);
+        }
+    }
+
+    #[test]
+    fn figures_a_narrow_column_has_broken_off_go_back_to_their_numbers() {
+        // `57.98`, `57.76` and `57.55` one under the other: the last figure of each has fallen a
+        // row down, that of the last one onto nothing.
+        let row = |yc: f32, whole: &str, from_above: &str| {
+            let own = (!whole.is_empty()).then(|| span(whole, 100.0, yc, 10.0));
+            let fallen = (!from_above.is_empty()).then(|| span(from_above, 107.0, yc, 10.0));
+            own.into_iter().chain(fallen)
+        };
+        let table = |last: &str| -> Vec<Span> {
+            let rows = [
+                (50.0, "57.9", ""),
+                (38.0, "57.7", "8"),
+                (26.0, "57.5", "6"),
+                (14.0, "", last),
+            ];
+            rows.into_iter()
+                .flat_map(|(y, a, b)| row(y, a, b))
+                .collect()
+        };
+        assert_eq!(texts(&wrapped(table("5"))), ["57.98", "57.76", "57.55"]);
+        // A figure by itself elsewhere is a number of its own.
+        let mut all = table("");
+        all.push(span("7", 300.0, 14.0, 10.0));
+        assert_eq!(texts(&wrapped(all)), ["57.98", "57.76", "57.5", "7"]);
     }
 
     #[test]

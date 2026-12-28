@@ -1,0 +1,591 @@
+{
+  "note": "Что программа берёт из документов производителей (PR 8.3). Вид документа — kinds; его части — таблицы одинаковых записей; поля части — с типом, величиной и границами, за которыми число — описка или другая единица. words — слова, по которым программа сама узнаёт поле в заголовке строки или столбца: части через & нужны все, внутри части через | подходит любая; not — слова, при которых это не оно. hint — пояснение для модели языка. must: без поля запись ничего не стоит; need: без него не посчитать, но остальное годится. key — чем запись отличается от других. Чисел оборудования здесь нет и быть не может: они только из документов.",
+  "quantities": {
+    "kw": {"unit": "kW", "places": 3, "as": {"kw": 1, "квт": 1, "千瓦": 1, "กิโลวัตต์": 1, "w": 0.001, "вт": 0.001, "kbtu/h": 0.29307107, "btu/h": 0.00029307107, "kcal/h": 0.001163, "ккал/ч": 0.001163}},
+    "w": {"unit": "W", "places": 1, "as": {"w": 1, "вт": 1, "kw": 1000, "квт": 1000}},
+    "index": {"unit": "x100 W", "places": 1, "bare": true, "as": {"100w": 1, "x100w": 1, "×100w": 1, "kw": 10, "квт": 10}},
+    "hp": {"unit": "HP", "places": 1, "bare": true, "as": {"hp": 1, "匹": 1, "л.с": 1}},
+    "mm": {"unit": "mm", "places": 3, "as": {"mm": 1, "мм": 1, "毫米": 1, "มม": 1, "cm": 10, "см": 10, "m": 1000, "м": 1000, "inch": 25.4, "in": 25.4, "\"": 25.4}},
+    "m": {"unit": "m", "places": 3, "as": {"m": 1, "meter": 1, "meters": 1, "metre": 1, "metres": 1, "м": 1, "метр": 1, "метра": 1, "метров": 1, "米": 1, "ม": 1, "mm": 0.001, "мм": 0.001, "cm": 0.01, "см": 0.01, "ft": 0.3048}},
+    "m2": {"unit": "m2", "places": 3, "as": {"m2": 1, "м2": 1, "ft2": 0.09290304}},
+    "kg": {"unit": "kg", "places": 3, "as": {"kg": 1, "кг": 1, "千克": 1, "กก": 1, "g": 0.001, "г": 0.001, "lb": 0.45359237, "lbs": 0.45359237}},
+    "kg_m": {"unit": "kg/m", "places": 4, "as": {"kg/m": 1, "кг/м": 1, "kg": 1, "кг": 1, "g/m": 0.001, "г/м": 0.001}},
+    "kg_m3": {"unit": "kg/m3", "places": 4, "as": {"kg/m3": 1, "кг/м3": 1}},
+    "l_m": {"unit": "l/m", "places": 4, "as": {"l/m": 1, "л/м": 1}},
+    "l": {"unit": "l", "places": 3, "as": {"l": 1, "л": 1, "ℓ": 1, "litre": 1, "litres": 1, "liter": 1, "dm3": 1, "дм3": 1, "ลิตร": 1, "升": 1, "m3": 1000, "м3": 1000}},
+    "m3h": {"unit": "m3/h", "places": 3, "as": {"m3/h": 1, "м3/ч": 1, "м3/час": 1, "м.куб./час": 1, "m3/min": 60, "м3/мин": 60, "l/s": 3.6, "л/с": 3.6, "l/min": 0.06, "л/мин": 0.06, "cfm": 1.699011}},
+    "l_h": {"unit": "l/h", "places": 2, "as": {"l/h": 1, "л/ч": 1}},
+    "l_s": {"unit": "l/s", "places": 3, "as": {"l/s": 1, "л/с": 1}},
+    "db": {"unit": "dB(A)", "places": 1, "bare": true, "as": {"db": 1, "db(a)": 1, "dba": 1, "дб": 1, "дб(а)": 1, "дба": 1}},
+    "pa": {"unit": "Pa", "places": 1, "as": {"pa": 1, "па": 1, "kpa": 1000, "кпа": 1000, "mmaq": 9.80665}},
+    "bar": {"unit": "bar", "places": 3, "as": {"bar": 1, "бар": 1, "mpa": 10, "мпа": 10, "kpa": 0.01, "кпа": 0.01, "mbar": 0.001, "psi": 0.0689476, "n/mm2": 10}},
+    "c": {"unit": "°C", "places": 1, "as": {"°c": 1, "℃": 1, "oc": 1, "c": 1, "°с": 1, "с": 1, "°c(db)": 1, "oc(db)": 1, "°cdb": 1, "°c(wb)": 1, "°cwb": 1, "°c(wb/db)": 1, "°c(db/wb)": 1}},
+    "pct": {"unit": "%", "places": 2, "bare": true, "as": {"%": 1}},
+    "a": {"unit": "A", "places": 2, "as": {"a": 1, "а": 1}},
+    "v": {"unit": "V", "places": 1, "as": {"v": 1, "в": 1}}
+  },
+  "checks": {
+    "tube_mm": [6.35, 9.53, 12.7, 15.9, 19.1, 22.2, 25.4, 28.6, 31.8, 34.9, 38.1, 41.3, 44.5, 50.8, 54],
+    "kw_per_hp": 2.8,
+    "index_per_kw": 10,
+    "near": 0.05
+  },
+  "kinds": {
+    "vrf-outdoor": {
+      "hint": "наружные блоки VRF",
+      "parts": {
+        "items": {
+          "hint": "характеристики одного наружного блока; модульные сочетания из нескольких блоков сюда не идут",
+          "key": ["model"],
+          "fields": {
+            "model": {"type": "model", "must": true, "words": ["model|модель|型号|รุ่น|modelo|modell"], "not": "compressor|motor|fan|valve|combination"},
+            "hp": {"type": "number", "of": "hp", "range": [1, 100], "words": ["hp|л.с.|匹|馬力"], "not": "combination|сочетан"},
+            "modules": {"type": "modules", "drop": true, "words": ["combination type|modules|модул|组合|outdoor unit module"], "hint": "из каких блоков составлена система: запись с этим полем идёт в combinations, а не сюда"},
+            "index": {"type": "number", "of": "index", "range": [20, 3000], "words": ["capacity index|индекс мощности|能力指数"]},
+            "cooling_kw": {"type": "number", "of": "kw", "range": [2, 400], "must": true, "words": ["cooling|охлажд|холод|制冷|refrigera|ทำความเย็น & capacity|prated|мощност|производительн|能力|capacidad|ความสามารถ"], "not": "input|потребл|输入|indoor|seer|index|sensible", "hint": "номинальная холодопроизводительность"},
+            "heating_kw": {"type": "number", "of": "kw", "range": [2, 500], "words": ["heating|нагрев|обогрев|теплопроизв|制热|calefacc|ทำความร้อน & capacity|prated|мощност|производительн|теплопроизв|能力|capacidad|ความสามารถ"], "not": "input|потребл|输入|max|scop|cooling|water", "hint": "номинальная теплопроизводительность, не максимальная"},
+            "cooling_input_kw": {"type": "number", "of": "kw", "range": [0.3, 200], "words": ["cooling|охлажд|холод|制冷|refrigera & input|потребл|输入"], "not": "capacity"},
+            "heating_input_kw": {"type": "number", "of": "kw", "range": [0.3, 200], "words": ["heating|нагрев|обогрев|制热|calefacc & input|потребл|输入"], "not": "capacity|max"},
+            "power": {"type": "text", "words": ["power supply|электропитан|питание|电源|แหล่งจ่าย|alimentaci"], "not": "cable|wire|кабел", "hint": "электропитание, как напечатано"},
+            "mca_a": {"type": "number", "of": "a", "range": [0.1, 500], "words": ["mca|minimum circuit amp|min. circuit|мин. ток цепи"], "hint": "минимальный ток цепи (MCA)"},
+            "mfa_a": {"type": "number", "of": "a", "range": [1, 800], "words": ["mfa|maximum fuse|max. fuse|recommended fuse|предохранител|автомат"], "hint": "наибольший автомат или предохранитель (MFA)"},
+            "refrigerant": {"type": "text", "words": ["refrigerant|хладагент|冷媒|制冷剂|refrigerante & type|тип|марка|类型|tipo"], "not": "circuit"},
+            "charge_kg": {"type": "number", "of": "kg", "range": [0.3, 100], "words": ["refrigerant|хладагент|冷媒|制冷剂|refrigerante & charge|заправ|充注|充填|carga"], "not": "additional|дозаправ", "hint": "заводская заправка хладагента"},
+            "liquid_mm": {"type": "number", "of": "mm", "range": [4, 60], "words": ["liquid|жидкост|液|líquido"], "not": "additional|gas pipe|oil", "hint": "патрубок жидкости на самом блоке"},
+            "gas_low_mm": {"type": "number", "of": "mm", "range": [6, 80], "words": ["low|suction|низк|всасыв|低 & gas|pipe|газ|气"], "not": "temperature|sound", "hint": "патрубок газа низкого давления на самом блоке"},
+            "gas_high_mm": {"type": "number", "of": "mm", "range": [6, 80], "words": ["high|discharge|высок|нагнет|高 & gas|pipe|газ|气"], "not": "temperature|sound|static", "hint": "патрубок газа высокого давления на самом блоке"},
+            "gas_mm": {"type": "number", "of": "mm", "range": [6, 80], "words": ["gas|газ|气"], "not": "low|high|suction|discharge|низк|высок|всасыв|нагнет|低|高", "hint": "патрубок газа двухтрубного блока"},
+            "max_indoor": {"type": "count", "range": [1, 128], "words": ["indoor|внутренн|室内|interior & max|наибол|максим|最大 & quantity|number|количеств|число|数量|cantidad", "maximum number of connect", "connected indoor & maximum quantity"], "not": "index|per group", "hint": "сколько внутренних блоков можно подключить"},
+            "indoor_index": {"type": "range", "of": "index", "range": [10, 5000], "words": ["indoor index", "index connection", "индекс & внутренн"], "hint": "сумма индексов мощности внутренних блоков, от и до"},
+            "size_mm": {"type": "sizes", "words": ["net dimension", "unit dimension", "dimensions & unit", "габарит", "размер & блок", "外形尺寸", "机组尺寸", "dimensiones"], "not": "pack|упаков|包装|panel|панел|embalaje|coil"},
+            "weight_kg": {"type": "number", "of": "kg", "range": [5, 2000], "words": ["net weight", "weight & unit", "weight", "масса", "вес", "净重", "重量", "peso", "น้ำหนัก"], "not": "gross|pack|брутто|упаков|panel|панел|毛重"},
+            "sound_db": {"type": "number", "of": "db", "range": [15, 100], "words": ["sound pressure|звуковое давление|уровень шума|声压|噪音|presión sonora"], "not": "power|мощност"},
+            "sound_power_db": {"type": "number", "of": "db", "range": [20, 120], "words": ["sound power|звуковая мощность|声功率|potencia sonora"]},
+            "airflow_m3h": {"type": "number", "of": "m3h", "range": [300, 100000], "words": ["air flow|airflow|расход воздуха|风量|caudal de aire"], "not": "heating"},
+            "static_pa": {"type": "list", "of": "pa", "range": [0, 500], "words": ["static pressure|статическ|静压|presión estática"]},
+            "cooling_c": {"type": "range", "of": "c", "range": [-40, 70], "words": ["operat|ambient|temperature|диапазон|температур|温度|rango & cooling|охлажд|холод|制冷|refriger"], "not": "capacity|input|hot water|heating", "hint": "наружный воздух, при котором блок охлаждает, от и до"},
+            "heating_c": {"type": "range", "of": "c", "range": [-60, 60], "words": ["operat|ambient|temperature|диапазон|температур|温度|rango & heating|нагрев|обогрев|制热|calefacc"], "not": "capacity|input|hot water|cooling"},
+            "dhw_c": {"type": "range", "of": "c", "range": [-60, 60], "words": ["operat|ambient|temperature|диапазон|температур|温度|rango & hot water|горяч|гвс|热水|agua caliente"], "hint": "наружный воздух, при котором греется вода"}
+          }
+        },
+        "combinations": {
+          "hint": "системы из одного и нескольких наружных блоков: что из чего составлено и сколько к ним можно подключить",
+          "key": ["hp"],
+          "not": "indoor unit|внутренн|main pipe|branch joint|室内",
+          "fields": {
+            "hp": {"type": "number", "of": "hp", "range": [1, 200], "must": true, "words": ["hp|л.с.|匹|馬力", "system capacity & hp", "outdoor unit capacity & hp"], "not": "index|modules"},
+            "cooling_kw": {"type": "number", "of": "kw", "range": [2, 800], "words": ["kw|квт", "capacity & kw"], "not": "hp|index"},
+            "index": {"type": "number", "of": "index", "range": [20, 5000], "words": ["capacity index|индекс мощности"], "not": "sum"},
+            "model": {"type": "model", "words": ["model|модель|型号"], "not": "combination type"},
+            "units": {"type": "count", "range": [1, 8], "words": ["number of units|number of outdoor|количество блоков|台数"], "not": "indoor|connected"},
+            "modules": {"type": "modules", "words": ["modules|combination type|модул|组合"], "hint": "из каких блоков, в HP: 12HP+14HP, или точки под их HP"},
+            "indoor_index": {"type": "range", "of": "index", "range": [5, 9000], "words": ["sum of capacity indexes & vrf indoor units only", "vrf indoor units only"], "not": "hydro|fresh|ahu", "hint": "сумма индексов внутренних блоков, если к системе подключены только они"},
+            "hydro_index": {"type": "range", "of": "index", "range": [5, 12000], "words": ["hydro|гидромодул|水力"], "hint": "то же вместе с гидромодулями"},
+            "max_indoor": {"type": "count", "range": [1, 128], "words": ["maximum number of connected", "max & indoor units & number", "максим & внутренн"]}
+          }
+        },
+        "ratio": {
+          "hint": "в каких пределах сумма индексов подключённых блоков может быть больше или меньше индекса наружных",
+          "key": ["with"],
+          "fields": {
+            "with": {"type": "text", "must": true, "words": ["type|тип|combination pattern|类型"], "hint": "что подключено, как напечатано"},
+            "total_pct": {"type": "ranges", "of": "pct", "range": [0, 400], "must": true, "words": ["total & ratio", "общий & коэффициент"]},
+            "indoor_pct": {"type": "ranges", "of": "pct", "range": [0, 400], "words": ["indoor units", "внутренн & блок"], "not": "total"},
+            "hydro_pct": {"type": "ranges", "of": "pct", "range": [0, 400], "words": ["hydro|гидромодул"], "not": "total"}
+          }
+        },
+        "cooling": {
+          "matrix": true,
+          "hint": "холодопроизводительность по коэффициенту сочетания, наружному и внутреннему воздуху",
+          "title": "cooling|охлажд|холод|制冷|refrigera",
+          "key": ["hp", "model"],
+          "fields": {
+            "hp": {"type": "number", "of": "hp", "range": [1, 200], "words": ["hp"], "hint": "мощность блока; обычно в заголовке таблицы"},
+            "model": {"type": "model", "words": ["model|модель|型号"]},
+            "cr_pct": {"type": "group", "of": "pct", "range": [10, 400], "words": ["combination|connection ratio|сочетан|загрузк|连接率"]},
+            "out_c": {"type": "axis", "of": "c", "range": [-60, 70], "must": true, "words": ["outdoor|outside|наружн|室外|exterior"], "not": "wb"},
+            "out_wb_c": {"type": "axis", "of": "c", "range": [-60, 70], "words": ["outdoor|outside|наружн|室外|exterior & wb"]},
+            "in_c": {"type": "air", "of": "c", "range": [0, 60], "must": true, "words": ["indoor|room|внутренн|室内|interior"]},
+            "tc_kw": {"type": "cells", "of": "kw", "range": [0.1, 1000], "must": true, "words": ["tc|total capacity|qt|полная"]},
+            "pi_kw": {"type": "cells", "of": "kw", "range": [0.01, 500], "words": ["pi|power input|потребл"]}
+          }
+        },
+        "heating": {
+          "matrix": true,
+          "hint": "теплопроизводительность по коэффициенту сочетания, наружному и внутреннему воздуху",
+          "title": "heating|нагрев|обогрев|制热|calefacc",
+          "key": ["hp", "model"],
+          "fields": {
+            "hp": {"type": "number", "of": "hp", "range": [1, 200], "words": ["hp"]},
+            "model": {"type": "model", "words": ["model|модель|型号"]},
+            "cr_pct": {"type": "group", "of": "pct", "range": [10, 400], "words": ["combination|connection ratio|сочетан|загрузк|连接率"]},
+            "out_c": {"type": "axis", "of": "c", "range": [-60, 70], "must": true, "words": ["outdoor|outside|наружн|室外|exterior"], "not": "wb"},
+            "out_wb_c": {"type": "axis", "of": "c", "range": [-60, 70], "words": ["outdoor|outside|наружн|室外|exterior & wb"]},
+            "in_c": {"type": "air", "of": "c", "range": [0, 60], "must": true, "words": ["indoor|room|внутренн|室内|interior"]},
+            "tc_kw": {"type": "cells", "of": "kw", "range": [0.1, 1000], "must": true, "words": ["tc|total capacity|hc|полная"]},
+            "pi_kw": {"type": "cells", "of": "kw", "range": [0.01, 500], "words": ["pi|power input|потребл"]}
+          }
+        },
+        "length": {
+          "hint": "поправка мощности на длину труб и перепад высот: линии графика, вдоль каждой коэффициент один",
+          "chart": "rate of change|correction|piping length|поправк|修正 & capacity|мощност|производительн|能力",
+          "key": ["mode", "rate"],
+          "fields": {
+            "mode": {"type": "choice", "must": true, "words": [], "hint": "охлаждение или нагрев", "choices": {
+              "cooling": "cooling|охлажд|холод|制冷|refrigerac",
+              "heating": "heating|нагрев|обогрев|тепл|制热|calefacc"
+            }},
+            "rate": {"type": "plain", "range": [0.3, 1.3], "must": true, "words": [], "hint": "на сколько умножить мощность"},
+            "line": {"type": "points", "of": "m", "range": [-300, 1000], "must": true, "words": [], "hint": "точки линии сверху вниз: эквивалентная длина и перепад высот; наружный блок выше — плюс"}
+          }
+        },
+        "space": {
+          "hint": "свободное место вокруг наружного блока, не меньше",
+          "key": [],
+          "one": true,
+          "fields": {
+            "front_mm": {"type": "number", "of": "mm", "range": [100, 5000], "must": true, "text": true, "words": ["front|спереди|лицев|передн & clearance|space|distance|зазор|расстояни|свободн & least|not less|no less|≥|не менее|не ближе"], "hint": "перед лицевой стороной"},
+            "back_mm": {"type": "number", "of": "mm", "range": [50, 5000], "text": true, "words": ["rear|back|сзади|задн & clearance|space|distance|зазор|расстояни|свободн & least|not less|no less|≥|не менее|не ближе"], "hint": "сзади"},
+            "side_mm": {"type": "number", "of": "mm", "range": [50, 5000], "text": true, "words": ["side|sides|сбоку|боков & clearance|space|distance|зазор|расстояни|свободн & least|not less|no less|≥|не менее|не ближе"], "hint": "сбоку"},
+            "between_mm": {"type": "number", "of": "mm", "range": [10, 5000], "text": true, "words": ["between & outdoor units|наружными блоками & least|not less|no less|≥|не менее|не ближе"], "hint": "между соседними блоками"}
+          }
+        }
+      },
+      "curves": {
+        "length": {"part": "length", "words": ["rate of change|correction|piping length|поправк|修正 & capacity|мощност|производительн|能力"], "hint": "поправка мощности на длину труб и перепад высот"}
+      }
+    },
+    "vrf-indoor": {
+      "hint": "внутренние блоки VRF",
+      "parts": {
+        "items": {
+          "hint": "характеристики одного внутреннего блока",
+          "key": ["model"],
+          "fields": {
+            "model": {"type": "model", "must": true, "words": ["model|модель|型号|รุ่น|modelo|modell"], "not": "motor|fan|valve|throttle|compressor|brand"},
+            "type": {"type": "choice", "words": ["type|тип|类型"], "not": "motor|fin|refrigerant|throttle|tube", "hint": "какой это блок", "choices": {
+              "cassette4_compact": "compact four-way|compact 4-way|600x600|компактн & кассет",
+              "cassette4": "four-way cassette|four-way|4-way|round flow|четырёхпоточн|четырехпоточн|кассетн|四面",
+              "cassette2": "two-way|2-way|двухпоточн|两面",
+              "cassette1": "one-way|1-way|однопоточн|单面",
+              "duct_high": "high static|высоконапорн|高静压",
+              "duct_medium": "medium static|средненапорн|中静压",
+              "duct_low": "low static|arc duct|slim duct|низконапорн|低静压",
+              "wall": "wall|настенн|壁挂",
+              "ceiling": "ceiling & floor|ceiling suspended|напольно-потолочн|потолочн|吊顶",
+              "floor": "floor standing|console|напольн|落地"
+            }},
+            "index": {"type": "number", "of": "index", "range": [5, 600], "words": ["capacity index|индекс мощности|能力指数"]},
+            "cooling_kw": {"type": "number", "of": "kw", "range": [0.5, 100], "must": true, "words": ["cooling|охлажд|холод|制冷|refrigera|ทำความเย็น & capacity|prated|мощност|производительн|能力|capacidad|ความสามารถ"], "not": "input|потребл|输入|kbtu|sensible|явн|seer|index"},
+            "heating_kw": {"type": "number", "of": "kw", "range": [0.5, 120], "words": ["heating|нагрев|обогрев|теплопроизв|制热|calefacc|ทำความร้อน & capacity|prated|мощност|производительн|теплопроизв|能力|capacidad|ความสามารถ"], "not": "input|потребл|输入|kbtu|scop|cooling"},
+            "sensible_kw": {"type": "number", "of": "kw", "range": [0.3, 100], "words": ["sensible|явн|显热"], "not": "heating"},
+            "cooling_input_w": {"type": "number", "of": "w", "range": [2, 5000], "words": ["cooling|охлажд|холод|制冷|refrigera & input|потребл|输入"], "not": "capacity"},
+            "heating_input_w": {"type": "number", "of": "w", "range": [2, 5000], "words": ["heating|нагрев|обогрев|制热|calefacc & input|потребл|输入"], "not": "capacity|cooling"},
+            "power": {"type": "text", "words": ["power supply|электропитан|питание|电源|แหล่งจ่าย|alimentaci"], "not": "cable|wire|кабел"},
+            "airflow_m3h": {"type": "list", "of": "m3h", "range": [50, 20000], "words": ["air flow|airflow|расход воздуха|风量|caudal de aire"], "hint": "по скоростям, от большей к меньшей"},
+            "sound_db": {"type": "list", "of": "db", "range": [10, 80], "words": ["sound pressure|звуковое давление|уровень шума|声压|噪音|presión sonora"], "not": "power level|мощност", "hint": "по скоростям, от большей к меньшей"},
+            "sound_power_db": {"type": "list", "of": "db", "range": [15, 100], "words": ["sound power|звуковая мощность|声功率"]},
+            "static_pa": {"type": "list", "of": "pa", "range": [0, 500], "words": ["static pressure|external static|статическ|静压|esp"]},
+            "size_mm": {"type": "sizes", "words": ["net dimension", "unit dimension", "dimensions & unit", "габарит", "размер & блок", "外形尺寸", "机组尺寸", "dimensiones"], "not": "pack|упаков|包装|panel|панел|embalaje|coil|面板"},
+            "panel_mm": {"type": "sizes", "words": ["panel|панел|面板 & net dimension|dimension|размер|габарит|尺寸"], "not": "pack|упаков|包装"},
+            "weight_kg": {"type": "number", "of": "kg", "range": [2, 400], "words": ["net/gross weight", "net weight", "weight & unit", "weight", "масса", "вес", "净重", "重量", "peso", "น้ำหนัก"], "not": "panel|панел|面板|pack|упаков"},
+            "liquid_mm": {"type": "number", "of": "mm", "range": [4, 30], "words": ["liquid|жидкост|液|líquido"], "not": "oil"},
+            "gas_mm": {"type": "number", "of": "mm", "range": [6, 60], "words": ["gas|газ|气"], "not": "oil"},
+            "drain_mm": {"type": "number", "of": "mm", "range": [10, 60], "words": ["drain|дренаж|排水|冷凝水|drenaje"], "not": "pump|lift|насос"},
+            "lift_mm": {"type": "number", "of": "mm", "range": [100, 2000], "words": ["lift|pump head|drain pump|water lift|подъ|扬程"], "hint": "на какую высоту насос блока поднимает дренаж"},
+            "void_mm": {"type": "number", "of": "mm", "range": [50, 1500], "words": ["ceiling void|height above ceiling|required space|пространство над потолком"], "hint": "сколько места над потолком нужно для монтажа"}
+          }
+        },
+        "cooling": {
+          "matrix": true,
+          "hint": "полная и явная холодопроизводительность по наружному и внутреннему воздуху",
+          "title": "cooling|охлажд|холод|制冷|refrigera",
+          "key": ["model", "size_kw"],
+          "fields": {
+            "size_kw": {"type": "group", "of": "kw", "range": [0.5, 100], "words": ["capacity & kw", "size|типоразмер", "мощность & квт"], "hint": "какому блоку строки: его номинал в кВт"},
+            "index": {"type": "group", "of": "index", "range": [5, 600], "words": ["capacity index|индекс"]},
+            "model": {"type": "model", "words": ["model|модель|型号"]},
+            "out_c": {"type": "axis", "of": "c", "range": [-60, 70], "words": ["outdoor|outside|наружн|室外|exterior"]},
+            "in_c": {"type": "air", "of": "c", "range": [0, 60], "must": true, "words": ["indoor|room|внутренн|室内|interior"]},
+            "tc_kw": {"type": "cells", "of": "kw", "range": [0.1, 200], "must": true, "words": ["tc|total capacity|qt|полная"]},
+            "sc_kw": {"type": "cells", "of": "kw", "range": [0.1, 200], "words": ["sc|shc|sensible|qs|явная"]}
+          }
+        }
+      }
+    },
+    "vrf-hydro": {
+      "hint": "гидромодули: греют воду от системы VRF",
+      "parts": {
+        "items": {
+          "hint": "характеристики одного гидромодуля",
+          "key": ["model"],
+          "fields": {
+            "model": {"type": "model", "must": true, "words": ["model|модель|型号|รุ่น|modelo|modell"], "not": "compressor|motor|fan|pump"},
+            "heat_kw": {"type": "number", "of": "kw", "range": [1, 200], "must": true, "words": ["heating capacity", "теплопроизводительн", "制热能力|制热量"], "not": "input|потребл", "hint": "номинальная теплопроизводительность; условия — в when"},
+            "index": {"type": "number", "of": "index", "range": [10, 2000], "words": ["capacity index|индекс мощности"]},
+            "water_c": {"type": "range", "of": "c", "range": [0, 110], "must": true, "words": ["hot water & water side", "water & temperature & range|leaving|outlet|supply", "leaving water|outlet water", "температур & вод", "出水温度"], "not": "ambient|heating operation|room|воздух", "hint": "какую воду он даёт, от и до; для горячего водоснабжения, если названо отдельно"},
+            "air_c": {"type": "range", "of": "c", "range": [-60, 60], "words": ["hot water & ambient|outdoor", "гвс & воздух"], "not": "water side|heating operation", "hint": "наружный воздух, при котором греется вода, от и до"},
+            "water_m3h": {"type": "range", "of": "m3h", "range": [0.05, 60], "must": true, "words": ["water & flow", "расход воды", "水流量", "caudal de agua"], "hint": "расход воды: наименьший, номинальный, наибольший"},
+            "water_bar": {"type": "range", "of": "bar", "range": [0, 30], "words": ["water pressure|давление воды|水压"], "hint": "допустимое давление воды"},
+            "water_mm": {"type": "number", "of": "mm", "range": [8, 80], "words": ["water & inlet piping", "water & connection & diameter", "вод & присоедин|диаметр|патруб"], "not": "gas|liquid|газ|жидкост", "hint": "патрубки воды"},
+            "liquid_mm": {"type": "number", "of": "mm", "range": [4, 30], "words": ["liquid|жидкост|液"], "not": "oil"},
+            "gas_mm": {"type": "number", "of": "mm", "range": [6, 60], "words": ["gas|газ|气"], "not": "oil"},
+            "phase": {"type": "text", "words": ["phase|фаз|相"], "not": "power supply & voltage"},
+            "volts": {"type": "range", "of": "v", "range": [90, 500], "words": ["voltage|напряжен|电压"], "not": "range|%|%"},
+            "mca_a": {"type": "number", "of": "a", "range": [0.1, 200], "words": ["mca|maximum running current|minimum circuit"]},
+            "mfa_a": {"type": "number", "of": "a", "range": [1, 300], "words": ["mfa|fuse|предохранител|автомат"]},
+            "size_mm": {"type": "sizes", "words": ["net dimension", "unit dimension", "dimensions & unit", "габарит", "размер & блок", "外形尺寸", "机组尺寸", "dimensiones"], "not": "pack|упаков|包装"},
+            "weight_kg": {"type": "number", "of": "kg", "range": [5, 800], "words": ["net weight", "weight & unit", "weight", "масса", "вес", "净重", "重量", "peso", "น้ำหนัก"], "not": "gross|pack|брутто|упаков"},
+            "sound_db": {"type": "number", "of": "db", "range": [15, 90], "words": ["sound pressure|звуковое давление|уровень шума|声压|噪音"], "not": "power|мощност"},
+            "sound_power_db": {"type": "number", "of": "db", "range": [20, 110], "words": ["sound power|звуковая мощность|声功率"]},
+            "room_c": {"type": "range", "of": "c", "range": [-30, 60], "words": ["unit location & ambient", "installation & ambient", "место установки", "安装环境"], "hint": "воздух помещения, где он стоит, от и до"},
+            "tank_pipe_max_m": {"type": "number", "of": "m", "range": [0.5, 200], "text": true, "words": ["tank|бак & pipe|piping|pipeline|труб|distance & less than|shorter than|not exceed|within|no more than|менее|не более"], "hint": "наибольшая длина трубы от модуля до бака"}
+          }
+        },
+        "heating": {
+          "matrix": true,
+          "hint": "теплопроизводительность по температуре воды и наружного воздуха",
+          "title": "heating capacity|теплопроизводительн|制热",
+          "key": ["model"],
+          "fields": {
+            "model": {"type": "model", "words": ["model|модель|型号"]},
+            "out_c": {"type": "axis", "of": "c", "range": [-60, 70], "must": true, "words": ["outdoor|ambient|наружн|室外"]},
+            "water_out_c": {"type": "air", "of": "c", "range": [0, 110], "must": true, "words": ["water|вод|水"]},
+            "tc_kw": {"type": "cells", "of": "kw", "range": [0.1, 300], "must": true, "words": ["hc|tc|capacity|мощность"]}
+          }
+        }
+      }
+    },
+    "vrf-ms": {
+      "hint": "блоки переключения режимов (MS, BS, branch selector) систем с рекуперацией",
+      "parts": {
+        "items": {
+          "hint": "характеристики одного блока",
+          "key": ["model"],
+          "not": "pipe size|pipe diameter|piping size|диаметр",
+          "fields": {
+            "model": {"type": "model", "must": true, "words": ["model|модель|型号|modelo"]},
+            "ports": {"type": "count", "range": [1, 48], "must": true, "words": ["number of indoor unit groups|number of branches|number of ports|количество портов|групп внутренн|端口数"], "hint": "сколько групп внутренних блоков"},
+            "units_per_port": {"type": "count", "range": [1, 20], "words": ["units per group|indoor units per branch|блоков на порт|per port"]},
+            "units": {"type": "count", "range": [1, 128], "words": ["number of downstream indoor units", "total & indoor units & number", "всего внутренних блоков"], "not": "group"},
+            "port_kw": {"type": "number", "of": "kw", "range": [1, 100], "must": true, "words": ["capacity of each group|capacity per branch|capacity per port", "мощность & порт"]},
+            "total_kw": {"type": "number", "of": "kw", "range": [1, 400], "must": true, "words": ["total capacity of downstream|total capacity|суммарная мощность"], "not": "each group"},
+            "out_liquid_mm": {"type": "list", "of": "mm", "range": [4, 60], "words": ["outdoor|odu|наружн|室外 & liquid|жидкост|液"], "hint": "к наружному блоку: жидкость"},
+            "out_low_mm": {"type": "list", "of": "mm", "range": [6, 80], "words": ["outdoor|odu|наружн|室外 & low|suction|низк|低"], "hint": "к наружному блоку: газ низкого давления"},
+            "out_high_mm": {"type": "list", "of": "mm", "range": [6, 80], "words": ["outdoor|odu|наружн|室外 & high|discharge|высок|高"], "hint": "к наружному блоку: газ высокого давления"},
+            "in_liquid_mm": {"type": "list", "of": "mm", "range": [4, 30], "words": ["indoor|idu|внутренн|室内 & liquid|жидкост|液"], "hint": "к внутреннему блоку: жидкость"},
+            "in_gas_mm": {"type": "list", "of": "mm", "range": [6, 60], "words": ["indoor|idu|внутренн|室内 & gas|газ|气"], "hint": "к внутреннему блоку: газ"},
+            "power": {"type": "text", "words": ["power supply|электропитан|питание|电源"]},
+            "size_mm": {"type": "sizes", "words": ["net dimension", "unit dimension", "dimensions & unit", "габарит", "размер & блок", "外形尺寸", "机组尺寸", "dimensiones"], "not": "pack|упаков|包装"},
+            "weight_kg": {"type": "number", "of": "kg", "range": [1, 300], "words": ["net weight", "weight & unit", "weight", "масса", "вес", "净重", "重量", "peso", "น้ำหนัก"], "not": "gross|pack|брутто"},
+            "sound_db": {"type": "number", "of": "db", "range": [10, 80], "words": ["sound pressure|звуковое давление|уровень шума|声压"], "not": "power"},
+            "charge_kg": {"type": "number", "of": "kg", "range": [0, 20], "words": ["additional refrigerant charge|дозаправка"], "hint": "сколько хладагента добавляет один такой блок"}
+          }
+        },
+        "pipes": {
+          "hint": "какие трубы ведут к блоку и от него: не присоединения, а диаметры для проекта",
+          "key": ["model"],
+          "title": "pipe size|pipe diameter|piping size|диаметр|配管",
+          "fields": {
+            "model": {"type": "model", "must": true, "words": ["model|модель|型号|modelo"]},
+            "out_liquid_mm": {"type": "number", "of": "mm", "range": [4, 60], "must": true, "words": ["outdoor|odu|наружн|室外 & liquid|жидкост|液"], "hint": "к наружному блоку: жидкость"},
+            "out_low_mm": {"type": "number", "of": "mm", "range": [6, 80], "must": true, "words": ["outdoor|odu|наружн|室外 & low|suction|низк|低"], "hint": "к наружному блоку: газ низкого давления"},
+            "out_high_mm": {"type": "number", "of": "mm", "range": [6, 80], "must": true, "words": ["outdoor|odu|наружн|室外 & high|discharge|высок|高"], "hint": "к наружному блоку: газ высокого давления"},
+            "in_liquid_mm": {"type": "number", "of": "mm", "range": [4, 30], "words": ["indoor|idu|внутренн|室内 & liquid|жидкост|液"], "hint": "к внутреннему блоку: жидкость"},
+            "in_gas_mm": {"type": "number", "of": "mm", "range": [6, 60], "words": ["indoor|idu|внутренн|室内 & gas|газ|气"], "hint": "к внутреннему блоку: газ"}
+          }
+        }
+      }
+    },
+    "vrf-joints": {
+      "hint": "ответвители труб хладагента",
+      "parts": {
+        "items": {
+          "hint": "какой ответвитель где ставится: по мощности наружных блоков или по сумме индексов ниже по потоку",
+          "key": ["place", "units", "hp", "index"],
+          "fields": {
+            "place": {"type": "choice", "must": true, "words": [], "hint": "место в сети; обычно в заголовке таблицы", "choices": {
+              "outdoor": "outdoor unit branch|outdoor branch",
+              "main": "indoor unit main|indoor main",
+              "first": "main pipe (l1)|main pipe and first|first branch joint",
+              "hydro": "hydro|гидромодул",
+              "indoor": "auxiliary|between ms|indoor unit pipe"
+            }},
+            "units": {"type": "count", "range": [2, 8], "words": ["number of outdoor", "number of & units", "количество наружных"]},
+            "hp": {"type": "span", "of": "hp", "range": [1, 200], "words": ["outdoor & capacity", "hp"], "not": "indoor|downstream"},
+            "index": {"type": "span", "of": "index", "range": [5, 9000], "words": ["downstream|capacity of indoor|capacity index|total capacity|сумма индексов|мощность внутренних"], "not": "outdoor"},
+            "model": {"type": "model", "must": true, "words": ["joint|branch kit|разветвит|рефнет|refnet|分歧"]}
+          }
+        }
+      }
+    },
+    "vrf-design": {
+      "hint": "правила проектирования трубопроводов VRF: пределы длин, диаметры, заправка, изоляция, дренаж",
+      "parts": {
+        "limits": {
+          "hint": "пределы длин труб и перепадов высот",
+          "key": ["with"],
+          "fields": {
+            "with": {"type": "choice", "must": true, "words": [], "hint": "к чему относится таблица: только внутренние блоки, с гидромодулем, с AHU", "choices": {
+              "hydro": "hydro|гидромодул",
+              "ahu": "ahu|приточн",
+              "indoor": "only vrf indoor|indoor units only|vrf indoor unit|indoor unit|внутренн"
+            }},
+            "total_m": {"type": "number", "of": "m", "range": [10, 3000], "must": true, "words": ["total piping length|total length|общая длина|总长"], "hint": "вся длина труб системы"},
+            "far_m": {"type": "number", "of": "m", "range": [5, 500], "must": true, "words": ["farthest|furthest|самого дальнего|最远 & actual|фактическ|实际"], "hint": "до дальнего блока, фактическая"},
+            "far_equiv_m": {"type": "number", "of": "m", "range": [5, 600], "words": ["farthest|furthest|самого дальнего|最远 & equivalent|эквивалентн|当量"], "hint": "до дальнего блока, эквивалентная"},
+            "after_first_m": {"type": "number", "of": "m", "range": [5, 300], "must": true, "words": ["farthest|furthest|дальн|最远 & first|перв|第一 & branch joint|ответвит|разветвит|分歧"], "not": "actual|equivalent|outdoor branch|фактическ|эквивалентн", "hint": "от первого внутреннего ответвителя до дальнего блока"},
+            "after_first_more_m": {"type": "number", "of": "m", "nth": 2, "range": [5, 300], "words": ["farthest|furthest|дальн & first|перв & indoor branch joint|branch joint³|ответвит"], "not": "actual|equivalent|outdoor branch", "hint": "то же при условиях документа: второе число"},
+            "box_m": {"type": "number", "of": "m", "range": [1, 200], "words": ["ms|bs|box & downstream|indoor|внутренн"], "not": "farthest|difference|dhw", "hint": "от блока MS до внутреннего блока"},
+            "outdoor_m": {"type": "number", "of": "m", "range": [1, 100], "words": ["between outdoor unit & outdoor branch joint"], "not": "farthest|difference", "hint": "от наружного блока до наружного ответвителя"},
+            "up_m": {"type": "number", "of": "m", "range": [1, 300], "words": ["level difference|height difference|перепад|高差 & outdoor & above", "level difference|height difference|перепад|高差 & indoor unit and outdoor|between indoor & outdoor unit"], "not": "below", "hint": "перепад высот, наружный блок выше"},
+            "down_m": {"type": "number", "of": "m", "range": [1, 300], "like": "up_m", "words": ["level difference|height difference|перепад|高差 & outdoor & below"], "not": "above", "hint": "перепад высот, наружный блок ниже"},
+            "between_m": {"type": "number", "of": "m", "range": [1, 200], "words": ["level difference|height difference|перепад|高差 & between & indoor units"], "not": "outdoor", "hint": "перепад высот между внутренними блоками"}
+          }
+        },
+        "pipes": {
+          "hint": "диаметры труб по участкам сети",
+          "key": ["place", "hp", "index"],
+          "fields": {
+            "place": {"type": "choice", "must": true, "words": ["pipes|участок"], "hint": "участок; обычно в заголовке таблицы: outdoor — от каждого наружного блока (g1…), outdoor_sum — общая труба двух и больше наружных блоков (G1), first — главная труба до первого ответвителя (L1), main — магистрали к внутренним блокам (L2…), hydro — к гидромодулям, indoor — от ответвителя или MS до внутреннего блока", "choices": {
+              "outdoor_sum": "g1$",
+              "outdoor": "outdoor unit connection|outdoor connection|g1 to g",
+              "main": "indoor unit main|indoor main",
+              "first": "main pipe (l1)|main pipe and first",
+              "hydro": "hydro|гидромодул",
+              "indoor": "auxiliary|between ms|indoor unit pipe"
+            }},
+            "hp": {"type": "span", "of": "hp", "range": [1, 200], "words": ["outdoor & capacity", "hp"], "not": "indoor|downstream"},
+            "index": {"type": "span", "of": "index", "range": [5, 9000], "words": ["downstream|capacity of indoor|total capacity|сумма индексов|мощность внутренних"], "not": "outdoor"},
+            "liquid_mm": {"type": "number", "of": "mm", "range": [4, 60], "must": true, "words": ["liquid|жидкост|液|líquido"]},
+            "gas_low_mm": {"type": "number", "of": "mm", "range": [6, 100], "words": ["low|suction|низк|всасыв|低"], "not": "level"},
+            "gas_high_mm": {"type": "number", "of": "mm", "range": [6, 100], "words": ["high|discharge|высок|нагнет|高"]},
+            "gas_mm": {"type": "number", "of": "mm", "range": [6, 100], "words": ["gas|газ|气"], "not": "low|high|suction|discharge|низк|высок|всасыв|нагнет|低|高"}
+          }
+        },
+        "size_up": {
+          "hint": "увеличение диаметра на ступень",
+          "key": ["from_mm"],
+          "fields": {
+            "from_mm": {"type": "number", "of": "mm", "range": [4, 100], "must": true, "words": ["original|исходн|原"]},
+            "to_mm": {"type": "number", "of": "mm", "range": [4, 100], "must": true, "words": ["increased|увеличен|增大"]}
+          }
+        },
+        "charge_outdoor": {
+          "hint": "дозаправка по наружному блоку (R1)",
+          "key": ["hp", "model"],
+          "title": "additional|дозаправ|追加",
+          "fields": {
+            "hp": {"type": "number", "of": "hp", "range": [1, 200], "words": ["outdoor & model", "hp", "наружн"]},
+            "model": {"type": "model", "words": ["outdoor & model"]},
+            "kg": {"type": "number", "of": "kg", "range": [0, 100], "must": true, "words": ["charge & per model", "charge & kg", "дозаправ"], "not": "meter|box|метр"}
+          }
+        },
+        "charge_box": {
+          "hint": "дозаправка на каждый блок MS (R2)",
+          "key": ["model"],
+          "title": "additional|дозаправ|追加",
+          "fields": {
+            "model": {"type": "model", "must": true, "words": ["model|модель|型号"], "not": "outdoor"},
+            "kg": {"type": "number", "of": "kg", "range": [0, 20], "must": true, "words": ["charge & per & box", "на блок"]}
+          }
+        },
+        "charge_pipe": {
+          "hint": "дозаправка на метр жидкостной трубы (R3)",
+          "key": ["mm"],
+          "fields": {
+            "mm": {"type": "number", "of": "mm", "range": [4, 60], "must": true, "words": ["liquid & pipe|piping|line|tube", "diameter of liquid", "жидкост", "液管"], "not": "charge"},
+            "kg_m": {"type": "number", "of": "kg_m", "range": [0.001, 3], "must": true, "words": ["per meter|per metre|1m|/m|на метр|每米"]}
+          }
+        },
+        "tube": {
+          "hint": "медные трубы хладагента: состояние и наименьшая толщина стенки",
+          "key": ["mm"],
+          "fields": {
+            "mm": {"type": "number", "of": "mm", "range": [4, 110], "must": true, "words": ["outer diameter|outside diameter|наружный диаметр|外径"], "not": "insulation"},
+            "temper": {"type": "text", "words": ["temper|состояние|状态"]},
+            "wall_mm": {"type": "number", "of": "mm", "range": [0.3, 5], "must": true, "words": ["thickness|толщина стенки|壁厚"], "not": "insulation|изоляц|humid"}
+          }
+        },
+        "insulation": {
+          "hint": "толщина изоляции труб хладагента: при обычной влажности и при высокой",
+          "key": ["mm"],
+          "fields": {
+            "mm": {"type": "number", "of": "mm", "range": [4, 110], "must": true, "words": ["outer diameter", "pipe & diameter", "диаметр трубы", "管径", "pipe size"], "not": "thickness"},
+            "dry_mm": {"type": "number", "of": "mm", "range": [3, 100], "must": true, "words": ["insulation|изоляц & <", "humidity|влажн & <|не более 80"]},
+            "humid_mm": {"type": "number", "of": "mm", "range": [3, 100], "must": true, "words": ["insulation|изоляц & ≥|>", "humidity|влажн & ≥|>"]}
+          }
+        },
+        "supports": {
+          "hint": "шаг креплений труб хладагента",
+          "key": ["mm"],
+          "fields": {
+            "mm": {"type": "span", "of": "mm", "range": [1, 200], "must": true, "words": ["pipe|диаметр|труба|管径"], "not": "interval|horizontal|vertical"},
+            "level_m": {"type": "number", "of": "m", "range": [0.2, 10], "must": true, "words": ["horizontal|горизонт|水平"]},
+            "upright_m": {"type": "number", "of": "m", "range": [0.2, 10], "must": true, "words": ["vertical|вертикал|垂直"]}
+          }
+        },
+        "drain": {
+          "hint": "трубы дренажа конденсата: сколько воды проходит",
+          "key": ["pipe", "way"],
+          "fields": {
+            "pipe": {"type": "text", "must": true, "words": ["pvc piping|pipe|труба|管"], "not": "remark"},
+            "mm": {"type": "number", "of": "mm", "range": [10, 200], "must": true, "words": ["nominal diameter|diameter|диаметр|公称直径"]},
+            "way": {"type": "choice", "must": true, "words": [], "choices": {"level": "horizontal|горизонт|水平", "upright": "vertical|вертикал|垂直"}},
+            "l_h": {"type": "number", "of": "l_h", "range": [1, 100000], "words": ["capacity|расход|流量"], "not": "slope|уклон"},
+            "l_h_50": {"type": "number", "of": "l_h", "range": [1, 100000], "words": ["1:50|2%|1/50"]},
+            "l_h_100": {"type": "number", "of": "l_h", "range": [1, 100000], "words": ["1:100|1%|1/100"]}
+          }
+        },
+        "rules": {
+          "hint": "правила, которые документ говорит словами",
+          "key": [],
+          "one": true,
+          "fields": {
+            "concentration_kg_m3": {"type": "number", "of": "kg_m3", "range": [0.05, 2], "must": true, "text": true, "words": ["concentration|концентрац|浓度"], "hint": "предельная концентрация хладагента в помещении"},
+            "joint_equiv_m": {"type": "number", "of": "m", "range": [0.1, 5], "text": true, "words": ["equivalent length|эквивалентная длина|当量 & each branch joint|branch joint is|ответвит|分歧"], "hint": "эквивалентная длина ответвителя"},
+            "box_equiv_m": {"type": "number", "of": "m", "range": [0.1, 10], "text": true, "words": ["equivalent length|эквивалентная длина & ms box is|bs unit is|box is"], "hint": "эквивалентная длина блока MS"},
+            "size_up_equiv_m": {"type": "number", "of": "m", "range": [5, 300], "text": true, "words": ["equivalent & length & farthest & larger|greater|exceed|≥|больше & increase|увелич", "equivalent & length & farthest & larger than|greater than|exceed|≥"], "near": "increas|larger diameter|увелич|加大|aument", "hint": "с какой эквивалентной длины увеличивают диаметр главной трубы"},
+            "size_up_above_m": {"type": "number", "of": "m", "range": [5, 200], "text": true, "words": ["outdoor unit is above|наружный блок выше & greater than|more than|больше"], "near": "increas|larger diameter|увелич|加大|aument", "hint": "с какого перепада увеличивают диаметр, если наружный блок выше"},
+            "size_up_below_m": {"type": "number", "of": "m", "range": [5, 200], "text": true, "words": ["outdoor unit is below|наружный блок ниже & greater than|more than|больше"], "near": "increas|larger diameter|увелич|加大|aument", "hint": "то же, если наружный блок ниже"},
+            "joint_gap_mm": {"type": "number", "of": "mm", "range": [50, 3000], "text": true, "words": ["branch joint|ответвит & within|ближе|не ближе", "branch joint & at least"], "hint": "сколько прямой трубы оставить от ответвителя до колена и до другого ответвителя"},
+            "trap_every_m": {"type": "number", "of": "m", "range": [2, 50], "text": true, "words": ["oil & bend|trap|return|масл & every|каждые"], "hint": "через сколько метров вертикальной газовой трубы ставят масляную петлю"},
+            "drain_slope": {"type": "slope", "range": [0.001, 0.2], "text": true, "words": ["drain|дренаж & slope|gradient|уклон|fall"], "hint": "наименьший уклон дренажа: 1:100 — это 0.01"},
+            "drain_support_m": {"type": "number", "of": "m", "range": [0.3, 5], "text": true, "words": ["drain|дренаж & support|hanger|креплен"], "hint": "наибольший шаг креплений дренажа"}
+          }
+        }
+      }
+    },
+    "vent": {
+      "hint": "приточные клапаны, вентиляторы, кухонные вытяжки",
+      "parts": {
+        "items": {
+          "hint": "характеристики одного устройства",
+          "key": ["model"],
+          "fields": {
+            "model": {"type": "text", "must": true, "words": ["model|модель|型号|артикул|наименование|modelo|type"], "not": "motor|filter"},
+            "sort": {"type": "choice", "must": true, "words": [], "hint": "что это за устройство", "choices": {
+              "inlet": "приточн|клапан|air inlet|trickle|supply valve|инфильтрац",
+              "hood": "hood|вытяжка|кухонн",
+              "fan": "fan|вентилятор|ventilador|风机|พัดลม"
+            }},
+            "duct_mm": {"type": "number", "of": "mm", "range": [60, 500], "must": true, "words": ["диаметр канала|диаметр воздуховода|duct diameter|spigot|管径", "диаметр & отверсти|патрубка"], "hint": "диаметр отверстия или воздуховода"},
+            "house_wall_mm": {"type": "range", "of": "mm", "range": [20, 2000], "words": ["толщина стены|wall thickness|墙厚"], "hint": "для какой толщины стены"},
+            "flow_m3h": {"type": "number", "of": "m3h", "range": [3, 5000], "words": ["расход|производительн|air flow|airflow|风量|caudal"], "not": "па|pa|разряжен", "hint": "наибольший расход, если назван без давления"},
+            "power_w": {"type": "number", "of": "w", "range": [0.5, 3000], "words": ["power|потребляем|мощност|功率"], "not": "sound|supply|звук"},
+            "sound_db": {"type": "number", "of": "db", "range": [10, 90], "words": ["sound|noise|уровень шума|звук|噪"], "not": "снижение|reduction|изоляц"},
+            "damping_db": {"type": "number", "of": "db", "range": [5, 80], "words": ["снижение & шум", "noise reduction|sound attenuation|звукоизоляц"], "hint": "насколько глушит уличный шум"},
+            "size_mm": {"type": "sizes", "words": ["размер|габарит|dimension|尺寸"], "not": "упаков|pack"},
+            "weight_kg": {"type": "number", "of": "kg", "range": [0.05, 200], "words": ["вес|масса|weight|重量"], "not": "брутто|gross|pack|упаков"},
+            "air_c": {"type": "range", "of": "c", "range": [-70, 90], "words": ["температур|temperature|温度"]},
+            "power": {"type": "text", "words": ["напряжен|питание|voltage|power supply|电源"]}
+          }
+        },
+        "flow": {
+          "hint": "расход при разности давлений: точки кривой",
+          "key": ["pa"],
+          "fields": {
+            "pa": {"type": "label", "of": "pa", "range": [0.5, 1000], "must": true, "words": ["па|pa"], "hint": "давление; может стоять в названии строки: «при 10 Па»"},
+            "m3h": {"type": "number", "of": "m3h", "range": [1, 5000], "must": true, "words": ["расход|производительн|разряжен|разрежен|air flow|airflow|pressure"]}
+          }
+        }
+      },
+      "curves": {
+        "flow": {"part": "flow", "words": ["характеристик|график|зависимост|characteristic|curve & расход|давлен|воздух|flow|pressure"], "hint": "кривая расхода по давлению"}
+      }
+    },
+    "copper": {
+      "hint": "медные трубы и фитинги для воды",
+      "parts": {
+        "tubes": {
+          "hint": "сортамент труб",
+          "key": ["mm", "wall_mm", "temper"],
+          "fields": {
+            "mm": {"type": "number", "of": "mm", "range": [4, 300], "must": true, "words": ["outside diameter|outer diameter|наружный диаметр|dimension|размер|diameter|外径|ø"], "not": "total outside|tolerance|insulation|wall"},
+            "wall_mm": {"type": "wall", "of": "mm", "range": [0.3, 10], "must": true, "words": ["wall|толщина стенки|壁厚", "dimension|размер"], "not": "tolerance|insulation|изоляц", "hint": "толщина стенки; бывает вместе с диаметром: 15 x 1.0"},
+            "temper": {"type": "choice", "only": true, "words": ["temper|состояние"], "hint": "R220 мягкая, R250 полутвёрдая, R290 твёрдая", "choices": {"R220": "r220", "R250": "r250", "R290": "r290"}},
+            "bar": {"type": "number", "of": "bar", "range": [1, 500], "words": ["operating pressure|working pressure|рабочее давление|工作压力"], "hint": "рабочее давление; если их несколько для разной температуры — при 65 °C, для горячей воды"},
+            "kg_m": {"type": "number", "of": "kg_m", "range": [0.01, 60], "words": ["weight|масса|вес|重量"]},
+            "l_m": {"type": "number", "of": "l_m", "range": [0.001, 100], "words": ["volume|water content|water|объём|объем|容积"]},
+            "length_m": {"type": "number", "of": "m", "range": [0.5, 100], "words": ["coil length|length|длина|长度"]}
+          }
+        },
+        "supports": {
+          "hint": "шаг креплений",
+          "key": ["mm"],
+          "fields": {
+            "mm": {"type": "span", "of": "mm", "range": [4, 300], "must": true, "words": ["diameter|диаметр|pipe|труба"], "not": "horizontal|vertical|горизонт|вертикал"},
+            "level_m": {"type": "number", "of": "m", "range": [0.2, 10], "must": true, "words": ["horizontal|горизонт"]},
+            "upright_m": {"type": "number", "of": "m", "range": [0.2, 10], "must": true, "words": ["vertical|вертикал"]}
+          }
+        }
+      }
+    },
+    "drain": {
+      "hint": "трубы и фитинги внутренней канализации",
+      "parts": {
+        "pipes": {
+          "hint": "сортамент труб",
+          "key": ["dn"],
+          "fields": {
+            "dn": {"type": "number", "of": "mm", "range": [25, 400], "must": true, "words": ["dn|nominal|условн"], "not": "wall"},
+            "mm": {"type": "number", "of": "mm", "range": [25, 450], "must": true, "words": ["outside diameter|od|наружный диаметр|d1|de|外径"]},
+            "wall_mm": {"type": "number", "of": "mm", "range": [1, 30], "must": true, "words": ["wall|толщина стенки|e1|s"]},
+            "kg_m": {"type": "number", "of": "kg_m", "range": [0.1, 60], "words": ["weight|масса|вес"]}
+          }
+        },
+        "supports": {
+          "hint": "шаг креплений труб",
+          "key": ["dn"],
+          "fields": {
+            "dn": {"type": "number", "of": "mm", "range": [25, 400], "must": true, "words": ["dn|diameter|диаметр"], "not": "horizontal|vertical"},
+            "level_m": {"type": "number", "of": "m", "range": [0.2, 10], "must": true, "words": ["horizontal|горизонт"]},
+            "upright_m": {"type": "number", "of": "m", "range": [0.2, 10], "must": true, "words": ["vertical|вертикал"]}
+          }
+        },
+        "units": {
+          "hint": "расход стоков от приборов (DU) и диаметр отвода",
+          "key": ["fixture"],
+          "fields": {
+            "fixture": {"type": "text", "must": true, "words": ["appliance|fixture|sanitary|прибор|器具"]},
+            "du_l_s": {"type": "number", "of": "l_s", "range": [0.05, 10], "must": true, "words": ["du|discharge unit|расход"]},
+            "dn": {"type": "number", "of": "mm", "range": [25, 200], "words": ["dn|diameter|диаметр"]}
+          }
+        },
+        "usage": {
+          "hint": "коэффициент одновременности K по виду здания",
+          "key": ["use"],
+          "fields": {
+            "use": {"type": "text", "must": true, "words": ["usage|use of|building|вид здания|назначение"]},
+            "k": {"type": "plain", "range": [0.1, 3], "must": true, "words": ["k|frequency factor|коэффициент"]}
+          }
+        }
+      }
+    },
+    "tank": {
+      "hint": "баки горячей воды и расширительные баки",
+      "parts": {
+        "items": {
+          "hint": "характеристики одного бака",
+          "key": ["model"],
+          "fields": {
+            "model": {"type": "text", "must": true, "words": ["model|модель|型号|product|type|артикул|modelo"], "not": "anode|immersion|insulation|coil"},
+            "volume_l": {"type": "number", "of": "l", "range": [5, 10000], "must": true, "words": ["capacity|volume|объём|объем|ёмкость|емкость|容量|capacidad"], "not": "coil|actual|heat exchanger|змеевик", "hint": "объём бака"},
+            "coil_m2": {"type": "number", "of": "m2", "range": [0.1, 50], "must": true, "words": ["surface area|heat exchange surface|coil surface|площадь|换热面积"], "not": "coil 2|upper|верхн", "hint": "площадь нижнего или единственного змеевика"},
+            "coil_kw": {"type": "number", "of": "kw", "range": [0.5, 500], "words": ["coil & rating|output|power|мощность", "heat exchanger & output|power", "змеевик & мощност"], "not": "coil 2|pressure", "hint": "мощность змеевика; условия — в when"},
+            "coil_l": {"type": "number", "of": "l", "range": [0.2, 200], "words": ["coil & volume|content|capacity", "змеевик & объём|объем"], "not": "coil 2"},
+            "coil_drop_bar": {"type": "number", "of": "bar", "range": [0.0001, 5], "words": ["pressure drop|потер|压降"], "hint": "потеря давления в змеевике"},
+            "bar": {"type": "number", "of": "bar", "range": [1, 30], "words": ["operating pressure|working pressure|max. pressure|rated pressure|рабочее давление|工作压力"], "not": "coil|test"},
+            "max_c": {"type": "number", "of": "c", "range": [40, 120], "words": ["maximum|max. & temperature", "наибольш & температур", "最高温度"]},
+            "height_mm": {"type": "number", "of": "mm", "range": [200, 5000], "words": ["height|высота|高度"], "not": "tilt|наклон"},
+            "diameter_mm": {"type": "number", "of": "mm", "range": [150, 3000], "words": ["diameter|диаметр|直径"], "not": "connection|coil"},
+            "size_mm": {"type": "sizes", "words": ["dimension|размер|габарит"], "not": "pack|упаков"},
+            "weight_kg": {"type": "number", "of": "kg", "range": [2, 3000], "words": ["weight empty|net weight|weight|масса|вес|重量"], "not": "full|gross|filled|полн"},
+            "loss_w": {"type": "number", "of": "w", "range": [5, 2000], "words": ["heat loss & w", "standing heat loss", "теплопотер"], "not": "kwh"},
+            "power": {"type": "text", "words": ["power supply|heating element|тэн"]}
+          }
+        }
+      }
+    }
+  }
+}

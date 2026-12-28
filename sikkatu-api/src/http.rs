@@ -74,7 +74,7 @@ use crate::mcp::tools::{self, Tool};
 use crate::mcp::{Client, Headers, Mcp};
 use crate::token::Token;
 use crate::wire::{unescape, word, Answer, Conn, Head};
-use crate::{cad, multipart, view};
+use crate::{cad, multipart, packs, view};
 
 /// Where the server listens when it is not told.
 pub const ADDRESS: &str = "127.0.0.1:8790";
@@ -323,6 +323,7 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
         only(match names.as_slice() {
             ["view", "house", _] => "GET, POST, DELETE",
             ["view", "deleted", _] => "POST",
+            ["view", "pack", _, _] => "GET, POST",
             _ => "GET",
         })?;
         let tag = if names.last() == Some(&"texts") {
@@ -394,6 +395,24 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
                 _ => view::choose(&s.calls, project),
             }
         }
+        ["view", "pack", project, pack] => {
+            // What is right in it only the user says.
+            if method != "GET" && by_token.get() {
+                return Err(no_right());
+            }
+            query.end()?;
+            note.project = (*project).to_string();
+            if method == "GET" {
+                return packs::one(&s.calls, project, pack)?.ok_or_else(|| no_path(path));
+            }
+            let said = call_of(s, conn, head)?;
+            packs::said(&s.calls, project, pack, &said)
+        }
+        ["view", "page", project, pack, doc, number] => {
+            query.end()?;
+            note.project = (*project).to_string();
+            packs::page(&s.calls, project, [pack, doc, number])?.ok_or_else(|| no_path(path))
+        }
         ["view", "house", project @ ..] if project.len() < 2 => {
             let (since, wait) = (query.take("since"), query.wait()?);
             query.end()?;
@@ -461,6 +480,7 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
             }
             note.last = true;
             s.calls.solids.clear();
+            s.calls.leaves.clear();
             Ok(Answer::json(200, json!({"ok": true}).to_string()))
         }
         ["mcp"] => {
@@ -927,6 +947,14 @@ fn blob(s: &Shared, conn: &mut Conn, head: &Head, mut query: Query) -> Result<An
     let mut v = json!({"blob": sha, "size": bytes.len()});
     if let Some(name) = name.filter(|n| !n.is_empty()) {
         v["name"] = name.into();
+    }
+    // What was fetched from the internet may be a page about the document (PR 8.3). Something may
+    // stand before the mark.
+    if bytes[..bytes.len().min(1024)]
+        .windows(5)
+        .any(|w| w == b"%PDF-")
+    {
+        v["pdf"] = true.into();
     }
     Ok(Answer::json(200, v.to_string()))
 }

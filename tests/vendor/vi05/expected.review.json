@@ -1,0 +1,16 @@
+{
+  "pack": "akvaro-aq-hp-tank",
+  "sha256": "81c157cb58c44ac62df7f7d9ad2894895a14deb70c328494b4652a9ae7c5c261",
+  "open": [],
+  "look": [],
+  "must": [
+    "items/AQ-200HP/coil_m2",
+    "items/AQ-300HP/coil_m2"
+  ],
+  "need": [
+    "items/AQ-200HP/max_c",
+    "items/AQ-300HP/max_c"
+  ],
+  "curves": [],
+  "unread": []
+}

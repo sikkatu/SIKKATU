@@ -129,10 +129,10 @@ permit	tests/report/permit/pt{01..04}.{rules,verify}.json tests/report/permit/pt
 timings	tests/timings/{x86_64.json,tablet.json,expected.md}	ref	coder	7.9
 acceptance	tests/acceptance.tsv	ref	PR	1.4
 mep-ifc	tests/mep/ifc/project.json	sample	PR	8.2
-vendor-vi	tests/vendor/vi{01..06}/doc*.pdf tests/vendor/vi{01..06}/expected.pack.json tests/vendor/vi{01..06}/expected.review.json	ref	coder	8.3
-vendor-replay	tests/vendor/vi{01..06}/ingest.replay.json	recorded	coder	8.3
-midea-pack	tests/vendor/midea/*.pack.json	golden	partner	8.3
-mep-data-vendor	data/mep/vendor_required.json	ref	partner	8.3
+vendor-vi	tests/vendor/vi{01..06}/doc*.pdf tests/vendor/vi{01..06}/expected.pack.json tests/vendor/vi{01..06}/expected.review.json tests/vendor/vi{01..06}/hand.json	ref	PR	8.3
+vendor-replay	tests/vendor/vi{01..06}/ingest.replay.json	recorded	PR	8.3
+midea-pack	tests/vendor/midea/*.pack.json tests/vendor/midea/*.hand.json	ref	PR	8.3
+mep-data-vendor	data/mep/vendor_{kinds,required,docs}.json	ref	PR	8.3
 loads-ld	tests/mep/loads/ld{01..04}/*	ref	partner	8.4
 mep-data-loads	data/mep/loads.json data/norms/sp-ru/mep/vent.json	ref	partner	8.4
 vrf-vs	tests/mep/vrf/vs{01..04}/*	ref	partner	8.5

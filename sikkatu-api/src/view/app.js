@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page of `sikkatu serve` (PR 6.9): the house beside the conversation. It reads what
 // `sikkatu-api/src/view.rs` gives and changes nothing in a house itself: only which house is
-// looked at, and that one is deleted or had back, it tells the server. What is to be done it
-// says into the conversation, in the words of the user, through the program that shows it:
+// looked at, that one is deleted or had back, and what is right in the data of a maker (packs.js)
+// it tells the server. What is to be done it says into the conversation, in the words of the
+// user, through the program that shows it:
 //
 //   SikkatuHost.say(text)                      puts the text into the conversation
 //   SikkatuHost.open | share(project, path)    shows a file of out/, or hands it on
@@ -80,6 +81,8 @@ function el(tag, with_ = {}, ...inside) {
 const ICONS = {
   down: 'M6 9l6 6 6-6',
   left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  find: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L21 21',
   more: [5, 12, 19].map((y) => `M11 ${y}a1 1 0 1 0 2 0a1 1 0 1 0-2 0`).join(''),
   bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
@@ -499,6 +502,7 @@ async function show(now) {
     );
     [level, variant, room] = [level === SOLID || level === SHEETS ? level : '', null, null];
     asking = false;
+    makers.leave();
     pictures.clear();
   }
   const run = house.variants?.run;
@@ -657,6 +661,8 @@ async function menu() {
     'div',
     { role: 'dialog', 'aria-label': words.menu },
     line('bigger', words.new_house, begin),
+    // What the systems of a house are chosen by is found once there is a plan.
+    house?.storeys.length > 0 && line('find', words.packs.find, () => sayWord('makers')),
     all.map(one),
     deleted && undo(deleted),
     line('dark', words.theme, () => theme(true)),
@@ -724,6 +730,7 @@ function next() {
     [stage, brief.questions, brief.text, findings.errors, files?.fresh, Boolean(files)],
     [busy, correcting, variant, answers, words.lang, room?.id, it, house.ways, house.linked],
     [house.report, asking, house.frame, house.roof?.fresh],
+    [level === PACKS && makers.key(), makers.waits()],
   ]);
   if (of === nextOf && place.firstChild) return;
   nextOf = of;
@@ -735,8 +742,10 @@ function next() {
   const missing = house.frame && house.roof && !house.roof.fresh;
   const roof = missing && also(words.roof.tab, () => ((asking = true), next()));
   const shown = () => {
+    if (level === PACKS) return makers.card({ card, row, go, also });
     if (it) return cameCard({ card, row, go, also });
     if (house.ways && stage === 'plan') return waysCard({ card, go });
+    if (makers.waits()) return makers.card({ card, row, go, also });
     if (variant) {
       const { head, button, more } = words.variants;
       return card(
@@ -889,6 +898,10 @@ const storeysNow = () =>
 
 /** The names in the path of a picture. */
 function pathOf(l, v = variant) {
+  if (l === PACKS) {
+    const { doc, page } = makers.leaf || {};
+    return doc ? at('view', 'page', house.name, makers.now, doc, page) : '';
+  }
   if (l === SHEETS) return at('view', 'sheet', house.name, ...drawings.open().path.split('/'));
   if (v) return at('view', 'picture', house.name, v.run, v.id, l);
   if (l === FOUNDATION || l === PLOT) return at('view', 'picture', house.name, l);
@@ -938,6 +951,7 @@ async function picture(anew = false, on = []) {
   const there = !variant && !inChat;
   if (storeysNow().length && (house.solid || there)) levels.push([SOLID, words.solid.tab]);
   if (!variant && house.sheets) levels.push([SHEETS, words.sheets.tab]);
+  if (!variant && !inChat && house.packs.some((p) => !p.broken)) levels.push([PACKS, words.packs.tab]);
   if (!levels.some(([id]) => id === level)) level = levels[0]?.[0] || '';
   const tabs = levels.map(([id, name]) =>
     el('button', {
@@ -946,10 +960,11 @@ async function picture(anew = false, on = []) {
       text: name,
       onclick: () => {
         level = id;
-        if (room && (tab === 'rooms' || room.edge !== undefined || room.part)) room = null;
-        if (id === SHEETS) tab = 'rooms';
+        if (room && (tab === 'rooms' || room.edge !== undefined || room.part || room.value)) room = null;
+        if (id === SHEETS || id === PACKS) tab = 'rooms';
         lists();
-        picture();
+        next();
+        picture(false, id === PACKS ? makers.marks() : []);
       },
     }),
   );
@@ -973,7 +988,17 @@ async function picture(anew = false, on = []) {
     place.replaceChildren(el('div', { class: 'tabs', role: 'tablist' }), over, legend, sheet);
     moves(sheet);
   }
-  drawings.chips(byId('over'));
+  if (level === PACKS) {
+    try {
+      const before = makers.seen;
+      await makers.load();
+      if (level !== PACKS) return;
+      if (before !== makers.seen) on = makers.marks();
+    } catch (e) {
+      return failure(e);
+    }
+  }
+  (level === PACKS ? makers : drawings).chips(byId('over'));
   place.firstChild.replaceChildren(...tabs);
   place.firstChild.hidden = !tabs.length;
   const now = place.firstChild.querySelector('[aria-selected="true"]');
@@ -992,6 +1017,9 @@ async function picture(anew = false, on = []) {
   }
   const path = pathOf(level);
   let text;
+  // A page of a document takes a moment, and never changes but for its marks.
+  const wait = level === PACKS && !pictures.has(path) && drawn !== path;
+  if (wait) sheet.replaceChildren(el('div', { class: 'none', text: words.packs.loading }));
   try {
     text = await read(path, anew && !variant);
   } catch (e) {
@@ -1039,10 +1067,10 @@ function mark(ids, go) {
   const svg = byId('sheet').querySelector('svg');
   if (!svg) return;
   svg.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
-  const of = (id) => svg.querySelectorAll(`path[data-id="${id}"], [data-part="${id}"]`);
-  const found = ids.flatMap((id) => [...of(id)]);
+  const named = (id) => [`path[data-id="${id}"]`, `[data-part="${id}"]`].join();
+  const found = ids.flatMap((id) => [...svg.querySelectorAll(named(CSS.escape(id)))]);
   found.forEach((e) => e.classList.add('on'));
-  if (go && found.length) view.to(found);
+  if (go && found.length) (level === PACKS ? makers : view).to(found);
 }
 
 /** The buttons over the picture: fingers need only the last, and once it is not whole. */
@@ -1248,6 +1276,7 @@ function thinAt(at_) {
 function touch(e) {
   if (!e) return;
   const { id, name, area, w, d } = e.dataset;
+  if (level === PACKS) return makers.touch(id);
   if (level === FOUNDATION) {
     const q = house.analysis?.piles.find((x) => x.id === id);
     if (!q || !(q.allow_kn > 0)) return;
@@ -1306,7 +1335,12 @@ function lists() {
     files: house.files?.of.length,
   };
   const { sheets: drawn, plot, roof } = words;
-  const own = { [PLOT]: !variant && plot, [SHEETS]: drawn.tab, [SOLID]: solid.isRoof() && roof.tab };
+  const own = {
+    [PLOT]: !variant && plot,
+    [SHEETS]: drawn.tab,
+    [SOLID]: solid.isRoof() && roof.tab,
+    [PACKS]: words.packs.tab,
+  };
   const buttons = Object.keys(LISTS).map((name) =>
     el(
       'button',
@@ -1322,7 +1356,7 @@ function lists() {
   );
   const read_ = [pictures.size, pictures.get(pathOf(level))?.length];
   const what = (tab === 'rooms' && own[level]) || tab;
-  const seen_ = [level, drawings.now];
+  const seen_ = [level, drawings.now, level === PACKS && makers.key()];
   const of = JSON.stringify([what, house, seen_, variant, words.lang, said > 0, read_]);
   if (of === listOf && place.querySelector('.list')) return;
   const same = listOf && JSON.parse(listOf)[0] === what;
@@ -1361,6 +1395,7 @@ const LISTS = {
   rooms() {
     if (level === PLOT && !variant) return sides();
     if (level === SHEETS) return drawings.list();
+    if (level === PACKS) return makers.list();
     if (level === SOLID && solid.isRoof()) return drawings.members();
     const storey = storeysNow().find((s) => s.id === level) || storeysNow()[0];
     if (!storey) return none(words.no_plan);
@@ -1518,6 +1553,7 @@ function roomAgain() {
   if (!room || variant) return;
   // What somebody writes about a part of the house stays while he does.
   if (room.part && byId('lists').querySelector('.room textarea')?.value) return;
+  if (room.value) return level === PACKS && lists();
   if (room.edge !== undefined || room.part) {
     // Its number may be of another side now.
     room = null;
@@ -1539,6 +1575,7 @@ function roomAgain() {
 function ofRoom(place) {
   if (place.querySelector('.room')?.dataset.id === room.id) return;
   listOf = '';
+  if (room.value) return makers.ofValue(place);
   const storey = storeysNow().find((s) => s.id === room.level);
   const side = house.plot?.sides.find((s) => s.edge === room.edge);
   const isRoad = side && house.plot.road === side.edge;

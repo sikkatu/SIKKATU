@@ -1,0 +1,649 @@
+{
+  "pack": "midea-v6r-vrf-design",
+  "kind": "vrf-design",
+  "status": "confirmed",
+  "maker": "Midea",
+  "series": "V6R",
+  "sources": [
+    {"id": "d1", "file": "midea-v6r-engineering-data.pdf", "sha256": "72e9421ef40f125a797b28771fbafdc63425dada28127b125da1459326d206ae", "edition": "Ver. 2021‐08", "pages": 178}
+  ],
+  "limits": [
+    {
+      "with": {"v": "indoor", "src": "d1:128:3-4.3", "q": "Table 3-4.3: Summary of permitted refrigerant piping lengths and level differences"},
+      "total_m": {"v": 1000, "src": "d1:128:3-4.3", "q": "Piping lengths Total piping length | ≤ 1000m"},
+      "far_m": {"v": 175, "src": "d1:128:3-4.3", "q": "Piping lengths Piping between farthest indoor unit and first outdoor branch joint Actual length | ≤ 175m"},
+      "far_equiv_m": {"v": 200, "src": "d1:128:3-4.3", "q": "Piping lengths Piping between farthest indoor unit and first outdoor branch joint Equivalent length | ≤ 200 m"},
+      "after_first_m": {"v": 40, "src": "d1:128:3-4.3", "q": "Piping lengths Piping between farthest indoor unit and first indoor branch joint | ≤ 40m / 90m"},
+      "after_first_more_m": {"v": 90, "src": "d1:128:3-4.3", "q": "Piping lengths Piping between farthest indoor unit and first indoor branch joint | ≤ 40m / 90m"},
+      "box_m": {"v": 40, "src": "d1:128:3-4.3", "q": "Piping lengths Piping between MS to downstream indoor unit | ≤ 40 m"},
+      "outdoor_m": {"v": 10, "src": "d1:128:3-4.3", "q": "Piping lengths Piping between outdoor unit and outdoor branch joint | ≤ 10 m"},
+      "up_m": {"v": 110, "src": "d1:128:3-4.3", "q": "Level differences Largest level difference between indoor unit and outdoor unit | ≤ 110m"},
+      "down_m": {"v": 110, "src": "d1:128:3-4.3", "q": "Level differences Largest level difference between indoor unit and outdoor unit | ≤ 110m"},
+      "between_m": {"v": 30, "src": "d1:128:3-4.3", "q": "Level differences Largest level difference between indoor units | ≤ 30m"}
+    },
+    {
+      "with": {"v": "hydro", "src": "d1:130:3-4.4", "q": "Table 3-4.4: Summary of permitted refrigerant piping lengths and level differences"},
+      "total_m": {"v": 600, "src": "d1:130:3-4.4", "q": "Piping lengths Total piping length | ≤ 600 m"},
+      "far_m": {"v": 135, "src": "d1:130:3-4.4", "q": "Piping lengths Piping between farthest VRF indoor unit or HT hydro module and first indoor branch joint Actua… | ≤ 135 m"},
+      "far_equiv_m": {"v": 160, "src": "d1:130:3-4.4", "q": "Piping lengths Piping between farthest VRF indoor unit or HT hydro module and first indoor branch joint Equiv… | ≤ 160 m"},
+      "after_first_m": {"v": 40, "src": "d1:130:3-4.4", "q": "Piping lengths Piping between farthest VRF indoor unit or HT hydro module and first branch joint | ≤ 40 m"},
+      "outdoor_m": {"v": 10, "src": "d1:130:3-4.4", "q": "Piping lengths Piping between outdoor unit and outdoor branch joint | ≤ 10 m"},
+      "up_m": {"v": 50, "src": "d1:130:3-4.4", "q": "Level differences Largest level difference between VRF indoor unit or HT hydro module and outdoor unit Outdoor … | ≤50 m"},
+      "down_m": {"v": 40, "src": "d1:130:3-4.4", "q": "Level differences Largest level difference between VRF indoor unit or HT hydro module and outdoor unit Outdoor… | ≤ 40 m"},
+      "between_m": {"v": 30, "src": "d1:130:3-4.4", "q": "Level differences Largest level difference between VRF indoor units or HT hydro module | ≤ 30 m"}
+    },
+    {
+      "with": {"v": "ahu", "src": "d1:132:3-4.5", "q": "Table 3-4.5: Summary of permitted refrigerant piping lengths and level differences"},
+      "total_m": {"v": 1000, "src": "d1:132:3-4.5", "q": "Piping lengths Total piping length | ≤ 1000 m"},
+      "far_m": {"v": 175, "src": "d1:132:3-4.5", "q": "Piping lengths Piping between farthest VRF indoor unit and outdoor unit or the last multi-outdoor piping bran… | ≤ 175 m"},
+      "far_equiv_m": {"v": 200, "src": "d1:132:3-4.5", "q": "Piping lengths Piping between farthest VRF indoor unit and outdoor unit or the last multi-outdoor piping bran… | ≤ 200 m"},
+      "after_first_m": {"v": 40, "src": "d1:132:3-4.5", "q": "Piping lengths Piping between farthest VRF indoor unit or AHU and first branch joint | ≤ 40 m"},
+      "outdoor_m": {"v": 10, "src": "d1:132:3-4.5", "q": "Piping lengths Piping between outdoor unit and outdoor branch joint | ≤ 10 m"},
+      "up_m": {"v": 50, "src": "d1:132:3-4.5", "q": "Level differences Largest level difference between VRF indoor unit or AHU and outdoor unit Outdoor unit is abo… | ≤ 50 m"},
+      "down_m": {"v": 40, "src": "d1:132:3-4.5", "q": "Level differences Largest level difference between VRF indoor unit or AHU and outdoor unit Outdoor unit is bel… | ≤ 40 m"},
+      "between_m": {"v": 30, "src": "d1:132:3-4.5", "q": "Level differences Largest level difference between standard indoor units or AHUs | ≤ 30 m"}
+    }
+  ],
+  "pipes": [
+    {
+      "place": {"v": "outdoor", "src": "d1:133:3-4.6", "q": "Pipes | g1 to g3"},
+      "hp": {"v": {"from":8,"to":8}, "src": "d1:133:3-4.6", "q": "Outdoor unit capacity (HP) | g1 to g3 | 8"},
+      "liquid_mm": {"v": 9.53, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Liquid pipe | g1 to g3 | Φ9.53"},
+      "gas_low_mm": {"v": 19.1, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | g1 to g3 | Φ19.1"},
+      "gas_high_mm": {"v": 15.9, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | g1 to g3 | Φ15.9"}
+    },
+    {
+      "place": {"v": "outdoor", "src": "d1:133:3-4.6", "q": "Pipes | g1 to g3"},
+      "hp": {"v": {"from":10,"to":10}, "src": "d1:133:3-4.6", "q": "Outdoor unit capacity (HP) | g1 to g3 | 10"},
+      "liquid_mm": {"v": 9.53, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Liquid pipe | g1 to g3 | Φ9.53"},
+      "gas_low_mm": {"v": 22.2, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | g1 to g3 | Φ22.2"},
+      "gas_high_mm": {"v": 19.1, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | g1 to g3 | Φ19.1"}
+    },
+    {
+      "place": {"v": "outdoor", "src": "d1:133:3-4.6", "q": "Pipes | g1 to g3"},
+      "hp": {"v": {"from":12,"to":12}, "src": "d1:133:3-4.6", "q": "Outdoor unit capacity (HP) | g1 to g3 | 12"},
+      "liquid_mm": {"v": 12.7, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Liquid pipe | g1 to g3 | Φ12.7"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | g1 to g3 | Φ28.6"},
+      "gas_high_mm": {"v": 19.1, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | g1 to g3 | Φ19.1"}
+    },
+    {
+      "place": {"v": "outdoor", "src": "d1:133:3-4.6", "q": "Pipes | g1 to g3"},
+      "hp": {"v": {"from":14,"to":16}, "src": "d1:133:3-4.6", "q": "Outdoor unit capacity (HP) | g1 to g3 | 14-16"},
+      "liquid_mm": {"v": 12.7, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Liquid pipe | g1 to g3 | Φ12.7"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | g1 to g3 | Φ28.6"},
+      "gas_high_mm": {"v": 22.2, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | g1 to g3 | Φ22.2"}
+    },
+    {
+      "place": {"v": "outdoor", "src": "d1:133:3-4.6", "q": "Pipes | g1 to g3"},
+      "hp": {"v": {"from":18,"to":18}, "src": "d1:133:3-4.6", "q": "Outdoor unit capacity (HP) | g1 to g3 | 18"},
+      "liquid_mm": {"v": 15.9, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Liquid pipe | g1 to g3 | Φ15.9"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | g1 to g3 | Φ28.6"},
+      "gas_high_mm": {"v": 22.2, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | g1 to g3 | Φ22.2"}
+    },
+    {
+      "place": {"v": "outdoor_sum", "src": "d1:133:3-4.6", "q": "Pipes | G1"},
+      "hp": {"v": {"to":24}, "src": "d1:133:3-4.6", "q": "Outdoor unit capacity (HP) | G1 | ≤ 24"},
+      "liquid_mm": {"v": 15.9, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Liquid pipe | G1 | Φ15.9"},
+      "gas_low_mm": {"v": 34.9, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | G1 | Φ34.9"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | G1 | Φ28.6"}
+    },
+    {
+      "place": {"v": "outdoor_sum", "src": "d1:133:3-4.6", "q": "Pipes | G1"},
+      "hp": {"v": {"from":26,"to":34}, "src": "d1:133:3-4.6", "q": "Outdoor unit capacity (HP) | G1 | 26-34"},
+      "liquid_mm": {"v": 19.1, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Liquid pipe | G1 | Φ19.1"},
+      "gas_low_mm": {"v": 34.9, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | G1 | Φ34.9"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | G1 | Φ28.6"}
+    },
+    {
+      "place": {"v": "outdoor_sum", "src": "d1:133:3-4.6", "q": "Pipes | G1"},
+      "hp": {"v": {"from":36,"to":36}, "src": "d1:133:3-4.6", "q": "Outdoor unit capacity (HP) | G1 | 36"},
+      "liquid_mm": {"v": 19.1, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Liquid pipe | G1 | Φ19.1"},
+      "gas_low_mm": {"v": 41.3, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | G1 | Φ41.3"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | G1 | Φ28.6"}
+    },
+    {
+      "place": {"v": "outdoor_sum", "src": "d1:133:3-4.6", "q": "Pipes | G1"},
+      "hp": {"v": {"from":38}, "src": "d1:133:3-4.6", "q": "Outdoor unit capacity (HP) | G1 | ≥ 38"},
+      "liquid_mm": {"v": 19.1, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Liquid pipe | G1 | Φ19.1"},
+      "gas_low_mm": {"v": 41.3, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | G1 | Φ41.3"},
+      "gas_high_mm": {"v": 34.9, "src": "d1:133:3-4.6", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | G1 | Φ34.9"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":8,"to":8}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 8"},
+      "liquid_mm": {"v": 9.53, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 8 | Φ9.53"},
+      "gas_low_mm": {"v": 19.1, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 8 | Φ19.1"},
+      "gas_high_mm": {"v": 15.9, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 8 | Φ15.9"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":10,"to":10}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 10"},
+      "liquid_mm": {"v": 9.53, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 10 | Φ9.53"},
+      "gas_low_mm": {"v": 22.2, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 10 | Φ22.2"},
+      "gas_high_mm": {"v": 19.1, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 10 | Φ19.1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":12,"to":12}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 12"},
+      "liquid_mm": {"v": 12.7, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 12 | Φ12.7"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 12 | Φ28.6"},
+      "gas_high_mm": {"v": 19.1, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 12 | Φ19.1"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":14,"to":16}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 14-16"},
+      "liquid_mm": {"v": 12.7, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 14-16 | Φ12.7"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 14-16 | Φ28.6"},
+      "gas_high_mm": {"v": 22.2, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 14-16 | Φ22.2"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":18,"to":18}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 18"},
+      "liquid_mm": {"v": 15.9, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 18 | Φ15.9"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 18 | Φ28.6"},
+      "gas_high_mm": {"v": 22.2, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 18 | Φ22.2"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":20,"to":22}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 20-22"},
+      "liquid_mm": {"v": 15.9, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 20-22 | Φ15.9"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 20-22 | Φ28.6"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 20-22 | Φ28.6"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":24,"to":24}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 24"},
+      "liquid_mm": {"v": 15.9, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 24 | Φ15.9"},
+      "gas_low_mm": {"v": 34.9, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 24 | Φ34.9"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 24 | Φ28.6"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":26,"to":34}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 26-34"},
+      "liquid_mm": {"v": 19.1, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 26-34 | Φ19.1"},
+      "gas_low_mm": {"v": 34.9, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 26-34 | Φ34.9"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 26-34 | Φ28.6"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":36,"to":36}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 36"},
+      "liquid_mm": {"v": 19.1, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 36 | Φ19.1"},
+      "gas_low_mm": {"v": 41.3, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 36 | Φ41.3"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 36 | Φ28.6"}
+    },
+    {
+      "place": {"v": "first", "src": "d1:134:3-4.8", "q": "Table 3-4.8: Main pipe (L1) and first branch joint (A)"},
+      "hp": {"v": {"from":38,"to":54}, "src": "d1:134:3-4.8", "q": "Outdoor Unit Capacity (HP) | 38-54"},
+      "liquid_mm": {"v": 19.1, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Liquid pipe | 38-54 | Φ19.1"},
+      "gas_low_mm": {"v": 41.3, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 38-54 | Φ41.3"},
+      "gas_high_mm": {"v": 34.9, "src": "d1:134:3-4.8", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 38-54 | Φ34.9"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":168}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | < 168"},
+      "liquid_mm": {"v": 9.53, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Liquid pipe | < 168 | ∅9.53"},
+      "gas_low_mm": {"v": 15.9, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | < 168 | Φ15.9"},
+      "gas_high_mm": {"v": 12.7, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | < 168 | Φ12.7"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":224,"from":168}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 168 ≤ A < 224"},
+      "liquid_mm": {"v": 9.53, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Liquid pipe | 168 ≤ A < 224 | ∅9.53"},
+      "gas_low_mm": {"v": 19.1, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 168 ≤ A < 224 | Φ19.1"},
+      "gas_high_mm": {"v": 15.9, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 168 ≤ A < 224 | Φ15.9"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":330,"from":224}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 224 ≤ A < 330"},
+      "liquid_mm": {"v": 9.53, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Liquid pipe | 224 ≤ A < 330 | ∅9.53"},
+      "gas_low_mm": {"v": 22.2, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 224 ≤ A < 330 | Φ22.2"},
+      "gas_high_mm": {"v": 19.1, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 224 ≤ A < 330 | Φ19.1"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":470,"from":330}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 330 ≤ A < 470"},
+      "liquid_mm": {"v": 12.7, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Liquid pipe | 330 ≤ A < 470 | Φ12.7"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 330 ≤ A < 470 | Φ28.6"},
+      "gas_high_mm": {"v": 19.1, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 330 ≤ A < 470 | Φ19.1"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":710,"from":470}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 470 ≤ A < 710"},
+      "liquid_mm": {"v": 15.9, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Liquid pipe | 470 ≤ A < 710 | Φ15.9"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 470 ≤ A < 710 | Φ28.6"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 470 ≤ A < 710 | Φ28.6"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"below":1040,"from":710}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 710 ≤ A < 1040"},
+      "liquid_mm": {"v": 19.1, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Liquid pipe | 710 ≤ A < 1040 | Φ19.1"},
+      "gas_low_mm": {"v": 34.9, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 710 ≤ A < 1040 | Φ34.9"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 710 ≤ A < 1040 | Φ28.6"}
+    },
+    {
+      "place": {"v": "main", "src": "d1:134:3-4.9", "q": "Table 3-4.9: Indoor unit main pipes (L2 to L8) and indoor unit branch joint kits"},
+      "index": {"v": {"from":1040}, "src": "d1:134:3-4.9", "q": "Total capacity of downstream indoor units (× 100W) | 1040 ≤ A"},
+      "liquid_mm": {"v": 19.1, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Liquid pipe | 1040 ≤ A | Φ19.1"},
+      "gas_low_mm": {"v": 41.3, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) Low Pressure Gas Pipe | 1040 ≤ A | Φ41.3"},
+      "gas_high_mm": {"v": 28.6, "src": "d1:134:3-4.9", "q": "Pipe Diameter (mm OD) High Pressure Gas Pipe | 1040 ≤ A | Φ28.6"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":168}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | < 168"},
+      "liquid_mm": {"v": 9.53, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Liquid pipe | < 168 | ∅9.53"},
+      "gas_mm": {"v": 12.7, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Gas Pipe | < 168 | Φ12.7"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":224,"from":168}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 168 ≤ B < 224"},
+      "liquid_mm": {"v": 9.53, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Liquid pipe | 168 ≤ B < 224 | ∅9.53"},
+      "gas_mm": {"v": 15.9, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Gas Pipe | 168 ≤ B < 224 | Φ15.9"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":330,"from":224}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 224 ≤ B < 330"},
+      "liquid_mm": {"v": 9.53, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Liquid pipe | 224 ≤ B < 330 | ∅9.53"},
+      "gas_mm": {"v": 19.1, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Gas Pipe | 224 ≤ B < 330 | Φ19.1"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":470,"from":330}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 330 ≤ B < 470"},
+      "liquid_mm": {"v": 12.7, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Liquid pipe | 330 ≤ B < 470 | Φ12.7"},
+      "gas_mm": {"v": 19.1, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Gas Pipe | 330 ≤ B < 470 | Φ19.1"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":710,"from":470}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 470 ≤ B < 710"},
+      "liquid_mm": {"v": 15.9, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Liquid pipe | 470 ≤ B < 710 | Φ15.9"},
+      "gas_mm": {"v": 28.6, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Gas Pipe | 470 ≤ B < 710 | Φ28.6"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"below":1040,"from":710}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 710 ≤ B < 1040"},
+      "liquid_mm": {"v": 19.1, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Liquid pipe | 710 ≤ B < 1040 | Φ19.1"},
+      "gas_mm": {"v": 28.6, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Gas Pipe | 710 ≤ B < 1040 | Φ28.6"}
+    },
+    {
+      "place": {"v": "hydro", "src": "d1:135:3-4.10", "q": "Table 3-4.10: HT hydro module pipes (L9, n, o) and branch joint kits (only HT hydro module connected downstream)"},
+      "index": {"v": {"from":1040}, "src": "d1:135:3-4.10", "q": "Total capacity of downstream HT hydro module (× 100W) | 1040 ≤ B"},
+      "liquid_mm": {"v": 19.1, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Liquid pipe | 1040 ≤ B | Φ19.1"},
+      "gas_mm": {"v": 28.6, "src": "d1:135:3-4.10", "q": "Pipe Diameter (mm OD) Gas Pipe | 1040 ≤ B | Φ28.6"}
+    },
+    {
+      "place": {"v": "indoor", "src": "d1:135:3-4.11", "q": "Table 3-4.11: Indoor unit auxiliary pipes (a to m) and branch joint kits between MS and downstream indoor units"},
+      "index": {"v": {"below":56}, "src": "d1:135:3-4.11", "q": "Capacity of indoor units (× 100W) | A < 56"},
+      "liquid_mm": {"v": 6.35, "src": "d1:135:3-4.11", "q": "Pipe Diameter (mm OD) Liquid pipe (mm) | A < 56 | Φ6.35"},
+      "gas_mm": {"v": 12.7, "src": "d1:135:3-4.11", "q": "Pipe Diameter (mm OD) Gas pipe (mm) | A < 56 | Φ12.7"}
+    },
+    {
+      "place": {"v": "indoor", "src": "d1:135:3-4.11", "q": "Table 3-4.11: Indoor unit auxiliary pipes (a to m) and branch joint kits between MS and downstream indoor units"},
+      "index": {"v": {"below":160,"from":56}, "src": "d1:135:3-4.11", "q": "Capacity of indoor units (× 100W) | 56 ≤ A < 160"},
+      "liquid_mm": {"v": 9.53, "src": "d1:135:3-4.11", "q": "Pipe Diameter (mm OD) Liquid pipe (mm) | 56 ≤ A < 160 | Φ9.53"},
+      "gas_mm": {"v": 15.9, "src": "d1:135:3-4.11", "q": "Pipe Diameter (mm OD) Gas pipe (mm) | 56 ≤ A < 160 | Φ15.9"}
+    },
+    {
+      "place": {"v": "indoor", "src": "d1:135:3-4.11", "q": "Table 3-4.11: Indoor unit auxiliary pipes (a to m) and branch joint kits between MS and downstream indoor units"},
+      "index": {"v": {"below":224,"from":160}, "src": "d1:135:3-4.11", "q": "Capacity of indoor units (× 100W) | 160 ≤ A <224"},
+      "liquid_mm": {"v": 9.53, "src": "d1:135:3-4.11", "q": "Pipe Diameter (mm OD) Liquid pipe (mm) | 160 ≤ A <224 | Φ9.53"},
+      "gas_mm": {"v": 19.1, "src": "d1:135:3-4.11", "q": "Pipe Diameter (mm OD) Gas pipe (mm) | 160 ≤ A <224 | Φ19.1"}
+    },
+    {
+      "place": {"v": "indoor", "src": "d1:135:3-4.11", "q": "Table 3-4.11: Indoor unit auxiliary pipes (a to m) and branch joint kits between MS and downstream indoor units"},
+      "index": {"v": {"from":224}, "src": "d1:135:3-4.11", "q": "Capacity of indoor units (× 100W) | 224 ≤ A"},
+      "liquid_mm": {"v": 9.53, "src": "d1:135:3-4.11", "q": "Pipe Diameter (mm OD) Liquid pipe (mm) | 224 ≤ A | Φ9.53"},
+      "gas_mm": {"v": 22.2, "src": "d1:135:3-4.11", "q": "Pipe Diameter (mm OD) Gas pipe (mm) | 224 ≤ A | Φ22.2"}
+    }
+  ],
+  "size_up": [
+    {
+      "from_mm": {"v": 9.53, "src": "d1:127:3-4.2", "q": "Original (mm) | Φ9.53", "also": ["d1:129:3-4.2","d1:131:3-4.2"]},
+      "to_mm": {"v": 12.7, "src": "d1:127:3-4.2", "q": "Increased (mm) | Φ9.53 | Φ12.7", "also": ["d1:129:3-4.2","d1:131:3-4.2"]}
+    },
+    {
+      "from_mm": {"v": 12.7, "src": "d1:127:3-4.2", "q": "Original (mm) | Φ12.7", "also": ["d1:129:3-4.2","d1:131:3-4.2"]},
+      "to_mm": {"v": 15.9, "src": "d1:127:3-4.2", "q": "Increased (mm) | Φ12.7 | Φ15.9", "also": ["d1:129:3-4.2","d1:131:3-4.2"]}
+    },
+    {
+      "from_mm": {"v": 15.9, "src": "d1:127:3-4.2", "q": "Original (mm) | Φ15.9", "also": ["d1:129:3-4.2","d1:131:3-4.2"]},
+      "to_mm": {"v": 19.1, "src": "d1:127:3-4.2", "q": "Increased (mm) | Φ15.9 | Φ19.1", "also": ["d1:129:3-4.2","d1:131:3-4.2"]}
+    },
+    {
+      "from_mm": {"v": 19.1, "src": "d1:127:3-4.2", "q": "Original (mm) | Φ19.1", "also": ["d1:129:3-4.2","d1:131:3-4.2"]},
+      "to_mm": {"v": 22.2, "src": "d1:127:3-4.2", "q": "Increased (mm) | Φ19.1 | Φ22.2", "also": ["d1:129:3-4.2","d1:131:3-4.2"]}
+    },
+    {
+      "from_mm": {"v": 22.2, "src": "d1:127:3-4.2", "q": "Original (mm) | Φ22.2", "also": ["d1:129:3-4.2","d1:131:3-4.2"]},
+      "to_mm": {"v": 25.4, "src": "d1:127:3-4.2", "q": "Increased (mm) | Φ22.2 | Φ25.4", "also": ["d1:129:3-4.2","d1:131:3-4.2"]}
+    }
+  ],
+  "charge_outdoor": [
+    {
+      "hp": {"v": 8, "src": "d1:160:3-8.1", "q": "Outdoor unit model | 8HP"},
+      "kg": {"v": 2, "src": "d1:160:3-8.1", "q": "Additional refrigerant charge per model (kg) | 8HP | 2"}
+    },
+    {
+      "hp": {"v": 10, "src": "d1:160:3-8.1", "q": "Outdoor unit model | 10HP"},
+      "kg": {"v": 2, "src": "d1:160:3-8.1", "q": "Additional refrigerant charge per model (kg) | 10HP | 2"}
+    },
+    {
+      "hp": {"v": 12, "src": "d1:160:3-8.1", "q": "Outdoor unit model | 12HP"},
+      "kg": {"v": 2.6, "src": "d1:160:3-8.1", "q": "Additional refrigerant charge per model (kg) | 12HP | 2.6"}
+    },
+    {
+      "hp": {"v": 14, "src": "d1:160:3-8.1", "q": "Outdoor unit model | 14HP"},
+      "kg": {"v": 4.9, "src": "d1:160:3-8.1", "q": "Additional refrigerant charge per model (kg) | 14HP | 4.9"}
+    },
+    {
+      "hp": {"v": 16, "src": "d1:160:3-8.1", "q": "Outdoor unit model | 16HP"},
+      "kg": {"v": 5.5, "src": "d1:160:3-8.1", "q": "Additional refrigerant charge per model (kg) | 16HP | 5.5"}
+    },
+    {
+      "hp": {"v": 18, "src": "d1:160:3-8.1", "q": "Outdoor unit model | 18HP"},
+      "kg": {"v": 5.7, "src": "d1:160:3-8.1", "q": "Additional refrigerant charge per model (kg) | 18HP | 5.7"}
+    }
+  ],
+  "charge_box": [
+    {
+      "model": {"v": "MS01/N1-D", "src": "d1:160:3-8.2", "q": "Model | MS01/N1-D"},
+      "kg": {"v": 0.1, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS01/N1-D | 0.1"}
+    },
+    {
+      "model": {"v": "MS04/N1-D", "src": "d1:160:3-8.2", "q": "Model | MS04/N1-D"},
+      "kg": {"v": 0.5, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS04/N1-D | 0.5"}
+    },
+    {
+      "model": {"v": "MS06/N1-D", "src": "d1:160:3-8.2", "q": "Model | MS06/N1-D"},
+      "kg": {"v": 0.5, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS06/N1-D | 0.5"}
+    },
+    {
+      "model": {"v": "MS08/N1-D", "src": "d1:160:3-8.2", "q": "Model | MS08/N1-D"},
+      "kg": {"v": 1, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS08/N1-D | 1.0"}
+    },
+    {
+      "model": {"v": "MS10/N1-D", "src": "d1:160:3-8.2", "q": "Model | MS10/N1-D"},
+      "kg": {"v": 1, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS10/N1-D | 1.0"}
+    },
+    {
+      "model": {"v": "MS12/N1-D", "src": "d1:160:3-8.2", "q": "Model | MS12/N1-D"},
+      "kg": {"v": 1, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS12/N1-D | 1.0"}
+    }
+  ],
+  "charge_pipe": [
+    {
+      "mm": {"v": 6.35, "src": "d1:160:3-8.3", "q": "Liquid side piping (mm) | Φ6.35"},
+      "kg_m": {"v": 0.022, "src": "d1:160:3-8.3", "q": "Additional refrigerant charge per meter of equivalent length of piping (kg) | Φ6.35 | 0.022"}
+    },
+    {
+      "mm": {"v": 9.53, "src": "d1:160:3-8.3", "q": "Liquid side piping (mm) | Φ9.53"},
+      "kg_m": {"v": 0.057, "src": "d1:160:3-8.3", "q": "Additional refrigerant charge per meter of equivalent length of piping (kg) | Φ9.53 | 0.057"}
+    },
+    {
+      "mm": {"v": 12.7, "src": "d1:160:3-8.3", "q": "Liquid side piping (mm) | Φ12.7"},
+      "kg_m": {"v": 0.11, "src": "d1:160:3-8.3", "q": "Additional refrigerant charge per meter of equivalent length of piping (kg) | Φ12.7 | 0.110"}
+    },
+    {
+      "mm": {"v": 15.9, "src": "d1:160:3-8.3", "q": "Liquid side piping (mm) | Φ15.9"},
+      "kg_m": {"v": 0.17, "src": "d1:160:3-8.3", "q": "Additional refrigerant charge per meter of equivalent length of piping (kg) | Φ15.9 | 0.170"}
+    },
+    {
+      "mm": {"v": 19.1, "src": "d1:160:3-8.3", "q": "Liquid side piping (mm) | Φ19.1"},
+      "kg_m": {"v": 0.26, "src": "d1:160:3-8.3", "q": "Additional refrigerant charge per meter of equivalent length of piping (kg) | Φ19.1 | 0.260"}
+    },
+    {
+      "mm": {"v": 22.2, "src": "d1:160:3-8.3", "q": "Liquid side piping (mm) | Φ22.2"},
+      "kg_m": {"v": 0.36, "src": "d1:160:3-8.3", "q": "Additional refrigerant charge per meter of equivalent length of piping (kg) | Φ22.2 | 0.360"}
+    },
+    {
+      "mm": {"v": 25.4, "src": "d1:160:3-8.3", "q": "Liquid side piping (mm) | Φ25.4"},
+      "kg_m": {"v": 0.52, "src": "d1:160:3-8.3", "q": "Additional refrigerant charge per meter of equivalent length of piping (kg) | Φ25.4 | 0.520"}
+    },
+    {
+      "mm": {"v": 28.6, "src": "d1:160:3-8.3", "q": "Liquid side piping (mm) | Φ28.6"},
+      "kg_m": {"v": 0.68, "src": "d1:160:3-8.3", "q": "Additional refrigerant charge per meter of equivalent length of piping (kg) | Φ28.6 | 0.680"}
+    }
+  ],
+  "tube": [
+    {
+      "mm": {"v": 6.35, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф6.35"},
+      "temper": {"v": "O (annealed)", "src": "d1:126:3-4.1", "q": "Temper | Ф6.35 | O (annealed)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 0.8, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф6.35 | 0.8"}
+    },
+    {
+      "mm": {"v": 9.53, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф9.53"},
+      "temper": {"v": "O (annealed)", "src": "d1:126:3-4.1", "q": "Temper | Ф9.53 | O (annealed)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 0.8, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф9.53 | 0.8"}
+    },
+    {
+      "mm": {"v": 12.7, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф12.7"},
+      "temper": {"v": "O (annealed)", "src": "d1:126:3-4.1", "q": "Temper | Ф12.7 | O (annealed)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 0.8, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф12.7 | 0.8"}
+    },
+    {
+      "mm": {"v": 15.9, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф15.9"},
+      "temper": {"v": "O (annealed)", "src": "d1:126:3-4.1", "q": "Temper | Ф15.9 | O (annealed)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф15.9 | 1.0"}
+    },
+    {
+      "mm": {"v": 19.1, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф19.1"},
+      "temper": {"v": "O (annealed)", "src": "d1:126:3-4.1", "q": "Temper | Ф19.1 | O (annealed)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф19.1 | 1.0"}
+    },
+    {
+      "mm": {"v": 22.2, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф22.2"},
+      "temper": {"v": "1/2H (half hard)", "src": "d1:126:3-4.1", "q": "Temper | Ф22.2 | 1/2H (half hard)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1.2, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф22.2 | 1.2"}
+    },
+    {
+      "mm": {"v": 25.4, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф25.4"},
+      "temper": {"v": "1/2H (half hard)", "src": "d1:126:3-4.1", "q": "Temper | Ф25.4 | 1/2H (half hard)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1.2, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф25.4 | 1.2"}
+    },
+    {
+      "mm": {"v": 28.6, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф28.6"},
+      "temper": {"v": "1/2H (half hard)", "src": "d1:126:3-4.1", "q": "Temper | Ф28.6 | 1/2H (half hard)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1.3, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф28.6 | 1.3"}
+    },
+    {
+      "mm": {"v": 31.8, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф31.8"},
+      "temper": {"v": "1/2H (half hard)", "src": "d1:126:3-4.1", "q": "Temper | Ф31.8 | 1/2H (half hard)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1.5, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф31.8 | 1.5"}
+    },
+    {
+      "mm": {"v": 38.1, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф38.1"},
+      "temper": {"v": "1/2H (half hard)", "src": "d1:126:3-4.1", "q": "Temper | Ф38.1 | 1/2H (half hard)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1.5, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф38.1 | 1.5"}
+    },
+    {
+      "mm": {"v": 41.3, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф41.3"},
+      "temper": {"v": "1/2H (half hard)", "src": "d1:126:3-4.1", "q": "Temper | Ф41.3 | 1/2H (half hard)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1.5, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф41.3 | 1.5"}
+    },
+    {
+      "mm": {"v": 44.5, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф44.5"},
+      "temper": {"v": "1/2H (half hard)", "src": "d1:126:3-4.1", "q": "Temper | Ф44.5 | 1/2H (half hard)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1.5, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф44.5 | 1.5"}
+    },
+    {
+      "mm": {"v": 54, "src": "d1:126:3-4.1", "q": "Piping outer diameter (mm) | Ф54.0"},
+      "temper": {"v": "1/2H (half hard)", "src": "d1:126:3-4.1", "q": "Temper | Ф54.0 | 1/2H (half hard)", "when": "O: coiled piping; 1/2H: straight piping."},
+      "wall_mm": {"v": 1.8, "src": "d1:126:3-4.1", "q": "Minimum thickness (mm) | Ф54.0 | 1.8"}
+    }
+  ],
+  "insulation": [
+    {
+      "mm": {"v": 6.35, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф6.35"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф6.35 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф6.35 | 20"}
+    },
+    {
+      "mm": {"v": 9.53, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф9.53"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф9.53 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф9.53 | 20"}
+    },
+    {
+      "mm": {"v": 12.7, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф12.7"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф12.7 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф12.7 | 20"}
+    },
+    {
+      "mm": {"v": 15.9, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф15.9"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф15.9 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф15.9 | 20"}
+    },
+    {
+      "mm": {"v": 19.1, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф19.1"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф19.1 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф19.1 | 20"}
+    },
+    {
+      "mm": {"v": 22.2, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф22.2"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф22.2 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф22.2 | 20"}
+    },
+    {
+      "mm": {"v": 25.4, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф25.4"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф25.4 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф25.4 | 20"}
+    },
+    {
+      "mm": {"v": 28.6, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф28.6"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф28.6 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф28.6 | 20"}
+    },
+    {
+      "mm": {"v": 31.8, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф31.8"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф31.8 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф31.8 | 20"}
+    },
+    {
+      "mm": {"v": 38.1, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф38.1"},
+      "dry_mm": {"v": 15, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф38.1 | 15"},
+      "humid_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф38.1 | 20"}
+    },
+    {
+      "mm": {"v": 41.3, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф41.3"},
+      "dry_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф41.3 | 20"},
+      "humid_mm": {"v": 25, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф41.3 | 25"}
+    },
+    {
+      "mm": {"v": 44.5, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф44.5"},
+      "dry_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф44.5 | 20"},
+      "humid_mm": {"v": 25, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф44.5 | 25"}
+    },
+    {
+      "mm": {"v": 54, "src": "d1:158:3-7.1", "q": "Pipe outer diameter (mm) | Ф54.0"},
+      "dry_mm": {"v": 20, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity < 80%RH | Ф54.0 | 20"},
+      "humid_mm": {"v": 25, "src": "d1:158:3-7.1", "q": "Minimum insulation thickness (mm) Humidity ≥ 80%RH | Ф54.0 | 25"}
+    }
+  ],
+  "supports": [
+    {
+      "mm": {"v": {"below":20}, "src": "d1:145:3-5.2", "q": "Pipe (mm) | < Ф20"},
+      "level_m": {"v": 1, "src": "d1:145:3-5.2", "q": "Interval between support points (m) Horizontal Piping | < Ф20 | 1"},
+      "upright_m": {"v": 1.5, "src": "d1:145:3-5.2", "q": "Interval between support points (m) Vertical Piping | < Ф20 | 1.5"}
+    },
+    {
+      "mm": {"v": {"from":20,"to":40}, "src": "d1:145:3-5.2", "q": "Pipe (mm) | Ф20 – Ф40"},
+      "level_m": {"v": 1.5, "src": "d1:145:3-5.2", "q": "Interval between support points (m) Horizontal Piping | Ф20 – Ф40 | 1.5"},
+      "upright_m": {"v": 2, "src": "d1:145:3-5.2", "q": "Interval between support points (m) Vertical Piping | Ф20 – Ф40 | 2"}
+    },
+    {
+      "mm": {"v": {"above":40}, "src": "d1:145:3-5.2", "q": "Pipe (mm) | > Ф40"},
+      "level_m": {"v": 2, "src": "d1:145:3-5.2", "q": "Interval between support points (m) Horizontal Piping | > Ф40 | 2"},
+      "upright_m": {"v": 2.5, "src": "d1:145:3-5.2", "q": "Interval between support points (m) Vertical Piping | > Ф40 | 2.5"}
+    }
+  ],
+  "drain": [
+    {
+      "pipe": {"v": "PVC25", "src": "d1:156:3-6.1", "q": "PVC piping | PVC25"},
+      "mm": {"v": 25, "src": "d1:156:3-6.1", "q": "Nominal diameter (mm) | PVC25 | 25"},
+      "way": {"v": "level", "src": "d1:156:3-6.1", "q": "Table 3-6.1: Horizontal drain piping diameters"},
+      "l_h_50": {"v": 39, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:50 | PVC25 | 39"},
+      "l_h_100": {"v": 27, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:100 | PVC25 | 27"}
+    },
+    {
+      "pipe": {"v": "PVC32", "src": "d1:156:3-6.1", "q": "PVC piping | PVC32"},
+      "mm": {"v": 32, "src": "d1:156:3-6.1", "q": "Nominal diameter (mm) | PVC32 | 32"},
+      "way": {"v": "level", "src": "d1:156:3-6.1", "q": "Table 3-6.1: Horizontal drain piping diameters"},
+      "l_h_50": {"v": 70, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:50 | PVC32 | 70"},
+      "l_h_100": {"v": 50, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:100 | PVC32 | 50"}
+    },
+    {
+      "pipe": {"v": "PVC40", "src": "d1:156:3-6.1", "q": "PVC piping | PVC40"},
+      "mm": {"v": 40, "src": "d1:156:3-6.1", "q": "Nominal diameter (mm) | PVC40 | 40"},
+      "way": {"v": "level", "src": "d1:156:3-6.1", "q": "Table 3-6.1: Horizontal drain piping diameters"},
+      "l_h_50": {"v": 125, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:50 | PVC40 | 125"},
+      "l_h_100": {"v": 88, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:100 | PVC40 | 88"}
+    },
+    {
+      "pipe": {"v": "PVC50", "src": "d1:156:3-6.1", "q": "PVC piping | PVC50"},
+      "mm": {"v": 50, "src": "d1:156:3-6.1", "q": "Nominal diameter (mm) | PVC50 | 50"},
+      "way": {"v": "level", "src": "d1:156:3-6.1", "q": "Table 3-6.1: Horizontal drain piping diameters"},
+      "l_h_50": {"v": 247, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:50 | PVC50 | 247"},
+      "l_h_100": {"v": 175, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:100 | PVC50 | 175"}
+    },
+    {
+      "pipe": {"v": "PVC63", "src": "d1:156:3-6.1", "q": "PVC piping | PVC63"},
+      "mm": {"v": 63, "src": "d1:156:3-6.1", "q": "Nominal diameter (mm) | PVC63 | 63"},
+      "way": {"v": "level", "src": "d1:156:3-6.1", "q": "Table 3-6.1: Horizontal drain piping diameters"},
+      "l_h_50": {"v": 473, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:50 | PVC63 | 473"},
+      "l_h_100": {"v": 334, "src": "d1:156:3-6.1", "q": "Capacity (L/h) Slope 1:100 | PVC63 | 334"}
+    },
+    {
+      "pipe": {"v": "PVC25", "src": "d1:157:3-6.2", "q": "PVC piping | PVC25"},
+      "mm": {"v": 25, "src": "d1:157:3-6.2", "q": "Nominal diameter (mm) | PVC25 | 25"},
+      "way": {"v": "upright", "src": "d1:157:3-6.2", "q": "Table 3-6.2: Vertical drain piping diameters"},
+      "l_h": {"v": 220, "src": "d1:157:3-6.2", "q": "Capacity (L/h) | PVC25 | 220"}
+    },
+    {
+      "pipe": {"v": "PVC32", "src": "d1:157:3-6.2", "q": "PVC piping | PVC32"},
+      "mm": {"v": 32, "src": "d1:157:3-6.2", "q": "Nominal diameter (mm) | PVC32 | 32"},
+      "way": {"v": "upright", "src": "d1:157:3-6.2", "q": "Table 3-6.2: Vertical drain piping diameters"},
+      "l_h": {"v": 410, "src": "d1:157:3-6.2", "q": "Capacity (L/h) | PVC32 | 410"}
+    },
+    {
+      "pipe": {"v": "PVC40", "src": "d1:157:3-6.2", "q": "PVC piping | PVC40"},
+      "mm": {"v": 40, "src": "d1:157:3-6.2", "q": "Nominal diameter (mm) | PVC40 | 40"},
+      "way": {"v": "upright", "src": "d1:157:3-6.2", "q": "Table 3-6.2: Vertical drain piping diameters"},
+      "l_h": {"v": 730, "src": "d1:157:3-6.2", "q": "Capacity (L/h) | PVC40 | 730"}
+    },
+    {
+      "pipe": {"v": "PVC50", "src": "d1:157:3-6.2", "q": "PVC piping | PVC50"},
+      "mm": {"v": 50, "src": "d1:157:3-6.2", "q": "Nominal diameter (mm) | PVC50 | 50"},
+      "way": {"v": "upright", "src": "d1:157:3-6.2", "q": "Table 3-6.2: Vertical drain piping diameters"},
+      "l_h": {"v": 1440, "src": "d1:157:3-6.2", "q": "Capacity (L/h) | PVC50 | 1440"}
+    },
+    {
+      "pipe": {"v": "PVC63", "src": "d1:157:3-6.2", "q": "PVC piping | PVC63"},
+      "mm": {"v": 63, "src": "d1:157:3-6.2", "q": "Nominal diameter (mm) | PVC63 | 63"},
+      "way": {"v": "upright", "src": "d1:157:3-6.2", "q": "Table 3-6.2: Vertical drain piping diameters"},
+      "l_h": {"v": 2760, "src": "d1:157:3-6.2", "q": "Capacity (L/h) | PVC63 | 2760"}
+    },
+    {
+      "pipe": {"v": "PVC75", "src": "d1:157:3-6.2", "q": "PVC piping | PVC75"},
+      "mm": {"v": 75, "src": "d1:157:3-6.2", "q": "Nominal diameter (mm) | PVC75 | 75"},
+      "way": {"v": "upright", "src": "d1:157:3-6.2", "q": "Table 3-6.2: Vertical drain piping diameters"},
+      "l_h": {"v": 5710, "src": "d1:157:3-6.2", "q": "Capacity (L/h) | PVC75 | 5710"}
+    },
+    {
+      "pipe": {"v": "PVC90", "src": "d1:157:3-6.2", "q": "PVC piping | PVC90"},
+      "mm": {"v": 90, "src": "d1:157:3-6.2", "q": "Nominal diameter (mm) | PVC90 | 90"},
+      "way": {"v": "upright", "src": "d1:157:3-6.2", "q": "Table 3-6.2: Vertical drain piping diameters"},
+      "l_h": {"v": 8280, "src": "d1:157:3-6.2", "q": "Capacity (L/h) | PVC90 | 8280"}
+    }
+  ],
+  "rules": {
+    "concentration_kg_m3": {"v": 0.44, "src": "d1:141:text", "q": " A critical concentration (at which point R410A becomes dangerous to human health) of 0.44 kg/m³ can be used."},
+    "joint_equiv_m": {"v": 0.5, "src": "d1:127:text", "q": "(actual length) and 200m (equivalent length). (The equivalent length of each branch joint is 0.5m and the equivalent", "also": ["d1:129:text","d1:131:text"]},
+    "box_equiv_m": {"v": 1, "src": "d1:127:text", "q": "length of each MS box is 1m.) When the equivalent piping length from outdoor units to the farthest indoor unit is larger", "also": ["d1:129:text","d1:131:text"]},
+    "size_up_equiv_m": {"v": 90, "src": "d1:127:text", "q": "than 90 m, the liquid pipe of the main pipe (L1) should be increased as Table 3-4.2.", "also": ["d1:129:text","d1:131:text","d1:134:text"]},
+    "size_up_above_m": {"v": 50, "src": "d1:127:text", "q": "If the outdoor unit is above and the level difference is greater than 50 m, the liquid pipe of the main pipe (L1) should"},
+    "size_up_below_m": {"v": 40, "src": "d1:127:text", "q": "If the outdoor unit is below and the level difference is more than 40 m, the 300"},
+    "joint_gap_mm": {"v": 500, "src": "d1:138:text", "q": " To ensure even distribution of refrigerant, branch joints should not be installed within 500mm of a 90° bend, another"},
+    "trap_every_m": {"v": 10, "src": "d1:127:text", "q": "dimensions as specified in Figure 3-4.1 is set every 10m in the gas pipe of the"},
+    "drain_slope": {"v": 0.01, "src": "d1:155:text", "q": "avoiding obstacles such as beams and ducting. The drain piping slope should be at least 1:100 away from indoor units."},
+    "drain_support_m": {"v": 1, "src": "d1:155:text", "q": " Recommended support/hanger spacing is 0.8 – 1.0m for"}
+  },
+  "history": [],
+  "confirmed": {"by": "reader", "sha256": "adc25c6d0fd546060643ff2f3ef2e46277c4c8d40a4f50e4d20e7203cb5c2523"}
+}

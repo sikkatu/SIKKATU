@@ -1,0 +1,51 @@
+{
+  "note": "Документы производителей, которые программа знает (PR 8.3): где их взять и что из них читается. sha256 — того файла, по которому это проверено; другое издание тоже читается. suits — что работает вместе (texts_*.json, vendor.suits). search — слова для поиска; {maker} и {series} заменяет сказанное пользователем. sites — сайты самих производителей и их продавцов: документ с другого сайта сверяют внимательнее. В самом репозитории документов нет.",
+  "docs": [
+    {"maker": "Midea", "series": "V6R", "title": "V6R Series VRF, heat recovery, 8-54 HP: Engineering Data", "kinds": ["vrf-outdoor", "vrf-ms", "vrf-joints", "vrf-design"], "edition": "Ver. 2021-08", "lang": "en", "pages": 178, "sha256": "72e9421ef40f125a797b28771fbafdc63425dada28127b125da1459326d206ae", "url": "https://cdn.contentspeed.ro/pimromstal.websales.ro/cs-content/cs-docs/products/tmmideav6reuvrf818hp20220217v11_72793_31_1785978110.pdf", "suits": "midea-v6r"},
+    {"maker": "Midea", "series": "SMK-D140HHN1-3", "title": "High Temperature Hydro Module for V6R: Engineering Data", "kinds": ["vrf-hydro"], "edition": "Ver. 2020-03", "lang": "en", "pages": 53, "sha256": "21ee3d16edeb3667abf035895006c5a666eb6f04ab92d8812a645be5d80cc690", "url": "https://www.midea.com.ua/sites/default/files/downloadables-documents/pdf/tm-smk-d140hhn1-3-high-temperature-hydraulic-module.pdf", "suits": "midea-v6r"},
+    {"maker": "Midea", "series": "MI2-Q4", "title": "Four-way Cassette, 2nd Generation DC Series VRF Indoor Units", "kinds": ["vrf-indoor"], "edition": "201803", "lang": "en", "pages": 25, "sha256": "82d321364c903fa1afe2e3c1ee0dcfcd8648c540d607d1afbf25bbfccc48d312", "url": "https://www.midea.com.ua/sites/default/files/downloadables-documents/pdf/tm-vrf-indoor-unit-dc-series-four-way-cassette-360degpanel-tsm.pdf", "suits": "midea-v6r"},
+    {"maker": "Midea", "series": "MI2-Q4C", "title": "Compact Four-way Cassette, 2nd Generation DC Series VRF Indoor Units", "kinds": ["vrf-indoor"], "edition": "Ver. 2020-10", "lang": "en", "pages": 16, "sha256": "d9e2e6a6bdf3840c6197c8187d36f6da854a53f8050c80e41cfde4046af2eff3", "url": "https://www.midea.com.ua/sites/default/files/downloadables-documents/pdf/tm-midea-vrf-compact-four-way-cassette-mi2-xxq4cdhn1-2020.pdf", "suits": "midea-v6r"},
+    {"maker": "Midea", "series": "MI2-T2", "title": "Medium Static Pressure Duct, 2nd Generation DC Series VRF Indoor Units", "kinds": ["vrf-indoor"], "edition": "201711", "lang": "en", "pages": 28, "sha256": "489080cf55e61ec5ea88b62dfafe040baec282a243e00cf65004e3017fa8d1d6", "url": "https://www.midea.com.ua/sites/default/files/downloadables-documents/pdf/tm-vrf-indoor-unit-mi2-medium-static-pressure-duct-tsm.pdf", "suits": "midea-v6r"},
+    {"maker": "Midea", "series": "MI2-G", "title": "Wall Mounted, 2nd Generation DC Series VRF Indoor Units", "kinds": ["vrf-indoor"], "edition": "201806", "lang": "en", "pages": 20, "sha256": "dd5a083ebcfd6e7a7a45909ae8e92b690fd8af6264a82000e607c2b6d07547ed", "url": "https://www.midea.com.ua/sites/default/files/downloadables-documents/pdf/tm-mi2-dc-series-vrf-idu-wall-mounted-tsm-eu.pdf", "suits": "midea-v6r"},
+    {"maker": "Mundoclima", "series": "MVD V6R", "title": "MS boxes of the V6R series: Installation and owner's manual", "kinds": ["vrf-ms"], "lang": "en", "pages": 36, "sha256": "7269aa51674f2ad57ee18308fd00be5d9e3e52f97e6a4aa7c86ed814e21f64e2", "url": "https://www.mundoclima.com/wp-content/uploads/2021/04/USOINST_MVD-V6R-MS-BOX_CL23630-635_EN.pdf", "suits": "midea-v6r"},
+    {"maker": "Midea", "series": "V6-i", "title": "V6-i Series VRF, side discharge, 7-12 HP, two pipes: Engineering Data", "kinds": ["vrf-outdoor", "vrf-design"], "edition": "Ver. 2021-03", "lang": "en", "pages": 118, "sha256": "f82010adb55e04383ebc75b7bf3f09a78ffd382014d7a48db9286c631e711eb9", "url": "https://www.midea.com.ua/sites/default/files/downloadables-documents/pdf/tm-midea-v6-i-vrf-7-12hp-side-discharge-structure-eu-20210329-v2-621e6.pdf"},
+    {"maker": "Midea", "series": "V8", "title": "Four-way Cassette, V8 VRF Indoor Units: Engineering Data", "kinds": ["vrf-indoor"], "edition": "Ver. 2023-08", "lang": "en", "pages": 23, "sha256": "7533909b7ef98a3cb06b2ce03c9e55887aa663599e81cd72f230c4429967806a", "url": "https://mdhome.com.au/wp-content/uploads/2024/07/TM_Midea_V8-Four-Way-Cassette_VRF_Engineering-Data-Book_20230818_V6.pdf"},
+    {"maker": "Daikin", "series": "VRV IV+ REYQ-U", "title": "VRV IV+ heat recovery, REMQ-U, REYQ-U: Technical Data", "kinds": ["vrf-outdoor", "vrf-design"], "lang": "en", "pages": 59, "sha256": "fb58b338f6d11e2d4c5efd432acc4270c844d833d9672419698676bfbde9e245", "url": "https://daichi.ru/upload/iblock/653/xtyy3asu0o0198yi0dkvwhhi5tg0k28v/REMQ-U_REYQ-U_EEDEN19_Data%20books_English.pdf"},
+    {"maker": "Wavin", "series": "AS+", "title": "Wavin AS+ low noise soil and waste drainage: Product and installation manual", "kinds": ["drain"], "lang": "en", "pages": 63, "sha256": "3c93e0463a334748e7cfffd1d09fc68cdbee1c0197b4b11ac034557b87bb93a0", "url": "https://mediahub.wavin.com/m/3568c118b4c264e7/original/Wavin-AS-product-and-installation-manual.pdf"},
+    {"maker": "Wieland", "series": "cuprotherm, SANCO, WICU", "title": "Copper tubes for plumbing, heating, refrigeration: product catalogue", "kinds": ["copper"], "lang": "en", "pages": 36, "sha256": "373c5bcdee89011ef542563f32a486dcf3708b3d1fe346d1ff7de71c62a8f551", "url": "https://wieland.com/da/content/download/20932/file/Product-catalog-Plumbing-Heating-ACR-and-Medical-Copper-Tubes.pdf"},
+    {"maker": "Wednesbury", "series": "White Label", "title": "Copper tube EN 1057, White Label (Table Y)", "kinds": ["copper"], "lang": "en", "pages": 2, "sha256": "13788a24793371744ab8444bd8b2ae2cce1d6b0a3a33712d0c8c3188724a9317", "url": "https://www.wednesburytube.com/downloads/UK/WhiteLabel-v2.pdf"},
+    {"maker": "Wednesbury", "series": "Black Label", "title": "Copper tube EN 1057, Black Label (Table X)", "kinds": ["copper"], "lang": "en", "pages": 2, "sha256": "5247509f0a969351716cf4419fd6b1465c7f37ff42e5b0d4f80536bd09d5b94f", "url": "https://www.wednesburytube.com/downloads/UK/BlackLabel-v3.pdf"},
+    {"maker": "Stiebel Eltron", "series": "SBB 300 HP Trend", "title": "DHW cylinder SBB 300 HP Trend for heat pumps: Technical datasheet", "kinds": ["tank"], "lang": "en", "pages": 3, "url": "https://www.stiebel-eltron.co.uk/en/products-solutions/renewables/system_cylinders/dhw_cylinder/sbb-300-trend/sbb-300-hp-trend/technical-data.product.pdf"},
+    {"maker": "Whitewolf", "series": "Octopus Cosy Indirect", "title": "Heat pump hot water cylinders 150-300 l: Technical data sheet", "kinds": ["tank"], "lang": "en", "pages": 1, "sha256": "851b774d09eae25ab7fdc14c989a6351339457b1e19f16ff906f872127c707a1", "url": "https://a.storyblok.com/f/275131/x/fef614c434/whitewolf-cylinders.pdf"},
+    {"maker": "VAKIO", "series": "KIV", "title": "Клапан приточный VAKIO KIV: руководство по эксплуатации, паспорт", "kinds": ["vent"], "edition": "2024", "lang": "ru", "pages": 8, "sha256": "fa0ee69c623710c483de5102bab6036af74b4296960ff89e4bb19eaa137b5bc4", "url": "https://vakio.ru/wp-content/uploads/2023/03/vk-35_re_vakio_kiv_new_02.10.2024.pdf"},
+    {"maker": "ЭРА", "series": "КП, SAV", "title": "Клапаны приточные КП и SAV: инструкция по монтажу и эксплуатации", "kinds": ["vent"], "lang": "ru", "pages": 8, "sha256": "cc00c2acbfa12c1c0d08aa4ac440554b59e870caa85b0d860b95178e6143088f", "url": "https://www.dn.ru/storage/pasport/era-klimaticheskoe/9-14r-3.pdf"}
+  ],
+  "search": {
+    "vrf-outdoor": {"en": "{maker} {series} VRF outdoor unit engineering data book pdf", "ru": "{maker} {series} VRF наружный блок технический каталог pdf"},
+    "vrf-indoor": {"en": "{maker} {series} VRF indoor unit engineering data capacity table pdf", "ru": "{maker} {series} VRF внутренний блок технические данные pdf"},
+    "vrf-hydro": {"en": "{maker} {series} VRF hydro module domestic hot water engineering data pdf", "ru": "{maker} {series} гидромодуль VRF горячая вода технические данные pdf"},
+    "vrf-ms": {"en": "{maker} {series} MS box mode switch heat recovery VRF manual pdf", "ru": "{maker} {series} блок MS рекуперация VRF руководство pdf"},
+    "vrf-joints": {"en": "{maker} {series} VRF branch joint kit selection engineering data pdf", "ru": "{maker} {series} разветвители VRF подбор pdf"},
+    "vrf-design": {"en": "{maker} {series} VRF piping design refrigerant charge engineering data book pdf", "ru": "{maker} {series} VRF проектирование трубопроводов дозаправка руководство pdf"},
+    "vent": {"en": "{maker} {series} wall air inlet air flow at 10 Pa data sheet pdf", "ru": "{maker} {series} приточный клапан расход воздуха при 10 Па паспорт pdf"},
+    "copper": {"en": "{maker} {series} copper tube EN 1057 working pressure wall thickness data sheet pdf", "ru": "{maker} {series} медные трубы ГОСТ Р 52318 рабочее давление каталог pdf", "th": "{maker} {series} ท่อทองแดง EN 1057 ความหนา ความดันใช้งาน pdf"},
+    "drain": {"en": "{maker} {series} low noise drainage pipe technical manual discharge units pdf", "ru": "{maker} {series} бесшумная канализация техническое руководство pdf", "th": "{maker} {series} ท่อระบายน้ำ คู่มือเทคนิค pdf"},
+    "tank": {"en": "{maker} {series} hot water cylinder heat pump coil surface data sheet pdf", "ru": "{maker} {series} бойлер косвенного нагрева площадь змеевика паспорт pdf", "th": "{maker} {series} ถังน้ำร้อน ขดท่อ พื้นที่ผิว สเปค pdf"}
+  },
+  "sites": {
+    "Midea": ["midea.com", "midea.com.ua", "mdhome.com.au", "mundoclima.com", "airview.nl"],
+    "Daikin": ["daikin.eu", "daikin.com", "daikin.co.th", "daichi.ru"],
+    "LG": ["lg.com"],
+    "Mitsubishi Electric": ["mitsubishielectric.com"],
+    "Wavin": ["wavin.com"],
+    "Geberit": ["geberit.com"],
+    "Wieland": ["wieland.com"],
+    "Wednesbury": ["wednesburytube.com"],
+    "KME": ["kme.com"],
+    "Stiebel Eltron": ["stiebel-eltron.com", "stiebel-eltron.co.uk"],
+    "Whitewolf": ["storyblok.com"],
+    "VAKIO": ["vakio.ru"],
+    "ЭРА": ["dn.ru"],
+    "Systemair": ["systemair.com"]
+  }
+}

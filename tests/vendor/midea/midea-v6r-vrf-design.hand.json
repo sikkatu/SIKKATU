@@ -1,0 +1,324 @@
+{
+ "kind": "vrf-design",
+ "checked": "reader",
+ "docs": [
+  {
+   "file": "midea-v6r-engineering-data.pdf",
+   "sha256": "72e9421ef40f125a797b28771fbafdc63425dada28127b125da1459326d206ae",
+   "index": {
+    "maker": "Midea",
+    "series": "V6R",
+    "edition": "Ver. 2021‐08",
+    "model": null,
+    "parts": [
+     {
+      "part": "tube",
+      "groups": [
+       "g69"
+      ]
+     },
+     {
+      "part": "size_up",
+      "groups": [
+       "g70"
+      ]
+     },
+     {
+      "part": "limits",
+      "groups": [
+       "g71",
+       "g73",
+       "g75"
+      ]
+     },
+     {
+      "part": "pipes",
+      "groups": [
+       "g77",
+       "g79",
+       "g80",
+       "g81",
+       "g82"
+      ]
+     },
+     {
+      "part": "supports",
+      "groups": [
+       "g86"
+      ]
+     },
+     {
+      "part": "drain",
+      "groups": [
+       "g89",
+       "g90"
+      ]
+     },
+     {
+      "part": "insulation",
+      "groups": [
+       "g91"
+      ]
+     },
+     {
+      "part": "charge_outdoor",
+      "groups": [
+       "g92"
+      ]
+     },
+     {
+      "part": "charge_box",
+      "groups": [
+       "g93"
+      ]
+     },
+     {
+      "part": "charge_pipe",
+      "groups": [
+       "g94"
+      ]
+     }
+    ]
+   },
+   "a": {
+    "g69": [
+     {
+      "part": "tube",
+      "records": "rows",
+      "fields": [
+       "c1 mm",
+       "c2 temper",
+       "c3 wall_mm"
+      ]
+     }
+    ],
+    "g70": [
+     {
+      "part": "size_up",
+      "records": "rows",
+      "fields": [
+       "c1 from_mm",
+       "c2 to_mm"
+      ]
+     }
+    ],
+    "g71": [
+     {
+      "part": "limits",
+      "records": "columns",
+      "fields": [
+       "r2 total_m",
+       "r3 far_m",
+       "r4 far_equiv_m",
+       "r5 after_first_m",
+       "r5 after_first_more_m 2",
+       "r6 box_m",
+       "r7 outdoor_m",
+       "r8 up_m",
+       "r8 down_m",
+       "r9 between_m"
+      ]
+     }
+    ],
+    "g73": [
+     {
+      "part": "limits",
+      "records": "columns",
+      "fields": [
+       "r2 total_m",
+       "r3 far_m",
+       "r4 far_equiv_m",
+       "r5 after_first_m",
+       "r6 outdoor_m",
+       "r7 up_m",
+       "r8 down_m",
+       "r9 between_m"
+      ]
+     }
+    ],
+    "g75": [
+     {
+      "part": "limits",
+      "records": "columns",
+      "fields": [
+       "r2 total_m",
+       "r3 far_m",
+       "r4 far_equiv_m",
+       "r5 after_first_m",
+       "r6 outdoor_m",
+       "r7 up_m",
+       "r8 down_m",
+       "r9 between_m"
+      ]
+     }
+    ],
+    "g77": [
+     {
+      "part": "pipes",
+      "records": "rows",
+      "fields": [
+       "c1 place",
+       "c2 hp",
+       "c3 liquid_mm",
+       "c4 gas_low_mm",
+       "c5 gas_high_mm"
+      ]
+     }
+    ],
+    "g79": [
+     {
+      "part": "pipes",
+      "records": "rows",
+      "fields": [
+       "c1 hp",
+       "c2 liquid_mm",
+       "c3 gas_low_mm",
+       "c4 gas_high_mm"
+      ],
+      "all": [
+       "place=first"
+      ]
+     }
+    ],
+    "g80": [
+     {
+      "part": "pipes",
+      "records": "rows",
+      "fields": [
+       "c1 index",
+       "c2 liquid_mm",
+       "c3 gas_low_mm",
+       "c4 gas_high_mm"
+      ],
+      "all": [
+       "place=main"
+      ]
+     }
+    ],
+    "g81": [
+     {
+      "part": "pipes",
+      "records": "rows",
+      "fields": [
+       "c1 index",
+       "c2 liquid_mm",
+       "c3 gas_mm"
+      ],
+      "all": [
+       "place=hydro"
+      ]
+     }
+    ],
+    "g82": [
+     {
+      "part": "pipes",
+      "records": "rows",
+      "fields": [
+       "c1 index",
+       "c2 liquid_mm",
+       "c3 gas_mm"
+      ],
+      "all": [
+       "place=indoor"
+      ]
+     }
+    ],
+    "g86": [
+     {
+      "part": "supports",
+      "records": "rows",
+      "fields": [
+       "c1 mm",
+       "c2 level_m",
+       "c3 upright_m"
+      ]
+     }
+    ],
+    "g89": [
+     {
+      "part": "drain",
+      "records": "rows",
+      "fields": [
+       "c1 pipe",
+       "c2 mm",
+       "c3 l_h_50",
+       "c4 l_h_100"
+      ],
+      "all": [
+       "way=level"
+      ]
+     }
+    ],
+    "g90": [
+     {
+      "part": "drain",
+      "records": "rows",
+      "fields": [
+       "c1 pipe",
+       "c2 mm",
+       "c3 l_h"
+      ],
+      "all": [
+       "way=upright"
+      ]
+     }
+    ],
+    "g91": [
+     {
+      "part": "insulation",
+      "records": "rows",
+      "fields": [
+       "c1 mm",
+       "c2 dry_mm",
+       "c3 humid_mm"
+      ]
+     }
+    ],
+    "g92": [
+     {
+      "part": "charge_outdoor",
+      "records": "rows",
+      "fields": [
+       "c1 hp",
+       "c2 kg"
+      ]
+     }
+    ],
+    "g93": [
+     {
+      "part": "charge_box",
+      "records": "rows",
+      "fields": [
+       "c1 model",
+       "c2 kg"
+      ]
+     }
+    ],
+    "g94": [
+     {
+      "part": "charge_pipe",
+      "records": "rows",
+      "fields": [
+       "c1 mm",
+       "c2 kg_m"
+      ]
+     }
+    ]
+   },
+   "text": {
+    "facts": [
+     "l2 joint_equiv_m 2",
+     "l2 box_equiv_m 3",
+     "l3 size_up_equiv_m 2",
+     "l4 size_up_above_m 1",
+     "l6 size_up_below_m 1",
+     "l5 trap_every_m 7",
+     "l13 joint_gap_mm 1",
+     "l14 concentration_kg_m3 2",
+     "l16 drain_slope 1",
+     "l18 drain_support_m 7"
+    ]
+   }
+  }
+ ]
+}

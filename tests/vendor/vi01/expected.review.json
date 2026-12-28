@@ -1,0 +1,12 @@
+{
+  "pack": "nordvik-hr-t-vrf-outdoor",
+  "sha256": "8d91bb21f6617efb1c6a79334990a001034b22ca12a2d60bb3a47554e615a50c",
+  "open": [],
+  "look": [],
+  "must": [],
+  "need": [
+    "cooling"
+  ],
+  "curves": [],
+  "unread": []
+}

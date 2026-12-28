@@ -1,0 +1,32 @@
+{
+  "pack": "kuprum-en-1057-copper",
+  "kind": "copper",
+  "status": "draft",
+  "maker": "KUPRUM",
+  "series": "EN 1057",
+  "sources": [
+    {"id": "d1", "file": "inputs/vendor/doc.pdf", "sha256": "fbbe997e1df5f9312ba17795ddc56eee592800b31c743641a4676b2eb603c263", "pages": 1}
+  ],
+  "tubes": [
+    {
+      "mm": {"v": 15, "src": "d1:1:2", "q": "Outside diameter mm | 15"},
+      "wall_mm": {"v": 1, "src": "d1:1:2", "q": "Wall thickness mm | 15 | 1.0"},
+      "temper": {"v": "R250", "src": "d1:1:2", "q": "Table 2: Sizes and pressures, temper R250"},
+      "kg_m": {"v": 0.391, "src": "d1:1:2", "q": "Weight kg/m | 15 | 0.391"}
+    },
+    {
+      "mm": {"v": 22, "src": "d1:1:2", "q": "Outside diameter mm | 22"},
+      "wall_mm": {"v": 1, "src": "d1:1:2", "q": "Wall thickness mm | 22 | 1.0"},
+      "temper": {"v": "R250", "src": "d1:1:2", "q": "Table 2: Sizes and pressures, temper R250"},
+      "kg_m": {"v": 0.587, "src": "d1:1:2", "q": "Weight kg/m | 22 | 0.587"}
+    },
+    {
+      "mm": {"v": 28, "src": "d1:1:2", "q": "Outside diameter mm | 28"},
+      "wall_mm": {"v": 1.5, "src": "d1:1:2", "q": "Wall thickness mm | 28 | 1.5"},
+      "temper": {"v": "R250", "src": "d1:1:2", "q": "Table 2: Sizes and pressures, temper R250"},
+      "kg_m": {"v": 1.111, "src": "d1:1:2", "q": "Weight kg/m | 28 | 1.111"}
+    }
+  ],
+  "supports": [],
+  "history": []
+}

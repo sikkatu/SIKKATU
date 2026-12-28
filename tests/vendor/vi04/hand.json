@@ -1,0 +1,48 @@
+[
+ {
+  "index": {
+   "maker": "NORDVIK",
+   "series": "HR-T",
+   "edition": "2026-01",
+   "model": null,
+   "parts": [
+    {
+     "part": "charge_pipe",
+     "groups": ["g1"]
+    }
+   ]
+  },
+  "a": {
+   "g1": [
+    {
+     "part": "charge_pipe",
+     "records": "rows",
+     "fields": ["c1 mm", "c2 kg_m"]
+    }
+   ]
+  }
+ },
+ {
+  "index": {
+   "maker": "NORDVIK",
+   "series": "HR-T",
+   "edition": "2026-05",
+   "model": null,
+   "parts": [
+    {
+     "part": "charge_pipe",
+     "groups": ["g1"]
+    }
+   ]
+  },
+  "a": {
+   "g1": [
+    {
+     "part": "charge_pipe",
+     "records": "rows",
+     "fields": ["c1 mm", "c2 kg_m"]
+    }
+   ]
+  }
+ }
+]

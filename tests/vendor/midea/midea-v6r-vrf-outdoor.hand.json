@@ -1,0 +1,301 @@
+{
+ "kind": "vrf-outdoor",
+ "checked": "reader",
+ "docs": [
+  {
+   "file": "midea-v6r-engineering-data.pdf",
+   "sha256": "72e9421ef40f125a797b28771fbafdc63425dada28127b125da1459326d206ae",
+   "index": {
+    "maker": "Midea",
+    "series": "V6R",
+    "edition": "Ver. 2021‐08",
+    "model": null,
+    "parts": [
+     {
+      "part": "items",
+      "groups": [
+       "g25",
+       "g26",
+       "g27"
+      ]
+     },
+     {
+      "part": "combinations",
+      "groups": [
+       "g16",
+       "g25",
+       "g26",
+       "g27"
+      ]
+     },
+     {
+      "part": "ratio",
+      "groups": [
+       "g15"
+      ]
+     },
+     {
+      "part": "cooling",
+      "groups": [
+       "g35",
+       "g36",
+       "g37",
+       "g38"
+      ]
+     },
+     {
+      "part": "heating",
+      "groups": [
+       "g39"
+      ]
+     }
+    ]
+   },
+   "a": {
+    "g15": [
+     {
+      "part": "ratio",
+      "records": "rows",
+      "fields": [
+       "c1 with",
+       "c2 total_pct",
+       "c3 indoor_pct",
+       "c4 hydro_pct"
+      ]
+     }
+    ],
+    "g16": [
+     {
+      "part": "combinations",
+      "records": "rows",
+      "fields": [
+       "c1 cooling_kw",
+       "c2 hp",
+       "c3 index",
+       "c4 indoor_index",
+       "c5 hydro_index",
+       "c8 max_indoor"
+      ]
+     }
+    ],
+    "g25": [
+     {
+      "part": "items",
+      "records": "columns",
+      "fields": [
+       "r1 hp",
+       "r2 model",
+       "r3 modules",
+       "r4 power",
+       "r5 cooling_kw",
+       "r6 cooling_input_kw",
+       "r8 heating_kw",
+       "r9 heating_input_kw",
+       "r19 max_indoor",
+       "r28 static_pa",
+       "r29 airflow_m3h",
+       "r31 refrigerant",
+       "r32 charge_kg",
+       "r33 liquid_mm",
+       "r34 gas_low_mm",
+       "r35 gas_high_mm",
+       "r36 sound_db",
+       "r37 sound_power_db",
+       "r38 size_mm",
+       "r40 weight_kg",
+       "r42 cooling_c",
+       "r43 heating_c",
+       "r44 dhw_c"
+      ]
+     },
+     {
+      "part": "combinations",
+      "records": "columns",
+      "fields": [
+       "r1 hp",
+       "r2 model",
+       "r3 modules",
+       "r5 cooling_kw",
+       "r19 max_indoor"
+      ]
+     }
+    ],
+    "g26": [
+     {
+      "part": "items",
+      "records": "columns",
+      "fields": [
+       "r1 hp",
+       "r2 model",
+       "r3 modules",
+       "r4 power",
+       "r5 cooling_kw",
+       "r6 cooling_input_kw",
+       "r8 heating_kw",
+       "r9 heating_input_kw",
+       "r19 max_indoor",
+       "r28 static_pa",
+       "r29 airflow_m3h",
+       "r31 refrigerant",
+       "r32 charge_kg",
+       "r33 liquid_mm",
+       "r34 gas_low_mm",
+       "r35 gas_high_mm",
+       "r36 sound_db",
+       "r37 sound_power_db",
+       "r38 size_mm",
+       "r40 weight_kg",
+       "r42 cooling_c",
+       "r43 heating_c",
+       "r44 dhw_c"
+      ]
+     },
+     {
+      "part": "combinations",
+      "records": "columns",
+      "fields": [
+       "r1 hp",
+       "r2 model",
+       "r3 modules",
+       "r5 cooling_kw",
+       "r19 max_indoor"
+      ]
+     }
+    ],
+    "g27": [
+     {
+      "part": "items",
+      "records": "columns",
+      "fields": [
+       "r1 hp",
+       "r2 model",
+       "r3 modules",
+       "r4 power",
+       "r5 cooling_kw",
+       "r6 cooling_input_kw",
+       "r8 heating_kw",
+       "r9 heating_input_kw",
+       "r19 max_indoor",
+       "r28 static_pa",
+       "r29 airflow_m3h",
+       "r31 refrigerant",
+       "r32 charge_kg",
+       "r33 liquid_mm",
+       "r34 gas_low_mm",
+       "r35 gas_high_mm",
+       "r36 sound_db",
+       "r37 sound_power_db",
+       "r38 size_mm",
+       "r40 weight_kg",
+       "r42 cooling_c",
+       "r43 heating_c",
+       "r44 dhw_c"
+      ]
+     },
+     {
+      "part": "combinations",
+      "records": "columns",
+      "fields": [
+       "r1 hp",
+       "r2 model",
+       "r3 modules",
+       "r5 cooling_kw",
+       "r19 max_indoor"
+      ]
+     }
+    ],
+    "g35": [
+     {
+      "part": "cooling",
+      "records": "matrix",
+      "fields": [
+       "c1 cr_pct",
+       "c2 out_c",
+       "r2 in_c",
+       "c3 tc_kw",
+       "c4 pi_kw"
+      ]
+     }
+    ],
+    "g36": [
+     {
+      "part": "cooling",
+      "records": "matrix",
+      "fields": [
+       "c1 cr_pct",
+       "c2 out_c",
+       "r1 in_c",
+       "c3 tc_kw",
+       "c4 pi_kw"
+      ]
+     }
+    ],
+    "g37": [
+     {
+      "part": "cooling",
+      "records": "matrix",
+      "fields": [
+       "c1 cr_pct",
+       "c2 out_c",
+       "r1 in_c",
+       "c3 tc_kw",
+       "c4 pi_kw"
+      ]
+     }
+    ],
+    "g38": [
+     {
+      "part": "cooling",
+      "records": "matrix",
+      "fields": [
+       "c1 cr_pct",
+       "c2 out_c",
+       "r2 in_c",
+       "c3 tc_kw",
+       "c4 pi_kw"
+      ]
+     }
+    ],
+    "g39": [
+     {
+      "part": "heating",
+      "records": "matrix",
+      "fields": [
+       "c1 cr_pct",
+       "c2 out_c",
+       "c3 out_wb_c",
+       "r2 in_c",
+       "c4 tc_kw",
+       "c5 pi_kw"
+      ]
+     }
+    ]
+   },
+   "text": {
+    "facts": []
+   }
+  }
+ ],
+ "set": [
+  {
+   "path": "space/front_mm",
+   "value": 1000,
+   "reason": "page 40, figure 2-4.1: more than 1000 on every side"
+  },
+  {
+   "path": "space/back_mm",
+   "value": 1000,
+   "reason": "page 40, figure 2-4.1: more than 1000 on every side"
+  },
+  {
+   "path": "space/side_mm",
+   "value": 1000,
+   "reason": "page 40, figure 2-4.1: more than 1000 on every side"
+  },
+  {
+   "path": "space/between_mm",
+   "value": 100,
+   "reason": "page 40, figure 2-4.2: 100-500 between two units"
+  }
+ ]
+}

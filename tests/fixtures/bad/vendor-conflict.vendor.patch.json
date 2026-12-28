@@ -1,0 +1,14 @@
+[
+  {
+    "op": "add",
+    "path": "/review/open/-",
+    "value": {
+      "path": "items/SMK-D140HHN1-3/heat_kw",
+      "code": "vendor-conflict",
+      "values": [
+        {"v": 14, "src": "d1:7:#1", "q": "Heating capacity | 14", "by": ["words", "model"]},
+        {"v": 16, "src": "d1:9:#2", "q": "Capacity | 16", "by": ["words", "model"]}
+      ]
+    }
+  }
+]

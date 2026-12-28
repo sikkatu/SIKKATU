@@ -1,0 +1,204 @@
+{
+ "kind": "vrf-design",
+ "checked": "reader",
+ "docs": [
+  {
+   "file": "midea-v6-i-engineering-data.pdf",
+   "sha256": "f82010adb55e04383ebc75b7bf3f09a78ffd382014d7a48db9286c631e711eb9",
+   "index": {
+    "maker": "Midea",
+    "series": "V6-i",
+    "edition": "Ver. 2021‐03",
+    "model": null,
+    "parts": [
+     {
+      "part": "tube",
+      "groups": [
+       "g37"
+      ]
+     },
+     {
+      "part": "limits",
+      "groups": [
+       "g38"
+      ]
+     },
+     {
+      "part": "pipes",
+      "groups": [
+       "g41",
+       "g42",
+       "g43"
+      ]
+     },
+     {
+      "part": "supports",
+      "groups": [
+       "g46"
+      ]
+     },
+     {
+      "part": "drain",
+      "groups": [
+       "g49",
+       "g50"
+      ]
+     },
+     {
+      "part": "insulation",
+      "groups": [
+       "g51"
+      ]
+     },
+     {
+      "part": "charge_pipe",
+      "groups": [
+       "g52"
+      ]
+     }
+    ]
+   },
+   "a": {
+    "g37": [
+     {
+      "part": "tube",
+      "records": "rows",
+      "fields": [
+       "c1 mm",
+       "c2 temper",
+       "c3 wall_mm"
+      ]
+     }
+    ],
+    "g38": [
+     {
+      "part": "limits",
+      "records": "columns",
+      "fields": [
+       "r2 total_m",
+       "r3 far_m",
+       "r4 far_equiv_m",
+       "r5 after_first_m",
+       "r7 up_m",
+       "r8 down_m",
+       "r9 between_m"
+      ]
+     }
+    ],
+    "g41": [
+     {
+      "part": "pipes",
+      "records": "rows",
+      "fields": [
+       "c1 index",
+       "c2 gas_mm",
+       "c3 liquid_mm"
+      ],
+      "all": [
+       "place=main"
+      ]
+     }
+    ],
+    "g42": [
+     {
+      "part": "pipes",
+      "records": "rows",
+      "fields": [
+       "c1 hp",
+       "c2 gas_mm",
+       "c3 liquid_mm"
+      ],
+      "all": [
+       "place=first"
+      ]
+     }
+    ],
+    "g43": [
+     {
+      "part": "pipes",
+      "records": "rows",
+      "fields": [
+       "c1 index",
+       "c2 gas_mm",
+       "c3 liquid_mm"
+      ],
+      "all": [
+       "place=indoor"
+      ]
+     }
+    ],
+    "g46": [
+     {
+      "part": "supports",
+      "records": "rows",
+      "fields": [
+       "c1 mm",
+       "c2 level_m",
+       "c3 upright_m"
+      ]
+     }
+    ],
+    "g49": [
+     {
+      "part": "drain",
+      "records": "rows",
+      "fields": [
+       "c1 pipe",
+       "c2 mm",
+       "c3 l_h_50",
+       "c4 l_h_100"
+      ],
+      "all": [
+       "way=level"
+      ]
+     }
+    ],
+    "g50": [
+     {
+      "part": "drain",
+      "records": "rows",
+      "fields": [
+       "c1 pipe",
+       "c2 mm",
+       "c3 l_h"
+      ],
+      "all": [
+       "way=upright"
+      ]
+     }
+    ],
+    "g51": [
+     {
+      "part": "insulation",
+      "records": "rows",
+      "fields": [
+       "c1 mm",
+       "c2 dry_mm",
+       "c3 humid_mm"
+      ]
+     }
+    ],
+    "g52": [
+     {
+      "part": "charge_pipe",
+      "records": "rows",
+      "fields": [
+       "c1 mm",
+       "c2 kg_m"
+      ]
+     }
+    ]
+   },
+   "text": {
+    "facts": [
+     "l5 joint_equiv_m 6",
+     "l10 trap_every_m 5",
+     "l12 joint_gap_mm 1",
+     "l13 concentration_kg_m3 2",
+     "l15 drain_slope 1",
+     "l17 drain_support_m 7"
+    ]
+   }
+  }
+ ]
+}

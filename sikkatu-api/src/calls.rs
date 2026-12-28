@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use sikkatu_ops::packs::Leaves;
 use sikkatu_ops::solid::Solids;
 use sikkatu_ops::{
     dispatch_with, lock, project_dir, second, staging, trace, Actor, Call, CallCode, CallError,
@@ -123,6 +124,8 @@ pub(crate) struct Calls {
     pub chosen: Chosen,
     /// The houses that are looked at in three dimensions.
     pub solids: Solids,
+    /// The document of a maker that is looked at.
+    pub leaves: Leaves,
 }
 
 impl Calls {
@@ -150,6 +153,7 @@ impl Calls {
             looked: Looked::default(),
             chosen: Chosen::default(),
             solids: Solids::default(),
+            leaves: Leaves::default(),
         })
     }
 

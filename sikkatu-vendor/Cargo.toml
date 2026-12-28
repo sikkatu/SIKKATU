@@ -1,0 +1,19 @@
+[package]
+name = "sikkatu-vendor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "data of the makers of equipment: read from their documents into packs, checked, searched for"
+
+[dependencies]
+sikkatu-model.workspace = true
+sikkatu-llm.workspace = true
+# Pages and tables of a PDF (PR 3.9, 6.9), and numbers as they are printed.
+sikkatu-brief.workspace = true
+libm = "0.2"
+schemars = "1.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true

@@ -1,0 +1,95 @@
+{
+ "kind": "vrf-joints",
+ "checked": "reader",
+ "docs": [
+  {
+   "file": "midea-v6r-engineering-data.pdf",
+   "sha256": "72e9421ef40f125a797b28771fbafdc63425dada28127b125da1459326d206ae",
+   "index": {
+    "maker": "Midea",
+    "series": "V6R",
+    "edition": "Ver. 2021‐08",
+    "model": null,
+    "parts": [
+     {
+      "part": "items",
+      "groups": [
+       "g78",
+       "g79",
+       "g80",
+       "g81",
+       "g82"
+      ]
+     }
+    ]
+   },
+   "a": {
+    "g78": [
+     {
+      "part": "items",
+      "records": "rows",
+      "fields": [
+       "c1 units",
+       "c2 model"
+      ],
+      "all": [
+       "place=outdoor"
+      ]
+     }
+    ],
+    "g79": [
+     {
+      "part": "items",
+      "records": "rows",
+      "fields": [
+       "c1 hp",
+       "c5 model"
+      ],
+      "all": [
+       "place=first"
+      ]
+     }
+    ],
+    "g80": [
+     {
+      "part": "items",
+      "records": "rows",
+      "fields": [
+       "c1 index",
+       "c5 model"
+      ],
+      "all": [
+       "place=main"
+      ]
+     }
+    ],
+    "g81": [
+     {
+      "part": "items",
+      "records": "rows",
+      "fields": [
+       "c1 index",
+       "c4 model"
+      ],
+      "all": [
+       "place=hydro"
+      ]
+     }
+    ],
+    "g82": [
+     {
+      "part": "items",
+      "records": "rows",
+      "fields": [
+       "c1 index",
+       "c4 model"
+      ],
+      "all": [
+       "place=indoor"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

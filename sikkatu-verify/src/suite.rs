@@ -28,6 +28,7 @@ use crate::export::ExportCheck;
 use crate::input::InputCheck;
 use crate::mep::StaleMepCheck;
 use crate::norms::NormDataCheck;
+use crate::packs::VendorCheck;
 use crate::plan::{PlanCheck, StalePlanCheck};
 use crate::rafters::RaftersCheck;
 use crate::results::ResultsCheck;
@@ -172,6 +173,7 @@ impl Suite {
                 Box::new(DesignCheck),
                 Box::new(BarsCheck),
                 Box::new(RaftersCheck),
+                Box::new(VendorCheck),
                 Box::new(StaleMepCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
@@ -238,7 +240,11 @@ impl Suite {
                 services = !model.mep.is_empty();
                 let ctx = CheckCtx::new(model, rules, beside);
                 let mut blocked = false;
-                for c in selected.filter(|c| c.concerns(model)) {
+                let of_house = |c: &dyn Check| match scope {
+                    Some(s) if s == c.scope() => c.asked(model),
+                    _ => c.concerns(model),
+                };
+                for c in selected.filter(|c| of_house(c.as_ref())) {
                     if blocked {
                         skipped.push(Skipped {
                             check: c.id().to_string(),

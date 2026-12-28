@@ -531,6 +531,7 @@ pub fn all() -> Vec<OpDef> {
         Kind::Check(verify_all),
         VerifyArgs
     ));
+    all.extend(crate::vendor::ops());
     all.extend(crate::mep::ops());
     all.push(op!(
         "export.all",
@@ -1034,11 +1035,13 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     };
     // What the analysis finds wrong is counted in the manifest and shown in its file; it does
     // not keep the model back.
+    let packs = crate::vendor::OnDisk(ctx.root.to_path_buf());
     let beside = Beside {
         release: staged.as_deref(),
         cad: cad.as_deref(),
         results: analysis.map(|a| &a.results),
         second: analysis.and_then(|a| a.second.as_ref()),
+        packs: Some(&packs),
         ..Beside::default()
     };
     let report = match checked("export.all", model, None, beside, ctx) {

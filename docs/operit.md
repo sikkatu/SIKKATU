@@ -3,8 +3,9 @@
 [Operit](https://github.com/AAswordman/Operit) is an Android application in which a language
 model calls tools. With the package of this repository it designs houses: you talk, the model
 calls the operations of Sikkatu, and the house stands beside the conversation. All of it runs
-on the tablet; the only thing that goes outside is what you say to the model you chose, and the
-pages of a soil report you have it read.
+on the tablet; the only thing that goes outside is what you say to the model you chose, the
+pages of a soil report or of a maker's document you have it read, and the words by which such a
+document is looked for on the internet.
 
 What the package brings:
 
@@ -32,6 +33,10 @@ What the package brings:
   whoever builds; one sheet can be had by itself.
 - **The soil report in PDF, read for you.** Attach it as it came from the laboratory; Sikkatu
   asks you only about what does not agree in it: [below](#the-soil-report).
+- **The data of the equipment, from the documents of its makers.** Air conditioning that heats
+  the water too, air inlets, copper and drain pipes, a tank: Sikkatu finds the document or takes
+  yours, reads its tables, and you settle beside its page what is in doubt:
+  [below](#the-documents-of-makers).
 - **SikkatuCAD beside it.** One button opens the house in SikkatuCAD, and what you make there
   comes back by itself: [below](#sikkatucad).
 - **The house in an answer.** Where the model writes `<sikkatu project="NAME"></sikkatu>` on a
@@ -41,10 +46,12 @@ What the package brings:
 - **The tools.** Every operation that is open to a model is a tool: `plan.generate` is
   `sikkatu:plan_generate`. Five more belong to the package: `sikkatu:skill` (how a stage of the
   work is done), `sikkatu:job` (how a long operation ended), `sikkatu:upload` (a file of yours:
-  a plot from a map in KML, KMZ or GeoJSON, a sketch in DXF, a soil report in PDF),
-  `sikkatu:save` (the finished files into the folder Download, the drawings as one PDF among
-  them) and `sikkatu:more_room` (a larger limit for the answers of your model, when you agree:
-  [below](#the-soil-report)).
+  a plot from a map in KML, KMZ or GeoJSON, a sketch in DXF, a soil report or a document of a
+  maker in PDF), `sikkatu:save` (the finished files into the folder Download, the drawings as one
+  PDF among them) and `sikkatu:more_room` (a larger limit for the answers of your model, when you
+  agree: [below](#the-soil-report)). What concerns the equipment of the house is in a second
+  package that comes with the first, `sikkatu_services`: `sikkatu_services:vendor_ingest`. Two of
+  its tools are its own: `search` (documents on the internet) and `fetch` (a PDF from there).
 - **The program itself,** for Linux on ARM64, with the core of SikkatuCAD in it, which draws the
   house and checks its files. The package puts it into the Linux of Operit and starts its server
   when it is needed. Nothing is built on the tablet.
@@ -67,8 +74,8 @@ A newer build: delete the plugin in the Package Manager, import the new file, sw
 first. Nothing has to be restarted. The houses are not in the plugin and stay.
 
 The first time the model calls a tool, Operit asks whether it may. "Always allow" does no harm
-for the tools of `sikkatu`: nothing that deletes a house is among them, and the last twenty
-changes can be taken back.
+for the tools of `sikkatu` and `sikkatu_services`: nothing that deletes a house is among them, the
+last twenty changes can be taken back, and what a maker's document says only you confirm.
 In the Tool Permissions of Operit forbid the model the terminal (`super_admin:terminal`,
 `super_admin:shell`): through it a model could go round the checks of Sikkatu. The package
 itself does not need that permission.
@@ -108,6 +115,36 @@ either the one you talk to, with pictures switched on in its settings, or the on
 recognising images. Without one those pages are passed over, and you are told which. The pictures
 of a report with text in it, its photos and plans, are looked at only when nothing else tells what
 some borehole went through. A file that asks for a password has to be saved without one.
+
+## The documents of makers
+
+An air conditioner, a hydro module for hot water, a pipe or a tank is chosen by the numbers its
+maker prints: capacities at your outdoor temperature, sizes of pipes, how long they may be. They
+are in his engineering data, a PDF of twenty to two hundred pages. Say "find the documents for the
+air conditioning with hot water", or press **Find makers' documents** in the menu **⋮** of the
+screen, or attach a PDF of your own. From then on:
+
+- **It is looked for where makers keep it.** Sikkatu knows some documents by their addresses, those
+  of a VRF system with a hydro module for hot water first of all, and which of them work together.
+  Others the model searches for on the internet and brings into the project by itself.
+- **The program takes the numbers itself,** as from a soil report: it finds the tables by where their
+  lines and words stand, and reads a chart of straight lines from its drawing. The model you chose
+  says only what each row and column is. What two ways of reading do not find alike is not taken; it
+  waits for you. A curve that has no table beside it is named with its page.
+- **You settle it on the screen, tab Makers' data.** The page of the document stands there as it is
+  printed, and the value in question is marked on it. Choose which reading is right, write another
+  one, or say that there is none. Any other value can be looked at in its place and put right too.
+- **You confirm it, and nobody else can.** No tool of the model does it. Until then nothing is
+  calculated by the data, and when a value is changed afterwards they have to be confirmed again.
+- **What the document does not say is named,** and no number is made up for it. Add another document
+  of the same equipment to the same data: where the two print different numbers, you are asked.
+
+Makers err as well: in one manual the same unit has 28 kW in one table and 28.5 kW in another. Such
+places are named with both pages.
+
+A document that is all pictures has no numbers the program can take. Look for another edition of it:
+the ones of makers have text in them. A leaflet or a catalogue has too few numbers as a rule;
+"engineering data", "technical manual" and "data book" are the words to search for.
 
 ## SikkatuCAD
 
@@ -192,6 +229,9 @@ report as well. A project that has one in its `inputs/local/llm.json` uses that.
 | the language model is not available | it says why, in the words of Operit: no connection, a wrong key, nothing left on the account. Put it right and ask for the report to be read again: what was read is kept |
 | the language model spent the whole limit of its answer on thinking | say yes when the model offers to raise the limit, or set **Max tokens** to 32000 yourself in the settings of the model in Operit; then ask for the report to be read again: what was read is kept |
 | every page of the report is a picture | choose a model that sees pictures, or ask the laboratory for the PDF with text in it |
+| the search on the internet did not answer | the page of the search is closed to programs for now, or there is no connection. Find the PDF of the maker yourself and attach it to the conversation |
+| at an address there is a page and no PDF | the site shows the file on a page of its own, or asks for something first. Open it, download the PDF and attach it |
+| the document itself is not in the project | its data came as a finished file, and there is no page to show. The numbers are there all the same |
 | the sheets cannot be put on paper: no font with their letters | the tablet keeps its Chinese font elsewhere: put one, Noto Sans CJK for one, into `/root/.sikkatu/fonts/` in the Linux of Operit, then restart Operit |
 | the operation is still running | nothing: the model asks for its end by `sikkatu:job`; the screen shows it, with a button to stop it |
 | the answer did not come, and the server was started again since | the model reads the journal (`sikkatu:ops_log`) and sees whether the change was made |
@@ -200,10 +240,11 @@ The end of `/root/.sikkatu/serve.log` tells what the server did last.
 
 ## Without the screen, without the package
 
-Beside `sikkatu.toolpkg` the same address has `sikkatu.js`, the package as one file (Package
-Manager, tab **Scripts**): the same tools, no screen, no house in an answer, and the program has
-to be in the Linux of Operit already. That is `sikkatu-linux-arm64.gz`, for any Linux on ARM64
-with glibc 2.35 or newer; `SHA256SUMS` has the sums of all three.
+Beside `sikkatu.toolpkg` the same address has `sikkatu.js` and `sikkatu_services.js`, the two
+packages as one file each (Package Manager, tab **Scripts**): the same tools, no screen, no house in
+an answer, and the program has to be in the Linux of Operit already. That is
+`sikkatu-linux-arm64.gz`, for any Linux on ARM64 with glibc 2.35 or newer; `SHA256SUMS` has the
+sums of all of them.
 
 The last resort, and the way to see what the matter is, is the terminal of Operit itself:
 
@@ -215,7 +256,8 @@ Operit can also reach Sikkatu over MCP: [operit-mcp.md](operit-mcp.md).
 
 ## How it is made
 
-`cargo xtask operit-pkg` writes `dist/operit/sikkatu.toolpkg` and `dist/operit/sikkatu.js`;
+`cargo xtask operit-pkg` writes `dist/operit/sikkatu.toolpkg`, `dist/operit/sikkatu.js` and
+`dist/operit/sikkatu_services.js`;
 `--program FILE` puts a program for Linux into the archive, with the licences of all it is built
 from. `.github/workflows/operit.yml` does that on ARM64 after every change of `main` and puts
 the result where the link above leads.
@@ -223,6 +265,11 @@ the result where the link above leads.
 - The tools are made from the registry of operations (`sikkatu_api::tools`), so the package and
   the server cannot part: the test `operit_pkg_matches_catalog` compares the two. The words are
   in `data/messages_<lang>.json`, the object `operit`, the scripts in `xtask/src/operit/`.
+- A model takes a package up whole, and Operit gives it some 64,000 letters of one at most. So the
+  equipment of a house has a package of its own (`PACKAGES` in `xtask/src/operit.rs`); the test
+  `operit_model_reads_the_package_whole` measures both in every language.
+- The internet is asked by the package alone (`search` and `fetch` in `kit.js`), with the means of
+  Operit: the server of Sikkatu asks nobody but SikkatuCAD and a model it has been given.
 - A tool is one request: `POST /tools/NAME?wait=50` with the arguments, the project and the
   reason in one object. What takes longer comes back as a job, and the package waits for it,
   ten minutes at most, before it gives the number of the job to the model.
@@ -243,7 +290,9 @@ the result where the link above leads.
   to who has the token) that makes no call. It opens what is shown, the link to SikkatuCAD, and
   the business of the user alone: which house is looked at, that one is deleted
   (`DELETE /view/house/PROJECT`) or had back. The token does not open that, since whoever has it
-  is the agent. In a house the page changes nothing itself. What it cannot do in a browser it
+  is the agent. In a house the page changes nothing itself but the data of makers, which are the
+  user's to settle: `POST /view/pack/PROJECT/PACK` calls `vendor.set` and `vendor.confirm`, closed
+  to agents, in his name. What it cannot do in a browser it
   asks of the program around it, the object `SikkatuHost`; the head of
   `sikkatu-api/src/view/app.js` says what that is, and another program can show the page the
   same way.

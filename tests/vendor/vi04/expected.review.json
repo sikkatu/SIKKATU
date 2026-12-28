@@ -1,0 +1,43 @@
+{
+  "pack": "nordvik-hr-t-vrf-design",
+  "sha256": "bb21ca0f410215329ad278afdc2daf716c586b2c1d57983691b04fd81e530927",
+  "open": [
+    {
+      "path": "charge_pipe/12.7/kg_m",
+      "code": "vendor-conflict",
+      "values": [
+        {
+          "v": 0.11,
+          "src": "d1:1:3-1",
+          "q": "Additional charge per meter kg | Φ12.7 | 0.110",
+          "by": [
+            "words",
+            "model"
+          ]
+        },
+        {
+          "v": 0.12,
+          "src": "d2:1:7",
+          "q": "Additional charge per meter kg | Φ12.7 | 0.120",
+          "by": [
+            "words",
+            "model"
+          ]
+        }
+      ]
+    }
+  ],
+  "look": [],
+  "must": [],
+  "need": [
+    "limits",
+    "pipes",
+    "tube",
+    "insulation",
+    "supports",
+    "drain",
+    "rules"
+  ],
+  "curves": [],
+  "unread": []
+}

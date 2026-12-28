@@ -80,10 +80,11 @@ fn samples_have_no_findings() {
 fn bad_fixtures() {
     let base: Value = serde_json::from_str(&read("house-a/project.json")).unwrap();
     // Directories are spoiled releases (`<code>/out/`), `<code>.results.patch.json` are patches
-    // to an analysis and `<code>.second.json` what stands beside one; sikkatu-verify checks them.
+    // to an analysis, `<code>.second.json` what stands beside one and `<code>.vendor.patch.json`
+    // patches to the data of a maker; sikkatu-verify checks them.
     let of_a_run = |p: &PathBuf| {
         let name = p.to_string_lossy();
-        let of_runs = [".results", ".design", ".rebar", ".rafters"];
+        let of_runs = [".results", ".design", ".rebar", ".rafters", ".vendor"];
         let of_runs = of_runs.map(|e| format!("{e}.patch.json"));
         of_runs.iter().any(|e| name.ends_with(e)) || name.ends_with(".second.json")
     };

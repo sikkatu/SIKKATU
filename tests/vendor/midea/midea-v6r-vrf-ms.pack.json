@@ -1,0 +1,172 @@
+{
+  "pack": "midea-v6r-vrf-ms",
+  "kind": "vrf-ms",
+  "status": "confirmed",
+  "maker": "Midea",
+  "series": "V6R",
+  "sources": [
+    {"id": "d1", "file": "midea-v6r-engineering-data.pdf", "sha256": "72e9421ef40f125a797b28771fbafdc63425dada28127b125da1459326d206ae", "edition": "Ver. 2021‐08", "pages": 178}
+  ],
+  "items": [
+    {
+      "model": {"v": "MS01/N1-D", "src": "d1:31:2-1.9", "q": "Model name | MS01/N1-D", "when": "MS01 is for low temperature cooling operation and leakage detection.", "also": ["d1:136:3-4.12","d1:160:3-8.2"]},
+      "ports": {"v": 1, "src": "d1:31:2-1.9", "q": "Max. number of indoor unit groups | 1", "also": ["d1:136:3-4.12"]},
+      "units_per_port": {"v": 8, "src": "d1:31:2-1.9", "q": "Max. number of units per group | 8", "also": ["d1:136:3-4.12"]},
+      "units": {"v": 8, "src": "d1:31:2-1.9", "q": "Max. number of downstream indoor units | 8", "also": ["d1:136:3-4.12"]},
+      "port_kw": {"v": 32, "src": "d1:31:2-1.9", "q": "Max. capacity of each group of indoor units kW | 32", "also": ["d1:136:3-4.12"]},
+      "total_kw": {"v": 32, "src": "d1:31:2-1.9", "q": "Total capacity of downstream indoor units kW | 32", "also": ["d1:136:3-4.12"]},
+      "out_liquid_mm": {"v": [9.53,12.7], "src": "d1:31:2-1.9", "q": "Pipe connections to ODU Liquid pipe mm | ∅9.53/∅12.7"},
+      "out_low_mm": {"v": [15.9,19.1,22.2], "src": "d1:31:2-1.9", "q": "Pipe connections to ODU Low pressure gas pipe mm | ∅15.9/∅19.1/∅22.2"},
+      "out_high_mm": {"v": [12.7,15.9,19.1], "src": "d1:31:2-1.9", "q": "Pipe connections to ODU High pressure gas pipe mm | ∅12.7/∅15.9/∅19.1"},
+      "in_liquid_mm": {"v": [6.35,9.53], "src": "d1:31:2-1.9", "q": "Pipe connections to IDU Liquid pipe mm | ∅6.35/∅9.53"},
+      "in_gas_mm": {"v": [12.7,15.9], "src": "d1:31:2-1.9", "q": "Pipe connections to IDU Gas pipe mm | ∅12.7/∅15.9"},
+      "power": {"v": "220-240/1/50", "src": "d1:31:2-1.9", "q": "Power supply V/ph/Hz | 220-240/1/50"},
+      "size_mm": {"w": {"v": 440, "src": "d1:31:2-1.9", "q": "Net dimensions (W×H×D) mm | 440×195×296"}, "h": {"v": 195, "src": "d1:31:2-1.9", "q": "Net dimensions (W×H×D) mm | 440×195×296"}, "d": {"v": 296, "src": "d1:31:2-1.9", "q": "Net dimensions (W×H×D) mm | 440×195×296"}},
+      "weight_kg": {"v": 10.5, "src": "d1:31:2-1.9", "q": "Net weight kg | 10.5"},
+      "sound_db": {"v": 40, "src": "d1:31:2-1.9", "q": "Sound pressure level dB(A) | 40", "when": "The sound level is measured at a position 1m below the MS box in a semi-anechoic chamber whilst the MS box is switching mode. MS box should not be"},
+      "charge_kg": {"v": 0.1, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS01/N1-D | 0.1"}
+    },
+    {
+      "model": {"v": "MS04/N1-D", "src": "d1:31:2-1.9", "q": "Model name | MS04/N1-D", "also": ["d1:136:3-4.12","d1:160:3-8.2"]},
+      "ports": {"v": 4, "src": "d1:31:2-1.9", "q": "Max. number of indoor unit groups | 4", "also": ["d1:136:3-4.12"]},
+      "units_per_port": {"v": 5, "src": "d1:31:2-1.9", "q": "Max. number of units per group | 5", "also": ["d1:136:3-4.12"]},
+      "units": {"v": 20, "src": "d1:31:2-1.9", "q": "Max. number of downstream indoor units | 20", "also": ["d1:136:3-4.12"]},
+      "port_kw": {"v": 16, "src": "d1:31:2-1.9", "q": "Max. capacity of each group of indoor units kW | 16", "also": ["d1:136:3-4.12"]},
+      "total_kw": {"v": 49, "src": "d1:31:2-1.9", "q": "Total capacity of downstream indoor units kW | 49", "also": ["d1:136:3-4.12"]},
+      "out_liquid_mm": {"v": [9.53,12.7,15.9,19.05], "src": "d1:31:2-1.9", "q": "Pipe connections to ODU Liquid pipe mm | ∅9.53/∅12.7/∅15.9/∅19.05"},
+      "out_low_mm": {"v": [19.1,22.2,28.6], "src": "d1:31:2-1.9", "q": "Pipe connections to ODU Low pressure gas pipe mm | ∅19.1/∅22.2/∅28.6"},
+      "out_high_mm": {"v": [15.9,19.1,22.2,28.6], "src": "d1:31:2-1.9", "q": "Pipe connections to ODU High pressure gas pipe mm | ∅15.9/∅19.1/∅22.2/∅28.6"},
+      "in_liquid_mm": {"v": [6.35,9.53], "src": "d1:31:2-1.9", "q": "Pipe connections to IDU Liquid pipe mm | ∅6.35/∅9.53"},
+      "in_gas_mm": {"v": [12.7,15.9], "src": "d1:31:2-1.9", "q": "Pipe connections to IDU Gas pipe mm | ∅12.7/∅15.9"},
+      "power": {"v": "220-240/1/50", "src": "d1:31:2-1.9", "q": "Power supply V/ph/Hz | 220-240/1/50"},
+      "size_mm": {"w": {"v": 668, "src": "d1:31:2-1.9", "q": "Net dimensions (W×H×D) mm | 668×250×574"}, "h": {"v": 250, "src": "d1:31:2-1.9", "q": "Net dimensions (W×H×D) mm | 668×250×574"}, "d": {"v": 574, "src": "d1:31:2-1.9", "q": "Net dimensions (W×H×D) mm | 668×250×574"}},
+      "weight_kg": {"v": 33, "src": "d1:31:2-1.9", "q": "Net weight kg | 33"},
+      "sound_db": {"v": 44, "src": "d1:31:2-1.9", "q": "Sound pressure level dB(A) | 44", "when": "The sound level is measured at a position 1m below the MS box in a semi-anechoic chamber whilst the MS box is switching mode. MS box should not be"},
+      "charge_kg": {"v": 0.5, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS04/N1-D | 0.5"}
+    },
+    {
+      "model": {"v": "MS06/N1-D", "src": "d1:31:2-1.9", "q": "Model name | MS06/N1-D", "also": ["d1:136:3-4.12","d1:160:3-8.2"]},
+      "ports": {"v": 6, "src": "d1:31:2-1.9", "q": "Max. number of indoor unit groups | 6", "also": ["d1:136:3-4.12"]},
+      "units_per_port": {"v": 5, "src": "d1:31:2-1.9", "q": "Max. number of units per group | 5", "also": ["d1:136:3-4.12"]},
+      "units": {"v": 30, "src": "d1:31:2-1.9", "q": "Max. number of downstream indoor units | 30", "also": ["d1:136:3-4.12"]},
+      "port_kw": {"v": 16, "src": "d1:31:2-1.9", "q": "Max. capacity of each group of indoor units kW | 16", "also": ["d1:136:3-4.12"]},
+      "total_kw": {"v": 63, "src": "d1:31:2-1.9", "q": "Total capacity of downstream indoor units kW | 63", "also": ["d1:136:3-4.12"]},
+      "out_liquid_mm": {"v": [9.53,12.7,15.9,19.05], "src": "d1:31:2-1.9", "q": "Pipe connections to ODU Liquid pipe mm | ∅9.53/∅12.7/∅15.9/∅19.05"},
+      "out_low_mm": {"v": [19.1,22.2,28.6], "src": "d1:31:2-1.9", "q": "Pipe connections to ODU Low pressure gas pipe mm | ∅19.1/∅22.2/∅28.6"},
+      "out_high_mm": {"v": [15.9,19.1,22.2,28.6], "src": "d1:31:2-1.9", "q": "Pipe connections to ODU High pressure gas pipe mm | ∅15.9/∅19.1/∅22.2/∅28.6"},
+      "in_liquid_mm": {"v": [6.35,9.53], "src": "d1:31:2-1.9", "q": "Pipe connections to IDU Liquid pipe mm | ∅6.35/∅9.53"},
+      "in_gas_mm": {"v": [12.7,15.9], "src": "d1:31:2-1.9", "q": "Pipe connections to IDU Gas pipe mm | ∅12.7/∅15.9"},
+      "power": {"v": "220-240/1/50", "src": "d1:31:2-1.9", "q": "Power supply V/ph/Hz | 220-240/1/50"},
+      "size_mm": {"w": {"v": 668, "src": "d1:31:2-1.9", "q": "Net dimensions (W×H×D) mm | 668×250×574"}, "h": {"v": 250, "src": "d1:31:2-1.9", "q": "Net dimensions (W×H×D) mm | 668×250×574"}, "d": {"v": 574, "src": "d1:31:2-1.9", "q": "Net dimensions (W×H×D) mm | 668×250×574"}},
+      "weight_kg": {"v": 36, "src": "d1:31:2-1.9", "q": "Net weight kg | 36"},
+      "sound_db": {"v": 45, "src": "d1:31:2-1.9", "q": "Sound pressure level dB(A) | 45", "when": "The sound level is measured at a position 1m below the MS box in a semi-anechoic chamber whilst the MS box is switching mode. MS box should not be"},
+      "charge_kg": {"v": 0.5, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS06/N1-D | 0.5"}
+    },
+    {
+      "model": {"v": "MS08/N1-D", "src": "d1:32:2-1.10", "q": "Model name | MS08/N1-D", "also": ["d1:136:3-4.12","d1:160:3-8.2"]},
+      "ports": {"v": 8, "src": "d1:32:2-1.10", "q": "Max. number of indoor unit groups | 8", "also": ["d1:136:3-4.12"]},
+      "units_per_port": {"v": 5, "src": "d1:32:2-1.10", "q": "Max. number of units per group | 5", "also": ["d1:136:3-4.12"]},
+      "units": {"v": 40, "src": "d1:32:2-1.10", "q": "Max. number of downstream indoor units | 40", "also": ["d1:136:3-4.12"]},
+      "port_kw": {"v": 16, "src": "d1:32:2-1.10", "q": "Max. capacity of each group of indoor units kW | 16", "also": ["d1:136:3-4.12"]},
+      "total_kw": {"v": 85, "src": "d1:32:2-1.10", "q": "Total capacity of downstream indoor units kW | 85", "also": ["d1:136:3-4.12"]},
+      "out_liquid_mm": {"v": [12.7,15.9,19.1,22.2], "src": "d1:32:2-1.10", "q": "Pipe connections to ODU Liquid pipe mm | ∅12.7/∅15.9/∅19.1/∅22.2"},
+      "out_low_mm": {"v": [22.2,28.6,34.9], "src": "d1:32:2-1.10", "q": "Pipe connections to ODU Low pressure gas pipe mm | ∅22.2/∅28.6/∅34.9"},
+      "out_high_mm": {"v": [19.1,22.2,28.6], "src": "d1:32:2-1.10", "q": "Pipe connections to ODU High pressure gas pipe mm | ∅19.1/∅22.2/∅28.6"},
+      "in_liquid_mm": {"v": [6.35,9.53], "src": "d1:32:2-1.10", "q": "Pipe connections to IDU Liquid pipe mm | ∅6.35/∅9.53"},
+      "in_gas_mm": {"v": [12.7,15.9], "src": "d1:32:2-1.10", "q": "Pipe connections to IDU Gas pipe mm | ∅12.7/∅15.9"},
+      "power": {"v": "220-240/1/50", "src": "d1:32:2-1.10", "q": "Power supply V/ph/Hz | 220-240/1/50"},
+      "size_mm": {"w": {"v": 974, "src": "d1:32:2-1.10", "q": "Net dimensions (W×H×D) mm | 974×250×574"}, "h": {"v": 250, "src": "d1:32:2-1.10", "q": "Net dimensions (W×H×D) mm | 974×250×574"}, "d": {"v": 574, "src": "d1:32:2-1.10", "q": "Net dimensions (W×H×D) mm | 974×250×574"}},
+      "weight_kg": {"v": 48, "src": "d1:32:2-1.10", "q": "Net weight kg | 48"},
+      "sound_db": {"v": 47, "src": "d1:32:2-1.10", "q": "Sound pressure level dB(A) | 47", "when": "The sound level is measured at a position 1m below the MS box in a semi-anechoic chamber whilst the MS box is switching mode. MS box should not be"},
+      "charge_kg": {"v": 1, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS08/N1-D | 1.0"}
+    },
+    {
+      "model": {"v": "MS10/N1-D", "src": "d1:32:2-1.10", "q": "Model name | MS10/N1-D", "also": ["d1:136:3-4.12","d1:160:3-8.2"]},
+      "ports": {"v": 10, "src": "d1:32:2-1.10", "q": "Max. number of indoor unit groups | 10", "also": ["d1:136:3-4.12"]},
+      "units_per_port": {"v": 5, "src": "d1:32:2-1.10", "q": "Max. number of units per group | 5", "also": ["d1:136:3-4.12"]},
+      "units": {"v": 47, "src": "d1:32:2-1.10", "q": "Max. number of downstream indoor units | 47", "also": ["d1:136:3-4.12"]},
+      "port_kw": {"v": 16, "src": "d1:32:2-1.10", "q": "Max. capacity of each group of indoor units kW | 16", "also": ["d1:136:3-4.12"]},
+      "total_kw": {"v": 85, "src": "d1:32:2-1.10", "q": "Total capacity of downstream indoor units kW | 85", "also": ["d1:136:3-4.12"]},
+      "out_liquid_mm": {"v": [12.7,15.9,19.1,22.2], "src": "d1:32:2-1.10", "q": "Pipe connections to ODU Liquid pipe mm | ∅12.7/∅15.9/∅19.1/∅22.2"},
+      "out_low_mm": {"v": [22.2,28.6,34.9], "src": "d1:32:2-1.10", "q": "Pipe connections to ODU Low pressure gas pipe mm | ∅22.2/∅28.6/∅34.9"},
+      "out_high_mm": {"v": [19.1,22.2,28.6], "src": "d1:32:2-1.10", "q": "Pipe connections to ODU High pressure gas pipe mm | ∅19.1/∅22.2/∅28.6"},
+      "in_liquid_mm": {"v": [6.35,9.53], "src": "d1:32:2-1.10", "q": "Pipe connections to IDU Liquid pipe mm | ∅6.35/∅9.53"},
+      "in_gas_mm": {"v": [12.7,15.9], "src": "d1:32:2-1.10", "q": "Pipe connections to IDU Gas pipe mm | ∅12.7/∅15.9"},
+      "power": {"v": "220-240/1/50", "src": "d1:32:2-1.10", "q": "Power supply V/ph/Hz | 220-240/1/50"},
+      "size_mm": {"w": {"v": 974, "src": "d1:32:2-1.10", "q": "Net dimensions (W×H×D) mm | 974×250×574"}, "h": {"v": 250, "src": "d1:32:2-1.10", "q": "Net dimensions (W×H×D) mm | 974×250×574"}, "d": {"v": 574, "src": "d1:32:2-1.10", "q": "Net dimensions (W×H×D) mm | 974×250×574"}},
+      "weight_kg": {"v": 51, "src": "d1:32:2-1.10", "q": "Net weight kg | 51"},
+      "sound_db": {"v": 47, "src": "d1:32:2-1.10", "q": "Sound pressure level dB(A) | 47", "when": "The sound level is measured at a position 1m below the MS box in a semi-anechoic chamber whilst the MS box is switching mode. MS box should not be"},
+      "charge_kg": {"v": 1, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS10/N1-D | 1.0"}
+    },
+    {
+      "model": {"v": "MS12/N1-D", "src": "d1:32:2-1.10", "q": "Model name | MS12/N1-D", "also": ["d1:136:3-4.12","d1:160:3-8.2"]},
+      "ports": {"v": 12, "src": "d1:32:2-1.10", "q": "Max. number of indoor unit groups | 12", "also": ["d1:136:3-4.12"]},
+      "units_per_port": {"v": 5, "src": "d1:32:2-1.10", "q": "Max. number of units per group | 5", "also": ["d1:136:3-4.12"]},
+      "units": {"v": 47, "src": "d1:32:2-1.10", "q": "Max. number of downstream indoor units | 47", "also": ["d1:136:3-4.12"]},
+      "port_kw": {"v": 16, "src": "d1:32:2-1.10", "q": "Max. capacity of each group of indoor units kW | 16", "also": ["d1:136:3-4.12"]},
+      "total_kw": {"v": 85, "src": "d1:32:2-1.10", "q": "Total capacity of downstream indoor units kW | 85", "also": ["d1:136:3-4.12"]},
+      "out_liquid_mm": {"v": [12.7,15.9,19.1,22.2], "src": "d1:32:2-1.10", "q": "Pipe connections to ODU Liquid pipe mm | ∅12.7/∅15.9/∅19.1/∅22.2"},
+      "out_low_mm": {"v": [22.2,28.6,34.9], "src": "d1:32:2-1.10", "q": "Pipe connections to ODU Low pressure gas pipe mm | ∅22.2/∅28.6/∅34.9"},
+      "out_high_mm": {"v": [19.1,22.2,28.6], "src": "d1:32:2-1.10", "q": "Pipe connections to ODU High pressure gas pipe mm | ∅19.1/∅22.2/∅28.6"},
+      "in_liquid_mm": {"v": [6.35,9.53], "src": "d1:32:2-1.10", "q": "Pipe connections to IDU Liquid pipe mm | ∅6.35/∅9.53"},
+      "in_gas_mm": {"v": [12.7,15.9], "src": "d1:32:2-1.10", "q": "Pipe connections to IDU Gas pipe mm | ∅12.7/∅15.9"},
+      "power": {"v": "220-240/1/50", "src": "d1:32:2-1.10", "q": "Power supply V/ph/Hz | 220-240/1/50"},
+      "size_mm": {"w": {"v": 974, "src": "d1:32:2-1.10", "q": "Net dimensions (W×H×D) mm | 974×250×574"}, "h": {"v": 250, "src": "d1:32:2-1.10", "q": "Net dimensions (W×H×D) mm | 974×250×574"}, "d": {"v": 574, "src": "d1:32:2-1.10", "q": "Net dimensions (W×H×D) mm | 974×250×574"}},
+      "weight_kg": {"v": 54, "src": "d1:32:2-1.10", "q": "Net weight kg | 54"},
+      "sound_db": {"v": 47, "src": "d1:32:2-1.10", "q": "Sound pressure level dB(A) | 47", "when": "The sound level is measured at a position 1m below the MS box in a semi-anechoic chamber whilst the MS box is switching mode. MS box should not be"},
+      "charge_kg": {"v": 1, "src": "d1:160:3-8.2", "q": "Additional refrigerant charge per box (kg) | MS12/N1-D | 1.0"}
+    }
+  ],
+  "pipes": [
+    {
+      "model": {"v": "MS01/N1-D", "src": "d1:136:3-4.13", "q": "Model | MS01/N1-D"},
+      "out_liquid_mm": {"v": 9.53, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Liquid pipe mm | ∅9.53"},
+      "out_low_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Low pressure gas pipe mm | ∅15.9"},
+      "out_high_mm": {"v": 12.7, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit High pressure gas pipe mm | ∅12.7"},
+      "in_liquid_mm": {"v": 9.53, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Liquid pipe mm | ∅9.53"},
+      "in_gas_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Gas pipe mm | ∅15.9"}
+    },
+    {
+      "model": {"v": "MS04/N1-D", "src": "d1:136:3-4.13", "q": "Model | MS04/N1-D"},
+      "out_liquid_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Liquid pipe mm | ∅15.9"},
+      "out_low_mm": {"v": 28.6, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Low pressure gas pipe mm | ∅28.6"},
+      "out_high_mm": {"v": 22.2, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit High pressure gas pipe mm | ∅22.2"},
+      "in_liquid_mm": {"v": 9.53, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Liquid pipe mm | ∅9.53"},
+      "in_gas_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Gas pipe mm | ∅15.9"}
+    },
+    {
+      "model": {"v": "MS06/N1-D", "src": "d1:136:3-4.13", "q": "Model | MS06/N1-D"},
+      "out_liquid_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Liquid pipe mm | ∅15.9"},
+      "out_low_mm": {"v": 28.6, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Low pressure gas pipe mm | ∅28.6"},
+      "out_high_mm": {"v": 22.2, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit High pressure gas pipe mm | ∅22.2"},
+      "in_liquid_mm": {"v": 9.53, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Liquid pipe mm | ∅9.53"},
+      "in_gas_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Gas pipe mm | ∅15.9"}
+    },
+    {
+      "model": {"v": "MS08/N1-D", "src": "d1:136:3-4.13", "q": "Model | MS08/N1-D"},
+      "out_liquid_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Liquid pipe mm | ∅15.9"},
+      "out_low_mm": {"v": 28.6, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Low pressure gas pipe mm | ∅28.6"},
+      "out_high_mm": {"v": 22.2, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit High pressure gas pipe mm | ∅22.2"},
+      "in_liquid_mm": {"v": 9.53, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Liquid pipe mm | ∅9.53"},
+      "in_gas_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Gas pipe mm | ∅15.9"}
+    },
+    {
+      "model": {"v": "MS10/N1-D", "src": "d1:136:3-4.13", "q": "Model | MS10/N1-D"},
+      "out_liquid_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Liquid pipe mm | ∅15.9"},
+      "out_low_mm": {"v": 28.6, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Low pressure gas pipe mm | ∅28.6"},
+      "out_high_mm": {"v": 22.2, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit High pressure gas pipe mm | ∅22.2"},
+      "in_liquid_mm": {"v": 9.53, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Liquid pipe mm | ∅9.53"},
+      "in_gas_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Gas pipe mm | ∅15.9"}
+    },
+    {
+      "model": {"v": "MS12/N1-D", "src": "d1:136:3-4.13", "q": "Model | MS12/N1-D"},
+      "out_liquid_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Liquid pipe mm | ∅15.9"},
+      "out_low_mm": {"v": 28.6, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit Low pressure gas pipe mm | ∅28.6"},
+      "out_high_mm": {"v": 22.2, "src": "d1:136:3-4.13", "q": "Connect to outdoor unit High pressure gas pipe mm | ∅22.2"},
+      "in_liquid_mm": {"v": 9.53, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Liquid pipe mm | ∅9.53"},
+      "in_gas_mm": {"v": 15.9, "src": "d1:136:3-4.13", "q": "Connect to indoor unit Gas pipe mm | ∅15.9"}
+    }
+  ],
+  "history": [],
+  "confirmed": {"by": "reader", "sha256": "053fc405a5d1b4b4a5392313294a9aa96e87dae618b247e58c4208ce3c9c212d"}
+}

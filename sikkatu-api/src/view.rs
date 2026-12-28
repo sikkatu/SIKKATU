@@ -4,12 +4,13 @@
 //! the analysis say, its drawings, the files of the release and the last changes, and is drawn
 //! again as soon as something changes. It changes nothing in a house itself: whoever touches a
 //! room in it says into the conversation what is to be done, and the agent does it, with those
-//! words as the reason. Which house is shown, and that one is deleted, is said to nobody: that is
-//! the business of the user alone, and no operation an agent has.
+//! words as the reason. Which house is shown, that one is deleted, and what is right in the data
+//! of a maker ([`crate::packs`]), is said to nobody: that is the business of the user alone, and no
+//! operation an agent has.
 //!
 //! | Path under `/view` | What it is |
 //! | --- | --- |
-//! | (nothing), `app.js`, `solid.js`, `sheets.js`, `app.css` | the page; it holds nothing of anybody, so it needs no token |
+//! | (nothing), `app.js`, `solid.js`, `sheets.js`, `packs.js`, `app.css` | the page; it holds nothing of anybody, so it needs no token |
 //! | `texts?lang=TAG` | its words, the same |
 //! | `key` | the key of the page, for a program that has the token |
 //! | `houses` | the reply of `project.list`, and as `deleted` the house that can be had back |
@@ -25,6 +26,9 @@
 //! | `sheet/PROJECT/PATH` | a sheet of drawings, SVG ([`sikkatu_ops::sheets`]); [`screen::house`] names them by their paths |
 //! | `solid/PROJECT` | the house in three dimensions, PNG ([`sikkatu_ops::solid`], PR 6.10): `look`, `storey`, `ids`, `size=W,H`, `variant=RUN.ID` for the house a variant would be, `plain=1` without letters on it, and from where: `eye=X,Y,Z`, `target=X,Y,Z`, `fov`. Its header [`CAMERA`] says from where it is seen, and what its colours mean where the picture does not |
 //! | `touch/PROJECT` | the element at the pixel `at=X,Y` of the same picture, and what is known of it |
+//! | `pack/PROJECT/PACK` | the data of a maker ([`crate::packs`], PR 8.3): what waits for the user, and every value with its page |
+//! | `POST pack/PROJECT/PACK` | the user says what a value is, or confirms the whole |
+//! | `page/PROJECT/PACK/DOC/N` | the page `N` of its document `DOC`, SVG with the values marked where they stand |
 //!
 //! The key. A page of a browser is no place for the token of the server: what it holds, a
 //! browser may keep and show. So the page is given a key of its own ([`Key`]), made anew by
@@ -65,6 +69,7 @@ const PAGE: &str = include_str!("view/page.html");
 const SCRIPT: &str = include_str!("view/app.js");
 const SOLID: &str = include_str!("view/solid.js");
 const SHEETS: &str = include_str!("view/sheets.js");
+const PACKS: &str = include_str!("view/packs.js");
 const STYLE: &str = include_str!("view/app.css");
 const FROM_HERE: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
     img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'";
@@ -102,6 +107,8 @@ pub fn opens(method: &str, names: &[&str]) -> bool {
         ("GET" | "PUT" | "DELETE", ["cad"]) | ("POST", ["cad", "show", _]) => true,
         // Which house he looks at, and that he wants one no more, or again.
         ("POST" | "DELETE", ["view", "house", _]) | ("POST", ["view", "deleted", _]) => true,
+        // What he has compared with the documents of a maker.
+        ("POST", ["view", "pack", _, _]) => true,
         _ => false,
     }
 }
@@ -118,6 +125,7 @@ pub fn open_to_all(names: &[&str], tag: Option<&str>) -> Option<Answer> {
         ["view", "app.js"] => file("text/javascript; charset=utf-8", SCRIPT),
         ["view", "solid.js"] => file("text/javascript; charset=utf-8", SOLID),
         ["view", "sheets.js"] => file("text/javascript; charset=utf-8", SHEETS),
+        ["view", "packs.js"] => file("text/javascript; charset=utf-8", PACKS),
         ["view", "app.css"] => file("text/css; charset=utf-8", STYLE),
         ["view", "texts"] => {
             let l = tag.map_or_else(lang::current, nearest);
@@ -210,6 +218,7 @@ pub fn delete(calls: &Calls, name: &str) -> Result<Answer, Answer> {
         calls.chosen.set(None);
     }
     calls.solids.clear();
+    calls.leaves.clear();
     Ok(Answer::json(200, json!({ "name": name }).to_string()))
 }
 
@@ -486,6 +495,9 @@ mod tests {
             ("GET", "view/house/p"),
             ("GET", "view/solid/p"),
             ("GET", "view/sheet/p/drawings/R-01_notes.dxf"),
+            ("GET", "view/pack/p/midea-v6r"),
+            ("GET", "view/page/p/midea-v6r/d1/25"),
+            ("POST", "view/pack/p/midea-v6r"),
             ("PUT", "cad"),
             ("POST", "cad/show/p"),
             ("GET", "files/p/out/model.ifc"),

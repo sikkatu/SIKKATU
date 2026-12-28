@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 use sikkatu_api::tools;
 use sikkatu_model::lang::{with, Lang, TextFile};
 use sikkatu_ops::Registry;
-use xtask::operit::{archive, script};
+use xtask::operit::{archive, script, PACKAGES};
 
 /// What the script says of itself, read as Operit reads it: the first comment that begins with
 /// the word, up to its first end.
@@ -55,63 +55,79 @@ fn told<'a>(text: &'a Value, lang: &str) -> &'a str {
     one.or(text["default"].as_str()).expect("a text")
 }
 
-/// Every operation that is open to a model is a tool with the same arguments, and there is a
-/// function for each; nothing else is there but the tools of the package itself.
+/// Every operation that is open to a model is a tool of one of the packages with the same
+/// arguments, and there is a function for each; nothing else is there but the tools of the packages
+/// themselves.
 #[test]
 fn operit_pkg_matches_catalog() {
     let registry = Registry::standard();
     let (operations, _) = tools::operations(registry);
     let files = unpacked(archive(None, &[], "1.2.3").unwrap());
-    for (script, cards) in [
-        (script(false, "1.2.3"), false),
-        (text(&files, "sikkatu.js"), true),
-    ] {
-        let about = metadata(&script);
-        assert_eq!(about["name"], "sikkatu");
-        assert_eq!(about["version"], "1.2.3");
-        assert!(about["category"].is_string());
-        let usual: BTreeMap<&str, &str> = list(&about["env"])
-            .iter()
-            .map(|e| {
-                (
-                    e["name"].as_str().unwrap(),
-                    e["defaultValue"].as_str().unwrap(),
-                )
-            })
-            .collect();
-        assert_eq!(usual["SIKKATU_URL"], "http://127.0.0.1:8790");
-        assert_eq!(usual["SIKKATU_TOKEN"], "");
+    let services: [&[&str]; 2] = [
+        &["how_to", "job", "more_room", "save", "skill", "upload"],
+        &["fetch", "how_to", "search"],
+    ];
+    for cards in [false, true] {
+        let named = |op: &'_ Value| {
+            (
+                op["name"].as_str().unwrap().to_string(),
+                op["inputSchema"].clone(),
+            )
+        };
+        let mut left: BTreeMap<String, Value> = operations.iter().map(named).collect();
+        for (package, services) in PACKAGES.iter().zip(services) {
+            let script = match cards {
+                true => text(&files, &format!("{}.js", package.name)),
+                false => script(package, false, "1.2.3"),
+            };
+            let about = metadata(&script);
+            assert_eq!(about["name"], package.name);
+            assert_eq!(about["version"], "1.2.3");
+            assert!(about["category"].is_string());
+            let one = |e: &&Value| {
+                let of = |name: &str| e[name].as_str().unwrap().to_string();
+                (of("name"), of("defaultValue"))
+            };
+            let usual: BTreeMap<String, String> = list(&about["env"]).iter().map(one).collect();
+            assert_eq!(usual["SIKKATU_URL"], "http://127.0.0.1:8790");
+            assert_eq!(usual["SIKKATU_TOKEN"], "");
 
-        let mut all: BTreeMap<&str, &Value> = BTreeMap::new();
-        for t in list(&about["tools"]) {
-            let name = t["name"].as_str().unwrap();
-            assert!(all.insert(name, t).is_none(), "{name} is there twice");
-            let given = format!("exports.{name} = ");
-            assert_eq!(script.matches(&given).count(), 1, "{given}");
-            for p in list(&t["parameters"]) {
-                // Operit hands a text on as it is, whatever a model wrote.
-                assert_eq!(p["type"], "string", "{name}");
-            }
-        }
-        for op in &operations {
-            let name = op["name"].as_str().unwrap();
-            let mut has = arguments(all.remove(name).unwrap_or_else(|| panic!("no {name}")));
-            let must = &op["inputSchema"]["required"];
-            for field in op["inputSchema"]["properties"].as_object().unwrap().keys() {
-                let required = list(must).contains(&&json!(field));
-                match has.remove(field) {
-                    Some(is) => assert_eq!(is, required, "{name}: {field}"),
-                    // Who only reads tries nothing and gives no reason.
-                    None => assert!(["dry_run", "reason"].contains(&field.as_str())),
+            let mut own = BTreeMap::new();
+            for t in list(&about["tools"]) {
+                let name = t["name"].as_str().unwrap();
+                let given = format!("exports.{name} = ");
+                assert_eq!(script.matches(&given).count(), 1, "{given}");
+                for p in list(&t["parameters"]) {
+                    // Operit hands a text on as it is, whatever a model wrote.
+                    assert_eq!(p["type"], "string", "{name}");
                 }
+                let Some(schema) = left.remove(name) else {
+                    assert!(own.insert(name, t).is_none(), "{name} is there twice");
+                    continue;
+                };
+                let mut has = arguments(t);
+                for field in schema["properties"].as_object().unwrap().keys() {
+                    let required = list(&schema["required"]).contains(&&json!(field));
+                    match has.remove(field) {
+                        Some(is) => assert_eq!(is, required, "{name}: {field}"),
+                        // Who only reads tries nothing and gives no reason.
+                        None => assert!(["dry_run", "reason"].contains(&field.as_str())),
+                    }
+                }
+                assert!(has.is_empty(), "{name}: {has:?}");
             }
-            assert!(has.is_empty(), "{name}: {has:?}");
+            assert_eq!(own.keys().copied().collect::<Vec<&str>>(), services);
+            let advice = told(&own["how_to"]["description"], "default");
+            // Each names the other one, and only the main one shows a house.
+            assert!(PACKAGES.iter().all(|p| advice.contains(p.name)));
+            let shows = advice.contains("<sikkatu project=");
+            assert_eq!(
+                shows,
+                cards && package.name == "sikkatu",
+                "a card needs the archive"
+            );
         }
-        let own: Vec<&str> = all.keys().copied().collect();
-        let services = ["how_to", "job", "more_room", "save", "skill", "upload"];
-        assert_eq!(own, services);
-        let shows = told(&all["how_to"]["description"], "default").contains("<sikkatu project=");
-        assert_eq!(shows, cards, "a card needs the archive");
+        assert!(left.is_empty(), "no package has {:?}", left.keys());
     }
 }
 
@@ -132,13 +148,15 @@ fn operit_archive_holds_what_it_names() {
     let manifest: Value = serde_json::from_str(&text(&files, "manifest.json")).unwrap();
     assert_eq!(manifest["schema_version"], 1);
     assert_eq!(manifest["version"], "1.2.3");
-    let package = &manifest["subpackages"][0];
-    // Operit knows both by their names, so they cannot have the same.
-    assert_eq!(package["id"], "sikkatu");
-    assert_ne!(manifest["toolpkg_id"], package["id"]);
+    // Operit knows all of them by their names, so no two can have the same.
+    let packages = list(&manifest["subpackages"]);
+    let ids: Vec<&Value> = packages.iter().map(|p| &p["id"]).collect();
+    assert_eq!(ids, ["sikkatu", "sikkatu_services"]);
+    assert!(!ids.contains(&&manifest["toolpkg_id"]));
     let resource = &manifest["resources"][0];
     assert_eq!(resource["key"], "program");
-    for file in [&manifest["main"], &package["entry"], &resource["path"]] {
+    let entries = packages.iter().map(|p| &p["entry"]);
+    for file in entries.chain([&manifest["main"], &resource["path"]]) {
         assert!(names.contains(file.as_str().unwrap()), "{file}");
     }
     // What a script loads is there as well.
@@ -161,28 +179,31 @@ fn operit_archive_holds_what_it_names() {
     assert!(without.iter().all(|(n, _)| n != "program.gz"));
 }
 
-/// What a model reads when it takes the package up, as Operit writes it. Operit cuts what it
+/// What a model reads when it takes a package up, as Operit writes it. Operit cuts what it
 /// gives the model at 64,000 letters: the last tools would be lost.
 #[test]
 fn operit_model_reads_the_package_whole() {
-    let about = metadata(&text(
-        &unpacked(archive(None, &[], "1").unwrap()),
-        "sikkatu.js",
-    ));
-    for lang in ["default", "ru", "zh", "th", "es"] {
-        let mut read = told(&about["description"], lang).to_string();
-        for t in list(&about["tools"]) {
-            let (name, words) = (t["name"].as_str().unwrap(), told(&t["description"], lang));
-            assert!(!words.is_empty() && !words.contains("undefined"), "{name}");
-            read.push_str(&format!("\n- sikkatu:{name}: {words}\nParameters:"));
-            for p in list(&t["parameters"]) {
-                let words = told(&p["description"], lang);
-                assert!(!words.is_empty(), "{name}: {}", p["name"]);
-                read.push_str(&format!("\n- {} (required): {words}", p["name"]));
+    let files = unpacked(archive(None, &[], "1").unwrap());
+    for package in &PACKAGES {
+        let about = metadata(&text(&files, &format!("{}.js", package.name)));
+        for lang in ["default", "ru", "zh", "th", "es"] {
+            let mut read = told(&about["description"], lang).to_string();
+            for t in list(&about["tools"]) {
+                let (name, words) = (t["name"].as_str().unwrap(), told(&t["description"], lang));
+                assert!(!words.is_empty() && !words.contains("undefined"), "{name}");
+                read.push_str(&format!(
+                    "\n- {}:{name}: {words}\nParameters:",
+                    package.name
+                ));
+                for p in list(&t["parameters"]) {
+                    let words = told(&p["description"], lang);
+                    assert!(!words.is_empty(), "{name}: {}", p["name"]);
+                    read.push_str(&format!("\n- {} (required): {words}", p["name"]));
+                }
             }
+            let letters = read.chars().count();
+            assert!(letters < 60_000, "{}, {lang}: {letters}", package.name);
         }
-        let letters = read.chars().count();
-        assert!(letters < 60_000, "{lang}: {letters}");
     }
 }
 

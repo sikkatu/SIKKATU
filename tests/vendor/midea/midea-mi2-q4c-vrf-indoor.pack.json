@@ -1,0 +1,108 @@
+{
+  "pack": "midea-mi2-q4c-vrf-indoor",
+  "kind": "vrf-indoor",
+  "status": "confirmed",
+  "maker": "Midea",
+  "series": "MI2-Q4C",
+  "sources": [
+    {"id": "d1", "file": "midea-mi2-q4c-engineering-data.pdf", "sha256": "d9e2e6a6bdf3840c6197c8187d36f6da854a53f8050c80e41cfde4046af2eff3", "edition": "Ver. 2020‐10", "pages": 16}
+  ],
+  "items": [
+    {
+      "model": {"v": "MI2-22Q4CDHN1", "src": "d1:3:1.1", "q": "Model | MI2-22Q4CDHN1"},
+      "type": {"v": "cassette4", "src": "d1:3:1.1", "q": "Table 1.1: MI2-22(28,36,45)Q4CDHN1 specifications"},
+      "cooling_kw": {"v": 2.2, "src": "d1:3:1.1", "q": "Cooling Capacity kW | 2.2", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 2.4, "src": "d1:3:1.1", "q": "Heating Capacity kW | 2.4", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 35, "src": "d1:3:1.1", "q": "Cooling Power input W | 35", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 35, "src": "d1:3:1.1", "q": "Heating Power input W | 35", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1-phase, 220-240V, 50/60Hz", "src": "d1:3:1.1", "q": "Power supply | 1-phase, 220-240V, 50/60Hz"},
+      "airflow_m3h": {"v": [414,380,345,313,288,268,238], "src": "d1:3:1.1", "q": "Air flow rate m³ /h | 414/380/345/313/288/268/238", "when": "Air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [35,34,33,29,26,23,22], "src": "d1:3:1.1", "q": "Sound pressure level dB(A) | 35/34/33/29/26/23/22", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured 1.4m below the unit in a"},
+      "size_mm": {"w": {"v": 630, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 260, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 570, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "panel_mm": {"w": {"v": 647, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}, "h": {"v": 50, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}, "d": {"v": 647, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}},
+      "weight_kg": {"v": 18, "src": "d1:3:1.1", "q": "Main body Net/Gross weight kg | 18/23.8"},
+      "liquid_mm": {"v": 6.35, "src": "d1:3:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "gas_mm": {"v": 12.7, "src": "d1:3:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "drain_mm": {"v": 25, "src": "d1:3:1.1", "q": "Pipe connections Drain pipe mm | OD Ф25"}
+    },
+    {
+      "model": {"v": "MI2-28Q4CDHN1", "src": "d1:3:1.1", "q": "Model | MI2-28Q4CDHN1"},
+      "type": {"v": "cassette4", "src": "d1:3:1.1", "q": "Table 1.1: MI2-22(28,36,45)Q4CDHN1 specifications"},
+      "cooling_kw": {"v": 2.8, "src": "d1:3:1.1", "q": "Cooling Capacity kW | 2.8", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 3.2, "src": "d1:3:1.1", "q": "Heating Capacity kW | 3.2", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 35, "src": "d1:3:1.1", "q": "Cooling Power input W | 35", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 35, "src": "d1:3:1.1", "q": "Heating Power input W | 35", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1-phase, 220-240V, 50/60Hz", "src": "d1:3:1.1", "q": "Power supply | 1-phase, 220-240V, 50/60Hz"},
+      "airflow_m3h": {"v": [414,380,345,313,288,268,238], "src": "d1:3:1.1", "q": "Air flow rate m³ /h | 414/380/345/313/288/268/238", "when": "Air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [35,34,33,29,26,23,22], "src": "d1:3:1.1", "q": "Sound pressure level dB(A) | 35/34/33/29/26/23/22", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured 1.4m below the unit in a"},
+      "size_mm": {"w": {"v": 630, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 260, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 570, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "panel_mm": {"w": {"v": 647, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}, "h": {"v": 50, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}, "d": {"v": 647, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}},
+      "weight_kg": {"v": 18, "src": "d1:3:1.1", "q": "Main body Net/Gross weight kg | 18/23.8"},
+      "liquid_mm": {"v": 6.35, "src": "d1:3:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "gas_mm": {"v": 12.7, "src": "d1:3:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "drain_mm": {"v": 25, "src": "d1:3:1.1", "q": "Pipe connections Drain pipe mm | OD Ф25"}
+    },
+    {
+      "model": {"v": "MI2-36Q4CDHN1", "src": "d1:3:1.1", "q": "Model | MI2-36Q4CDHN1"},
+      "type": {"v": "cassette4", "src": "d1:3:1.1", "q": "Table 1.1: MI2-22(28,36,45)Q4CDHN1 specifications"},
+      "cooling_kw": {"v": 3.6, "src": "d1:3:1.1", "q": "Cooling Capacity kW | 3.6", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 4, "src": "d1:3:1.1", "q": "Heating Capacity kW | 4.0", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 40, "src": "d1:3:1.1", "q": "Cooling Power input W | 40", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 40, "src": "d1:3:1.1", "q": "Heating Power input W | 40", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1-phase, 220-240V, 50/60Hz", "src": "d1:3:1.1", "q": "Power supply | 1-phase, 220-240V, 50/60Hz"},
+      "airflow_m3h": {"v": [521,485,450,409,380,350,314], "src": "d1:3:1.1", "q": "Air flow rate m³ /h | 521/485/450/409/380/350/314", "when": "Air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [41,38,35,32,30,29,28], "src": "d1:3:1.1", "q": "Sound pressure level dB(A) | 41/38/35/32/30/29/28", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured 1.4m below the unit in a"},
+      "size_mm": {"w": {"v": 630, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 260, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 570, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "panel_mm": {"w": {"v": 647, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}, "h": {"v": 50, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}, "d": {"v": 647, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}},
+      "weight_kg": {"v": 19.2, "src": "d1:3:1.1", "q": "Main body Net/Gross weight kg | 19.2/25.0"},
+      "liquid_mm": {"v": 6.35, "src": "d1:3:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "gas_mm": {"v": 12.7, "src": "d1:3:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "drain_mm": {"v": 25, "src": "d1:3:1.1", "q": "Pipe connections Drain pipe mm | OD Ф25"}
+    },
+    {
+      "model": {"v": "MI2-45Q4CDHN1", "src": "d1:3:1.1", "q": "Model | MI2-45Q4CDHN1"},
+      "type": {"v": "cassette4", "src": "d1:3:1.1", "q": "Table 1.1: MI2-22(28,36,45)Q4CDHN1 specifications"},
+      "cooling_kw": {"v": 4.5, "src": "d1:3:1.1", "q": "Cooling Capacity kW | 4.5", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_kw": {"v": 5, "src": "d1:3:1.1", "q": "Heating Capacity kW | 5.0", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "cooling_input_w": {"v": 50, "src": "d1:3:1.1", "q": "Cooling Power input W | 50", "when": "Indoor temperature 27°C DB, 19°C WB; outdoor temperature 35°C DB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "heating_input_w": {"v": 50, "src": "d1:3:1.1", "q": "Heating Power input W | 50", "when": "Indoor temperature 20°C DB; outdoor temperature 7°C DB, 6°C WB; equivalent refrigerant piping length 7.5m with zero level difference."},
+      "power": {"v": "1-phase, 220-240V, 50/60Hz", "src": "d1:3:1.1", "q": "Power supply | 1-phase, 220-240V, 50/60Hz"},
+      "airflow_m3h": {"v": [521,485,450,409,380,350,314], "src": "d1:3:1.1", "q": "Air flow rate m³ /h | 521/485/450/409/380/350/314", "when": "Air flow rate are from the highest speed to the lowest speed, total 7 rates for each model."},
+      "sound_db": {"v": [41,38,35,32,30,29,28], "src": "d1:3:1.1", "q": "Sound pressure level dB(A) | 41/38/35/32/30/29/28", "when": "Sound pressure level is from highest level to lowest level, total 7 levels for each model. Sound pressure level is measured 1.4m below the unit in a"},
+      "size_mm": {"w": {"v": 630, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "h": {"v": 260, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}, "d": {"v": 570, "src": "d1:3:1.1", "q": "Main body Net dimensions (W×H×D) mm | 630×260×570", "when": "Unit body dimensions given are the largest external dimensions of the unit, including hanger attachments."}},
+      "panel_mm": {"w": {"v": 647, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}, "h": {"v": 50, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}, "d": {"v": 647, "src": "d1:3:1.1", "q": "Panel Net dimensions (W×H×D) mm | 647×50×647"}},
+      "weight_kg": {"v": 19.2, "src": "d1:3:1.1", "q": "Main body Net/Gross weight kg | 19.2/25.0"},
+      "liquid_mm": {"v": 6.35, "src": "d1:3:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "gas_mm": {"v": 12.7, "src": "d1:3:1.1", "q": "Pipe connections Liquid/Gas pipe mm | Ф6.35/Ф12.7"},
+      "drain_mm": {"v": 25, "src": "d1:3:1.1", "q": "Pipe connections Drain pipe mm | OD Ф25"}
+    }
+  ],
+  "cooling": [
+    {
+      "model": {"v": "MI2-22Q4CDHN1", "src": "d1:10:6.1", "q": "Model | MI2-22Q4CDHN1"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"},
+      "tc_kw": {"v": [[2,2.1,2.2,2.2,2.3,2.3,2.4]], "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"},
+      "sc_kw": {"v": [[2,1.9,1.9,1.8,1.8,1.7,1.7]], "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"}
+    },
+    {
+      "model": {"v": "MI2-28Q4CDHN1", "src": "d1:10:6.1", "q": "Model | MI2-28Q4CDHN1"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"},
+      "tc_kw": {"v": [[2.5,2.7,2.8,2.8,2.9,2.9,3]], "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"},
+      "sc_kw": {"v": [[2.5,2.5,2.4,2.3,2.3,2.2,2.1]], "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"}
+    },
+    {
+      "model": {"v": "MI2-36Q4CDHN1", "src": "d1:10:6.1", "q": "Model | MI2-36Q4CDHN1"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"},
+      "tc_kw": {"v": [[3.2,3.4,3.6,3.6,3.7,3.8,3.9]], "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"},
+      "sc_kw": {"v": [[3,3,3.1,2.9,2.9,2.8,2.7]], "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"}
+    },
+    {
+      "model": {"v": "MI2-45Q4CDHN1", "src": "d1:10:6.1", "q": "Model | MI2-45Q4CDHN1"},
+      "in_c": {"v": {"db":[20,23,26,27,28,30,32],"wb":[14,16,18,19,20,22,24]}, "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"},
+      "tc_kw": {"v": [[4,4.3,4.5,4.5,4.6,4.7,4.8]], "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"},
+      "sc_kw": {"v": [[3.8,3.8,3.8,3.7,3.6,3.4,3.3]], "src": "d1:10:6.1", "q": "Table 6.1: Compact Four-way Cassette cooling capacity | Indoor air temperature (°C WB/DB) 14/20 TC"}
+    }
+  ],
+  "history": [],
+  "confirmed": {"by": "reader", "sha256": "1f1993d4310f335947f639029a389d5aa510c50d7e294e7d968304a67177354e"}
+}

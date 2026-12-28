@@ -14,7 +14,7 @@ function asked(name, ...given) {
 const later = (name) => async (...given) => asked(name, ...given);
 
 globalThis.Tools = {
-  Net: { http: later('http'), uploadFile: later('upload') },
+  Net: { http: later('http'), uploadFile: later('upload'), visit: later('visit') },
   System: { terminal: { hiddenExec: later('shell') }, sleep: later('sleep') },
   Files: {
     exists: later('exists'),

@@ -1,0 +1,136 @@
+{
+  "vi01/doc": [[
+    {"h": "NORDVIK VRF HR-T series: outdoor units"},
+    {"p": "TEST: this document is made up for the tests of Sikkatu, and so are all of its numbers. Edition 2026-01 V1."},
+    {"p": "Table 1-1: Specifications of single units"},
+    {"grid": [
+      [{"t": "Model name", "cols": 3}, "HR-T224W3", "HR-T280W3", "HR-T400W3"],
+      [{"t": "HP", "cols": 3}, "8", "10", "14"],
+      [{"t": "Power supply", "cols": 2}, "V/Ph/Hz", {"t": "380-415/3/50", "cols": 3}],
+      [{"t": "Cooling", "rows": 2}, "Capacity", "kW", "22.4", "28.0", "40.0"],
+      ["Power input", "kW", "5.31", "7.02", "11.4"],
+      [{"t": "Heating", "rows": 2}, "Capacity", "kW", "25.0", "31.5", "45.0"],
+      ["Power input", "kW", "5.62", "7.38", "11.9"],
+      [{"t": "Connected indoor units", "cols": 2}, "Maximum quantity", "13", "16", "23"],
+      ["Refrigerant", "Factory charge", "kg", "8", "8", "10"],
+      [{"t": "Pipe connections", "rows": 3}, "Liquid pipe", "mm", "Φ9.53", "Φ9.53", "Φ12.7"],
+      ["Low pressure gas pipe", "mm", "Φ19.1", "Φ22.2", "Φ28.6"],
+      ["High pressure gas pipe", "mm", "Φ15.9", "Φ19.1", "Φ22.2"],
+      [{"t": "Net dimensions (W×H×D)", "cols": 2}, "mm", {"t": "990×1635×790", "cols": 2}, "1340×1635×825"],
+      [{"t": "Net weight", "cols": 2}, "kg", "232", "232", "300"],
+      [{"t": "Sound pressure level", "cols": 2}, "dB(A)", "57", "58", "61"],
+      [{"t": "Ambient temp. operation range", "rows": 2}, "Cooling", "°C(DB)", {"t": "-5 ~ 52", "cols": 3}],
+      ["Heating", "°C(WB)", {"t": "-25 ~ 19", "cols": 3}]
+    ]},
+    {"p": "Table 1-2: Modular systems"},
+    {"grid": [
+      ["System capacity HP", "Combination type", "Capacity kW", "Maximum number of connected indoor units"],
+      ["18", "8HP+10HP", "50.4", "29"],
+      ["22", "8HP+14HP", "62.4", "36"],
+      ["28", "14HP+14HP", "80.0", "46"]
+    ]},
+    {"p": "In front of a unit leave a clearance of at least 900 mm. At the rear of a unit leave a space of at least 300 mm. At the sides of a unit leave a space of at least 250 mm. Between two outdoor units leave at least 120 mm."}
+  ], [
+    {"h": "NORDVIK VRF HR-T series: outdoor units"},
+    {"p": "TEST: this document is made up for the tests of Sikkatu, and so are all of its numbers. Edition 2026-01 V1."},
+    {"p": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m)"},
+    {"lines": {
+      "across": 120,
+      "up": 60,
+      "edge": [[0, 0], [60, 60], [120, 60], [120, -60], [60, -60], [0, 0]],
+      "lines": [
+        ["1.00", [10, 10], [12, -12]],
+        ["0.96", [31, 31], [36, -36]],
+        ["0.92", [56, 56], [64, -60]],
+        ["0.88", [82, 60], [92, -60]],
+        ["0.85", [104, 60], [114, -60]]
+      ]
+    }}
+  ]],
+  "vi02/doc": [[
+    {"h": "NORDVIK hydro module HM-140: technical data"},
+    {"p": "TEST: this document is made up for the tests of Sikkatu, and so are all of its numbers."},
+    {"p": "Table 1: Specifications of HM-D140H3"},
+    {"grid": [
+      ["Specification", "Standard", "Unit", "Value"],
+      ["Heating capacity", "Rated, water 40/45 °C", "kW", "14000"],
+      [{"t": "Water flow rate", "rows": 3}, "Minimum", "m³/h", "1.2"],
+      ["Nominal", "m³/h", "2.4"],
+      ["Maximum", "m³/h", "2.9"],
+      [{"t": "Domestic hot water operation range", "rows": 4}, "Ambient, min", "°C", "-20"],
+      ["Ambient, max", "°C", "43"],
+      ["Water side, min", "°C", "25"],
+      ["Water side, max", "°C", "80"],
+      [{"t": "Refrigerant circuit", "rows": 2}, "Gas piping connection diameter", "mm", "12.7"],
+      ["Liquid piping connection diameter", "mm", "9.52"],
+      ["Water circuit", "Inlet piping connection diameter", "mm", "25.4"],
+      [{"t": "Net dimensions", "rows": 3}, "Height", "mm", "795"],
+      ["Width", "mm", "450"],
+      ["Depth", "mm", "300"],
+      ["Weight", "Unit", "kg", "63"],
+      ["Unit location", "Ambient", "°C", "0 ~ 40"]
+    ]},
+    {"p": "The pipe length between the hydro module and the tank should be less than 5 meters."}
+  ]],
+  "vi03/doc": [[
+    {"h": "KUPRUM copper tubes EN 1057"},
+    {"p": "TEST: this document is made up for the tests of Sikkatu, and so are all of its numbers."},
+    {"p": "Table 2: Sizes and pressures, temper R250"},
+    {"grid": [
+      ["Outside diameter mm", "Wall thickness mm", "Working pressure at 65 °C bar", "Working pressure at 20 °C bar", "Weight kg/m"],
+      ["15", "1.0", "58", "82", "0.391"],
+      ["22", "1.0", "37", "53", "0.587"],
+      ["28", "1.5", "44", "63", "1.111"]
+    ]}
+  ]],
+  "vi04/doc1": [[
+    {"h": "NORDVIK HR-T series: design of the piping"},
+    {"p": "TEST: this document is made up for the tests of Sikkatu, and so are all of its numbers. Edition 2026-01."},
+    {"p": "Table 3-1: Additional refrigerant charge per meter of liquid piping"},
+    {"grid": [
+      ["Liquid pipe diameter mm", "Additional charge per meter kg"],
+      ["Φ6.35", "0.022"],
+      ["Φ9.53", "0.057"],
+      ["Φ12.7", "0.110"],
+      ["Φ15.9", "0.170"]
+    ]}
+  ]],
+  "vi04/doc2": [[
+    {"h": "NORDVIK HR-T series: installation manual"},
+    {"p": "TEST: this document is made up for the tests of Sikkatu, and so are all of its numbers. Edition 2026-05."},
+    {"p": "Table 7: Additional refrigerant charge per meter of liquid piping"},
+    {"grid": [
+      ["Liquid pipe diameter mm", "Additional charge per meter kg"],
+      ["Φ6.35", "0.022"],
+      ["Φ9.53", "0.057"],
+      ["Φ12.7", "0.120"],
+      ["Φ15.9", "0.170"],
+      ["Φ19.1", "0.260"]
+    ]}
+  ]],
+  "vi05/doc": [[
+    {"h": "AKVARO indirect hot water tanks"},
+    {"p": "TEST: this document is made up for the tests of Sikkatu, and so are all of its numbers."},
+    {"p": "Table 1: Technical data"},
+    {"grid": [
+      ["Model", "Volume l", "Height mm", "Diameter mm", "Weight empty kg", "Coil rating kW", "Max. operating pressure bar"],
+      ["AQ-200HP", "200", "1310", "595", "48", "18.5", "10"],
+      ["AQ-300HP", "300", "1750", "595", "63", "24.0", "10"]
+    ]}
+  ]],
+  "vi06/doc": [[
+    {"h": "Приточный клапан ВЕТЕРОК КИВ-125: паспорт"},
+    {"p": "ТЕСТ: документ придуман для проверок Sikkatu, и все его числа тоже."},
+    {"p": "Таблица 1. Технические характеристики"},
+    {"grid": [
+      ["Диаметр канала в стене, мм", "125"],
+      ["Толщина стены, мм", "от 280 до 1000"],
+      ["Снижение уличного шума, дБ(А)", "35"],
+      ["Температура наружного воздуха, °C", "от -40 до 50"],
+      ["Размеры (Ш×В×Г), мм", "218×286×86"],
+      ["Вес нетто, кг", "2,05"]
+    ]},
+    {"p": "Рис. 2. График расхода воздуха в зависимости от разности давлений"},
+    {"curve": [[0, 0], [5, 21], [10, 32], [20, 47], [40, 68]]}
+  ]]
+}

@@ -1,0 +1,26 @@
+[
+ {
+  "index": {
+   "maker": "ВЕТЕРОК",
+   "series": "КИВ-125",
+   "edition": null,
+   "model": "КИВ-125",
+   "parts": [
+    {
+     "part": "items",
+     "groups": ["g1"]
+    }
+   ]
+  },
+  "a": {
+   "g1": [
+    {
+     "part": "items",
+     "records": "columns",
+     "fields": ["r1 duct_mm", "r2 house_wall_mm", "r3 damping_db", "r4 air_c", "r5 size_mm", "r6 weight_kg"],
+     "all": ["sort=inlet"]
+    }
+   ]
+  }
+ }
+]

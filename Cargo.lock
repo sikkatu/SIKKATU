@@ -3194,6 +3194,7 @@ dependencies = [
  "sikkatu-plan",
  "sikkatu-solve",
  "sikkatu-struct",
+ "sikkatu-vendor",
  "sikkatu-verify",
  "tempfile",
 ]
@@ -3242,6 +3243,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sikkatu-vendor"
+version = "0.0.0"
+dependencies = [
+ "libm",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sikkatu-brief",
+ "sikkatu-llm",
+ "sikkatu-model",
+]
+
+[[package]]
 name = "sikkatu-verify"
 version = "0.0.0"
 dependencies = [
@@ -3257,6 +3271,7 @@ dependencies = [
  "sikkatu-norms",
  "sikkatu-solve",
  "sikkatu-struct",
+ "sikkatu-vendor",
  "tempfile",
 ]
 
@@ -3992,6 +4007,7 @@ dependencies = [
  "sikkatu-ops",
  "sikkatu-solve",
  "sikkatu-struct",
+ "sikkatu-vendor",
  "sikkatu-verify",
  "tempfile",
  "ureq",

@@ -1,0 +1,71 @@
+{
+  "note": "Без чего инженерные системы не считаются (PR 8.3). Для каждого вида документа — его части; часть обязана быть, а у каждой её записи обязаны быть названные поля. Поля, без которых запись сама ничего не говорит (must в vendor_kinds.json), здесь не повторяются. Чего не хватает, называет замечание vendor-incomplete; числа взамен никто не придумывает.",
+  "kinds": {
+    "vrf-outdoor": {
+      "parts": {
+        "items": ["hp", "power", "charge_kg", "max_indoor", "size_mm", "weight_kg", "cooling_c"],
+        "combinations": [],
+        "cooling": [],
+        "length": [],
+        "space": ["front_mm", "back_mm", "side_mm", "between_mm"]
+      }
+    },
+    "vrf-indoor": {
+      "parts": {
+        "items": ["type", "power", "airflow_m3h", "sound_db", "size_mm", "weight_kg", "liquid_mm", "gas_mm", "drain_mm"],
+        "cooling": ["sc_kw"]
+      }
+    },
+    "vrf-hydro": {
+      "parts": {
+        "items": ["air_c", "water_mm", "liquid_mm", "gas_mm", "size_mm", "weight_kg", "room_c", "tank_pipe_max_m"]
+      }
+    },
+    "vrf-ms": {
+      "parts": {
+        "items": ["units_per_port", "power", "size_mm", "weight_kg"],
+        "pipes": ["in_liquid_mm", "in_gas_mm"]
+      }
+    },
+    "vrf-joints": {
+      "parts": {
+        "items": []
+      }
+    },
+    "vrf-design": {
+      "parts": {
+        "limits": ["far_equiv_m", "outdoor_m", "up_m", "down_m", "between_m"],
+        "pipes": [],
+        "charge_pipe": [],
+        "tube": [],
+        "insulation": [],
+        "supports": [],
+        "drain": [],
+        "rules": ["joint_equiv_m", "size_up_equiv_m", "joint_gap_mm", "drain_slope"]
+      }
+    },
+    "vent": {
+      "parts": {
+        "items": []
+      }
+    },
+    "copper": {
+      "parts": {
+        "tubes": ["bar"]
+      }
+    },
+    "drain": {
+      "parts": {
+        "pipes": [],
+        "supports": [],
+        "units": [],
+        "usage": []
+      }
+    },
+    "tank": {
+      "parts": {
+        "items": ["coil_kw", "bar", "max_c", "weight_kg"]
+      }
+    }
+  }
+}

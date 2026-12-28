@@ -1,0 +1,77 @@
+{
+  "pack": "kuprum-en-1057-copper",
+  "sha256": "60d63d833e4e5e3caf588fb6d2d60c48cf1a65dc114145760f067affb093de65",
+  "open": [
+    {
+      "path": "tubes/15,1,R250/bar",
+      "code": "vendor-readings",
+      "values": [
+        {
+          "v": 58,
+          "src": "d1:1:2",
+          "q": "Working pressure at 65 °C bar | 15 | 58",
+          "by": [
+            "words"
+          ]
+        },
+        {
+          "v": 82,
+          "src": "d1:1:2",
+          "q": "Working pressure at 20 °C bar | 15 | 82",
+          "by": [
+            "model"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tubes/22,1,R250/bar",
+      "code": "vendor-readings",
+      "values": [
+        {
+          "v": 37,
+          "src": "d1:1:2",
+          "q": "Working pressure at 65 °C bar | 22 | 37",
+          "by": [
+            "words"
+          ]
+        },
+        {
+          "v": 53,
+          "src": "d1:1:2",
+          "q": "Working pressure at 20 °C bar | 22 | 53",
+          "by": [
+            "model"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tubes/28,1.5,R250/bar",
+      "code": "vendor-readings",
+      "values": [
+        {
+          "v": 44,
+          "src": "d1:1:2",
+          "q": "Working pressure at 65 °C bar | 28 | 44",
+          "by": [
+            "words"
+          ]
+        },
+        {
+          "v": 63,
+          "src": "d1:1:2",
+          "q": "Working pressure at 20 °C bar | 28 | 63",
+          "by": [
+            "model"
+          ]
+        }
+      ]
+    }
+  ],
+  "look": [],
+  "must": [],
+  "need": [],
+  "curves": [],
+  "unread": []
+}

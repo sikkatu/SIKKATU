@@ -1,0 +1,126 @@
+{
+  "pack": "nordvik-hr-t-vrf-outdoor",
+  "kind": "vrf-outdoor",
+  "status": "draft",
+  "maker": "NORDVIK",
+  "series": "HR-T",
+  "sources": [
+    {"id": "d1", "file": "inputs/vendor/doc.pdf", "sha256": "f4ad59524117925c72fa78460161420ad5dd6f3ed20a231ed8c7f5dec139aa80", "edition": "2026-01 V1", "pages": 2}
+  ],
+  "items": [
+    {
+      "model": {"v": "HR-T224W3", "src": "d1:1:1-1", "q": "Model name | HR-T224W3"},
+      "hp": {"v": 8, "src": "d1:1:1-1", "q": "HP | 8"},
+      "cooling_kw": {"v": 22.4, "src": "d1:1:1-1", "q": "Cooling Capacity kW | 22.4"},
+      "heating_kw": {"v": 25, "src": "d1:1:1-1", "q": "Heating Capacity kW | 25.0"},
+      "cooling_input_kw": {"v": 5.31, "src": "d1:1:1-1", "q": "Cooling Power input kW | 5.31"},
+      "heating_input_kw": {"v": 5.62, "src": "d1:1:1-1", "q": "Heating Power input kW | 5.62"},
+      "power": {"v": "380-415/3/50", "src": "d1:1:1-1", "q": "Power supply V/Ph/Hz | 380-415/3/50"},
+      "charge_kg": {"v": 8, "src": "d1:1:1-1", "q": "Refrigerant Factory charge kg | 8"},
+      "liquid_mm": {"v": 9.53, "src": "d1:1:1-1", "q": "Pipe connections Liquid pipe mm | Φ9.53"},
+      "gas_low_mm": {"v": 19.1, "src": "d1:1:1-1", "q": "Pipe connections Low pressure gas pipe mm | Φ19.1"},
+      "gas_high_mm": {"v": 15.9, "src": "d1:1:1-1", "q": "Pipe connections High pressure gas pipe mm | Φ15.9"},
+      "max_indoor": {"v": 13, "src": "d1:1:1-1", "q": "Connected indoor units Maximum quantity | 13"},
+      "size_mm": {"w": {"v": 990, "src": "d1:1:1-1", "q": "Net dimensions (W×H×D) mm | 990×1635×790"}, "h": {"v": 1635, "src": "d1:1:1-1", "q": "Net dimensions (W×H×D) mm | 990×1635×790"}, "d": {"v": 790, "src": "d1:1:1-1", "q": "Net dimensions (W×H×D) mm | 990×1635×790"}},
+      "weight_kg": {"v": 232, "src": "d1:1:1-1", "q": "Net weight kg | 232"},
+      "sound_db": {"v": 57, "src": "d1:1:1-1", "q": "Sound pressure level dB(A) | 57"},
+      "cooling_c": {"min": {"v": -5, "src": "d1:1:1-1", "q": "Ambient temp. operation range Cooling °C(DB) | -5 ~ 52"}, "max": {"v": 52, "src": "d1:1:1-1", "q": "Ambient temp. operation range Cooling °C(DB) | -5 ~ 52"}},
+      "heating_c": {"min": {"v": -25, "src": "d1:1:1-1", "q": "Ambient temp. operation range Heating °C(WB) | -25 ~ 19"}, "max": {"v": 19, "src": "d1:1:1-1", "q": "Ambient temp. operation range Heating °C(WB) | -25 ~ 19"}}
+    },
+    {
+      "model": {"v": "HR-T280W3", "src": "d1:1:1-1", "q": "Model name | HR-T280W3"},
+      "hp": {"v": 10, "src": "d1:1:1-1", "q": "HP | 10"},
+      "cooling_kw": {"v": 28, "src": "d1:1:1-1", "q": "Cooling Capacity kW | 28.0"},
+      "heating_kw": {"v": 31.5, "src": "d1:1:1-1", "q": "Heating Capacity kW | 31.5"},
+      "cooling_input_kw": {"v": 7.02, "src": "d1:1:1-1", "q": "Cooling Power input kW | 7.02"},
+      "heating_input_kw": {"v": 7.38, "src": "d1:1:1-1", "q": "Heating Power input kW | 7.38"},
+      "power": {"v": "380-415/3/50", "src": "d1:1:1-1", "q": "Power supply V/Ph/Hz | 380-415/3/50"},
+      "charge_kg": {"v": 8, "src": "d1:1:1-1", "q": "Refrigerant Factory charge kg | 8"},
+      "liquid_mm": {"v": 9.53, "src": "d1:1:1-1", "q": "Pipe connections Liquid pipe mm | Φ9.53"},
+      "gas_low_mm": {"v": 22.2, "src": "d1:1:1-1", "q": "Pipe connections Low pressure gas pipe mm | Φ22.2"},
+      "gas_high_mm": {"v": 19.1, "src": "d1:1:1-1", "q": "Pipe connections High pressure gas pipe mm | Φ19.1"},
+      "max_indoor": {"v": 16, "src": "d1:1:1-1", "q": "Connected indoor units Maximum quantity | 16"},
+      "size_mm": {"w": {"v": 990, "src": "d1:1:1-1", "q": "Net dimensions (W×H×D) mm | 990×1635×790"}, "h": {"v": 1635, "src": "d1:1:1-1", "q": "Net dimensions (W×H×D) mm | 990×1635×790"}, "d": {"v": 790, "src": "d1:1:1-1", "q": "Net dimensions (W×H×D) mm | 990×1635×790"}},
+      "weight_kg": {"v": 232, "src": "d1:1:1-1", "q": "Net weight kg | 232"},
+      "sound_db": {"v": 58, "src": "d1:1:1-1", "q": "Sound pressure level dB(A) | 58"},
+      "cooling_c": {"min": {"v": -5, "src": "d1:1:1-1", "q": "Ambient temp. operation range Cooling °C(DB) | -5 ~ 52"}, "max": {"v": 52, "src": "d1:1:1-1", "q": "Ambient temp. operation range Cooling °C(DB) | -5 ~ 52"}},
+      "heating_c": {"min": {"v": -25, "src": "d1:1:1-1", "q": "Ambient temp. operation range Heating °C(WB) | -25 ~ 19"}, "max": {"v": 19, "src": "d1:1:1-1", "q": "Ambient temp. operation range Heating °C(WB) | -25 ~ 19"}}
+    },
+    {
+      "model": {"v": "HR-T400W3", "src": "d1:1:1-1", "q": "Model name | HR-T400W3"},
+      "hp": {"v": 14, "src": "d1:1:1-1", "q": "HP | 14"},
+      "cooling_kw": {"v": 40, "src": "d1:1:1-1", "q": "Cooling Capacity kW | 40.0"},
+      "heating_kw": {"v": 45, "src": "d1:1:1-1", "q": "Heating Capacity kW | 45.0"},
+      "cooling_input_kw": {"v": 11.4, "src": "d1:1:1-1", "q": "Cooling Power input kW | 11.4"},
+      "heating_input_kw": {"v": 11.9, "src": "d1:1:1-1", "q": "Heating Power input kW | 11.9"},
+      "power": {"v": "380-415/3/50", "src": "d1:1:1-1", "q": "Power supply V/Ph/Hz | 380-415/3/50"},
+      "charge_kg": {"v": 10, "src": "d1:1:1-1", "q": "Refrigerant Factory charge kg | 10"},
+      "liquid_mm": {"v": 12.7, "src": "d1:1:1-1", "q": "Pipe connections Liquid pipe mm | Φ12.7"},
+      "gas_low_mm": {"v": 28.6, "src": "d1:1:1-1", "q": "Pipe connections Low pressure gas pipe mm | Φ28.6"},
+      "gas_high_mm": {"v": 22.2, "src": "d1:1:1-1", "q": "Pipe connections High pressure gas pipe mm | Φ22.2"},
+      "max_indoor": {"v": 23, "src": "d1:1:1-1", "q": "Connected indoor units Maximum quantity | 23"},
+      "size_mm": {"w": {"v": 1340, "src": "d1:1:1-1", "q": "Net dimensions (W×H×D) mm | 1340×1635×825"}, "h": {"v": 1635, "src": "d1:1:1-1", "q": "Net dimensions (W×H×D) mm | 1340×1635×825"}, "d": {"v": 825, "src": "d1:1:1-1", "q": "Net dimensions (W×H×D) mm | 1340×1635×825"}},
+      "weight_kg": {"v": 300, "src": "d1:1:1-1", "q": "Net weight kg | 300"},
+      "sound_db": {"v": 61, "src": "d1:1:1-1", "q": "Sound pressure level dB(A) | 61"},
+      "cooling_c": {"min": {"v": -5, "src": "d1:1:1-1", "q": "Ambient temp. operation range Cooling °C(DB) | -5 ~ 52"}, "max": {"v": 52, "src": "d1:1:1-1", "q": "Ambient temp. operation range Cooling °C(DB) | -5 ~ 52"}},
+      "heating_c": {"min": {"v": -25, "src": "d1:1:1-1", "q": "Ambient temp. operation range Heating °C(WB) | -25 ~ 19"}, "max": {"v": 19, "src": "d1:1:1-1", "q": "Ambient temp. operation range Heating °C(WB) | -25 ~ 19"}}
+    }
+  ],
+  "combinations": [
+    {
+      "hp": {"v": 18, "src": "d1:1:1-2", "q": "System capacity HP | 18"},
+      "cooling_kw": {"v": 50.4, "src": "d1:1:1-2", "q": "Capacity kW | 18 | 50.4"},
+      "modules": {"v": [8,10], "src": "d1:1:1-2", "q": "Combination type | 18 | 8HP+10HP"},
+      "max_indoor": {"v": 29, "src": "d1:1:1-2", "q": "Maximum number of connected indoor units | 18 | 29"}
+    },
+    {
+      "hp": {"v": 22, "src": "d1:1:1-2", "q": "System capacity HP | 22"},
+      "cooling_kw": {"v": 62.4, "src": "d1:1:1-2", "q": "Capacity kW | 22 | 62.4"},
+      "modules": {"v": [8,14], "src": "d1:1:1-2", "q": "Combination type | 22 | 8HP+14HP"},
+      "max_indoor": {"v": 36, "src": "d1:1:1-2", "q": "Maximum number of connected indoor units | 22 | 36"}
+    },
+    {
+      "hp": {"v": 28, "src": "d1:1:1-2", "q": "System capacity HP | 28"},
+      "cooling_kw": {"v": 80, "src": "d1:1:1-2", "q": "Capacity kW | 28 | 80.0"},
+      "modules": {"v": [14,14], "src": "d1:1:1-2", "q": "Combination type | 28 | 14HP+14HP"},
+      "max_indoor": {"v": 46, "src": "d1:1:1-2", "q": "Maximum number of connected indoor units | 28 | 46"}
+    }
+  ],
+  "ratio": [],
+  "cooling": [],
+  "heating": [],
+  "length": [
+    {
+      "mode": {"v": "cooling", "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 1"},
+      "rate": {"v": 1, "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 1"},
+      "line": {"v": [[10,9.99],[11.97,-12.03]], "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 1"}
+    },
+    {
+      "mode": {"v": "cooling", "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.96"},
+      "rate": {"v": 0.96, "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.96"},
+      "line": {"v": [[31,31],[36,-36]], "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.96"}
+    },
+    {
+      "mode": {"v": "cooling", "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.92"},
+      "rate": {"v": 0.92, "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.92"},
+      "line": {"v": [[55.97,55.98],[64.01,-59.96]], "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.92"}
+    },
+    {
+      "mode": {"v": "cooling", "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.88"},
+      "rate": {"v": 0.88, "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.88"},
+      "line": {"v": [[82.01,59.96],[91.97,-59.96]], "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.88"}
+    },
+    {
+      "mode": {"v": "cooling", "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.85"},
+      "rate": {"v": 0.85, "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.85"},
+      "line": {"v": [[103.99,59.96],[113.99,-59.96]], "src": "d1:2:figure 1-1", "q": "Figure 1-1: Rate of change in cooling capacity, H (m) over L (m) | 0.85"}
+    }
+  ],
+  "space": {
+    "front_mm": {"v": 900, "src": "d1:1:text", "q": "In front of a unit leave a clearance of at least 900 mm. At the rear of a unit leave a space of at least 300 mm. At"},
+    "back_mm": {"v": 300, "src": "d1:1:text", "q": "In front of a unit leave a clearance of at least 900 mm. At the rear of a unit leave a space of at least 300 mm. At"},
+    "side_mm": {"v": 250, "src": "d1:1:text", "q": "the sides of a unit leave a space of at least 250 mm. Between two outdoor units leave at least 120 mm."},
+    "between_mm": {"v": 120, "src": "d1:1:text", "q": "the sides of a unit leave a space of at least 250 mm. Between two outdoor units leave at least 120 mm."}
+  },
+  "history": []
+}

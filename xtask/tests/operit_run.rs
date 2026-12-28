@@ -17,7 +17,7 @@ use std::time::Duration;
 use rquickjs::{CatchResultExt, Context, Function, Promise, Runtime};
 use serde_json::{json, Value};
 use sikkatu_model::sha256_hex;
-use xtask::operit::{archive, script};
+use xtask::operit::{archive, script, Package, PACKAGES};
 
 #[path = "../../sikkatu-ops/tests/common/by_heart.rs"]
 mod by_heart;
@@ -37,7 +37,7 @@ fn main() {
     if std::env::var_os(AS_PROGRAM).is_some() {
         std::process::exit(sikkatu_cli::main_with(&args));
     }
-    let tests: [(&str, fn()); 10] = [
+    let tests: [(&str, fn()); 11] = [
         (
             "the_package_brings_the_program",
             the_package_brings_the_program,
@@ -58,6 +58,10 @@ fn main() {
         (
             "a_model_without_room_gets_more",
             a_model_without_room_gets_more,
+        ),
+        (
+            "a_document_of_a_maker_is_found_and_read",
+            a_document_of_a_maker_is_found_and_read,
         ),
         ("another_program_gives_way", another_program_gives_way),
         ("the_screens_show_and_speak", the_screens_show_and_speak),
@@ -110,6 +114,8 @@ struct Tablet {
     copied: Option<String>,
     /// Another application is on the screen.
     hidden: bool,
+    /// What is at some addresses of the internet.
+    internet: BTreeMap<String, Vec<u8>>,
     /// The model the user has chosen, and what is wrong with it.
     model: Model,
 }
@@ -117,6 +123,8 @@ struct Tablet {
 /// The models of Operit: the one of the conversations, and one for pictures.
 struct Model {
     knows: ByHeart,
+    /// What it says to a question with these words, before what it knows.
+    told: Vec<(String, String)>,
     /// Whether the one of the conversations sees pictures itself.
     sees: bool,
     /// The refusals to come, in turn.
@@ -190,8 +198,10 @@ impl Tablet {
             closed: None,
             copied: None,
             hidden: false,
+            internet: BTreeMap::new(),
             model: Model {
                 knows: ByHeart::of("en"),
+                told: Vec::new(),
                 sees: false,
                 refuses: Vec::new(),
                 limit: 4096,
@@ -264,6 +274,20 @@ impl Tablet {
                 Some(bytes) => Ok(json!(String::from_utf8_lossy(bytes))),
                 None => Err(format!("no file {first}")),
             },
+            "http" if !is_here(first) => {
+                assert!(first["headers"]["Authorization"].is_null(), "{first}");
+                let page = self.page(first)?;
+                Ok(json!({"statusCode": 200, "content": String::from_utf8(page).unwrap()}))
+            }
+            // A browser finds what a plain request does not get.
+            "visit" => {
+                let link = |to: &str, words: &str| json!({"url": to, "text": words});
+                self.page(&json!({"url": format!("browser {}", text(&first["url"]))}))?;
+                Ok(json!({"links": [
+                    link("https://duckduckgo.com/feedback.html", "Feedback"),
+                    link(&format!("https://www.bing.com/ck/a?!&&p=1&u=a1{}&ntb=1", "aHR0cHM6Ly9ub3JkdmlrLmV4YW1wbGUvaHItdA"), "HR-T series"),
+                ]}))
+            }
             "http" => self.http(first),
             "shell" => self.shell(&text(first)),
             "resource" => {
@@ -292,7 +316,10 @@ impl Tablet {
             "download" => {
                 let to = self.file(&text(&first["destination"]));
                 std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-                let (status, body) = request("GET", first, None)?;
+                let (status, body) = match is_here(first) {
+                    true => request("GET", first, None)?,
+                    false => (200, self.page(first)?),
+                };
                 if status != 200 {
                     return Err(format!("HTTP {status}"));
                 }
@@ -373,9 +400,15 @@ impl Tablet {
                 // One that has thought until its limit gives nothing back, and nobody says why.
                 let as_chosen = first["enableThinking"] == true;
                 let thinks = self.model.thinks[usize::from(as_chosen)];
-                let says = match thinks < self.model.limit {
-                    true => self.model.knows.says(&words),
-                    false => String::new(),
+                let told = self
+                    .model
+                    .told
+                    .iter()
+                    .find(|(of, _)| words.contains(&of[..]));
+                let says = match (thinks < self.model.limit, told) {
+                    (true, Some((_, says))) => says.clone(),
+                    (true, None) => self.model.knows.says(&words),
+                    (false, _) => String::new(),
                 };
                 Ok(json!({"text": says, "finishReason": "stop"}))
             }
@@ -388,6 +421,13 @@ impl Tablet {
             // What only the hands of the user would show.
             _ => Ok(json!({})),
         }
+    }
+
+    /// What is at an address of the internet.
+    fn page(&self, asked: &Value) -> Result<Vec<u8>, String> {
+        let page = self.internet.get(asked["url"].as_str().unwrap());
+        page.cloned()
+            .ok_or_else(|| "Unable to resolve host".to_string())
     }
 
     fn http(&mut self, asked: &Value) -> Result<Value, String> {
@@ -441,6 +481,14 @@ impl Drop for Tablet {
     fn drop(&mut self) {
         self.stop();
     }
+}
+
+/// Whether a request is for the server of this device.
+fn is_here(asked: &Value) -> bool {
+    asked["url"]
+        .as_str()
+        .unwrap()
+        .starts_with("http://127.0.0.1:")
 }
 
 /// One request over the network; `body` with the boundary of its parts, if it has any.
@@ -519,9 +567,17 @@ impl Engine {
         text.map_or(Value::Null, |t| serde_json::from_str(&t).unwrap())
     }
 
-    /// The tool `name` called the way Operit does it.
+    /// The tool `name` called the way Operit does it, of the package that has it.
     fn tool(&self, name: &str, given: Value) -> Value {
-        self.run(&format!("return load('sikkatu.js').{name}({given});"))
+        let own = |p: &&Package| script(p, true, "1.0.0").contains(&format!("exports.{name} = "));
+        let package = PACKAGES
+            .iter()
+            .find(own)
+            .unwrap_or_else(|| panic!("no {name}"));
+        self.run(&format!(
+            "return load('{}.js').{name}({given});",
+            package.name
+        ))
     }
 
     /// The answer to a call that is refused: what the model reads of it.
@@ -935,6 +991,106 @@ fn a_model_without_room_gets_more() {
     assert_eq!(tablet.borrow().times("set"), 2);
 }
 
+/// The user wants equipment, and nobody here has its data: the package finds the document of the
+/// maker on the internet, brings it to the server, and the model of the user reads it. What it has
+/// read waits for the user on the screen.
+fn a_document_of_a_maker_is_found_and_read() {
+    let tablet = Tablet::new(unpacked());
+    tablet.borrow_mut().env.remove("SIKKATU_LLM");
+    let engine = Engine::new(&tablet);
+    engine.done("project_new", json!({"project": "dom", "title": "t"}));
+    let own = xtask::workspace_root().join("tests/vendor/vi01");
+    let pdf = "https://nordvik.example/docs/HR-T%20data%20book.pdf";
+    let results = "<html><a class=\"logo\" href=\"/html/\"><img></a>\
+        <h2><a rel=\"nofollow\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fnordvik.example%2Fhr%2Dt&amp;rut=1\">HR-T <b>series</b></a></h2>\
+        <h2><a href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fnordvik.example%2Fdocs%2FHR%2DT%2520data%2520book.pdf&amp;rut=2\">HR-T &amp; HM\n data book</a></h2>\
+        <a href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fnordvik.example%2Fdocs%2FHR%2DT%2520data%2520book.pdf&amp;rut=2\">nordvik.example/docs/HR-T data book.pdf</a>\
+        <a href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fnordvik.example%2Fdocs%2FHR%2DT%2520data%2520book.pdf&amp;rut=2\">Capacities, sizes and pipes of the outdoor units of the series HR-T</a></html>";
+    {
+        let mut t = tablet.borrow_mut();
+        let page = |words: &str| format!("https://html.duckduckgo.com/html/?q={words}");
+        t.internet = BTreeMap::from([
+            (page("NORDVIK%20HR-T%20%26%20HM"), results.into()),
+            (page("odd"), "<html>Are you a robot?</html>".into()),
+            (format!("browser {}", page("odd")), Vec::new()),
+            (pdf.to_string(), std::fs::read(own.join("doc.pdf")).unwrap()),
+            (
+                "https://nordvik.example/hr-t".to_string(),
+                "<html>Our series</html>".into(),
+            ),
+        ]);
+        let recorded = std::fs::read_to_string(own.join("ingest.replay.json")).unwrap();
+        let recorded: Vec<Value> = serde_json::from_str(&recorded).unwrap();
+        let one = |r: &Value| {
+            let of = |v: &Value| v.as_str().unwrap().to_string();
+            (
+                of(&r["request"]["messages"][0]["content"]),
+                of(&r["response"]["text"]),
+            )
+        };
+        t.model.told = recorded.iter().map(one).collect();
+    }
+    // A file comes before a page, whatever their order, and each once.
+    let v = engine.done("search", json!({"query": "NORDVIK HR-T & HM"}));
+    assert_eq!(v["note"], say("found"));
+    let about = "Capacities, sizes and pipes of the outdoor units of the series HR-T";
+    let links = json!([
+        {"url": pdf, "title": "HR-T & HM data book", "pdf": true, "about": about},
+        {"url": "https://nordvik.example/hr-t", "title": "HR-T series", "pdf": false},
+    ]);
+    assert_eq!(v["links"], links);
+    // Where a plain request gets nothing a browser looks, and without any answer it is said why.
+    let v = engine.done("search", json!({"query": "odd"}));
+    assert_eq!(v["links"][0]["url"], "https://nordvik.example/hr-t", "{v}");
+    assert_eq!(v["links"].as_array().unwrap().len(), 1);
+    let e = engine.refused("search", json!({"query": "nothing"}));
+    assert_eq!(
+        e,
+        say("no_search").replace("{why}", "Unable to resolve host")
+    );
+
+    for (url, word) in [
+        ("https://nordvik.example/hr-t", "no_pdf"),
+        ("https://nordvik.example/gone.pdf", "no_download"),
+        ("http://192.168.1.1/a.pdf", "no_page"),
+        ("http://localhost:8790/a.pdf", "no_page"),
+        ("file:///sdcard/a.pdf", "no_page"),
+    ] {
+        let e = engine.refused("fetch", json!({"url": url}));
+        let words = say(word)
+            .replace("{url}", url)
+            .replace("{why}", "Unable to resolve host");
+        assert_eq!(e, words);
+    }
+    let v = engine.done("fetch", json!({"url": pdf}));
+    assert_eq!(v["file"], "HR-T_data_book.pdf");
+    let kept = std::fs::read_dir(tablet.borrow().file("/sdcard/Download/Operit/cleanOnExit"));
+    assert_eq!(kept.unwrap().count(), 0, "nothing is left on the tablet");
+
+    let given =
+        json!({"project": "dom", "blob": v["blob"], "file": v["file"], "kind": "vrf-outdoor"});
+    let v = engine.done("vendor_ingest", given);
+    assert_eq!(v["result"]["pack"], "nordvik-hr-t-vrf-outdoor", "{v}");
+    assert_eq!(
+        (&v["result"]["status"], &v["result"]["review"]["open"]),
+        (&json!("draft"), &json!(0))
+    );
+    let expected = std::fs::read_to_string(own.join("expected.pack.json")).unwrap();
+    let expected: Value = serde_json::from_str(&expected).unwrap();
+    let pack = tablet
+        .borrow()
+        .home("projects/dom/inputs/vendor/nordvik-hr-t-vrf-outdoor/pack.json");
+    let pack: Value = serde_json::from_str(&std::fs::read_to_string(pack).unwrap()).unwrap();
+    for part in ["items", "combinations", "length", "space"] {
+        assert_eq!(pack[part], expected[part], "{part}");
+    }
+    // The model has read it and cannot say that it is right: no tool does that.
+    let all: Vec<String> = PACKAGES.iter().map(|p| script(p, true, "1.0.0")).collect();
+    assert!(all
+        .iter()
+        .all(|s| !s.contains("exports.vendor_confirm") && !s.contains("exports.vendor_set")));
+}
+
 /// A package with a newer program ends the server of the old one and starts its own.
 fn another_program_gives_way() {
     let tablet = Tablet::new(unpacked());
@@ -1196,7 +1352,7 @@ fn sikkatucad_comes_to_the_screen() {
 /// The one file has no program with it: it says where it looked for it. The token goes to no
 /// other machine.
 fn the_file_alone_says_what_it_needs() {
-    let alone = script(false, "1.0.0").into_bytes();
+    let alone = script(&PACKAGES[0], false, "1.0.0").into_bytes();
     let tablet = Tablet::new(BTreeMap::from([("sikkatu.js".to_string(), alone)]));
     let e = Engine::new(&tablet).refused("project_list", json!({}));
     let at = tablet.borrow().home("bin/sikkatu").display().to_string();

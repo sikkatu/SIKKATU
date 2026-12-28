@@ -1,0 +1,469 @@
+{
+  "$defs": {
+    "src": {
+      "description": "document:page:table (d1:25:2-1.3), or owner for what a person gave",
+      "pattern": "^(owner|d[1-9][0-9]*:[1-9][0-9]*(:.*)?)$",
+      "type": "string"
+    },
+    "value": {
+      "additionalProperties": false,
+      "properties": {
+        "also": {
+          "items": {
+            "$ref": "#/$defs/src"
+          },
+          "type": "array"
+        },
+        "q": {
+          "maxLength": 120,
+          "type": "string"
+        },
+        "src": {
+          "$ref": "#/$defs/src"
+        },
+        "v": true,
+        "when": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "v",
+        "src"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/sikkatu/SIKKATU/schema/vendor-vrf-ms.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "confirmed": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "history": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "now": true,
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "was": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "was",
+          "now",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "items": {
+      "description": "MS boxes",
+      "items": {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "model"
+            ]
+          }
+        ],
+        "properties": {
+          "charge_kg": {
+            "$ref": "#/$defs/value",
+            "description": "Refrigerant charge, kg",
+            "properties": {
+              "v": {
+                "maximum": 20,
+                "minimum": 0,
+                "type": "number"
+              }
+            }
+          },
+          "in_gas_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the indoor unit: gas, mm",
+            "properties": {
+              "v": {
+                "items": {
+                  "maximum": 60,
+                  "minimum": 6,
+                  "type": "number"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            }
+          },
+          "in_liquid_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the indoor unit: liquid, mm",
+            "properties": {
+              "v": {
+                "items": {
+                  "maximum": 30,
+                  "minimum": 4,
+                  "type": "number"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            }
+          },
+          "model": {
+            "$ref": "#/$defs/value",
+            "description": "Model",
+            "properties": {
+              "v": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          },
+          "out_high_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the outdoor unit: high-pressure gas, mm",
+            "properties": {
+              "v": {
+                "items": {
+                  "maximum": 80,
+                  "minimum": 6,
+                  "type": "number"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            }
+          },
+          "out_liquid_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the outdoor unit: liquid, mm",
+            "properties": {
+              "v": {
+                "items": {
+                  "maximum": 60,
+                  "minimum": 4,
+                  "type": "number"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            }
+          },
+          "out_low_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the outdoor unit: low-pressure gas, mm",
+            "properties": {
+              "v": {
+                "items": {
+                  "maximum": 80,
+                  "minimum": 6,
+                  "type": "number"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            }
+          },
+          "port_kw": {
+            "$ref": "#/$defs/value",
+            "description": "Capacity of a port, at most, kW",
+            "properties": {
+              "v": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "number"
+              }
+            }
+          },
+          "ports": {
+            "$ref": "#/$defs/value",
+            "description": "Ports",
+            "properties": {
+              "v": {
+                "maximum": 48,
+                "minimum": 1,
+                "type": "integer"
+              }
+            }
+          },
+          "power": {
+            "$ref": "#/$defs/value",
+            "description": "Power supply",
+            "properties": {
+              "v": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          },
+          "size_mm": {
+            "additionalProperties": false,
+            "description": "Dimensions",
+            "minProperties": 1,
+            "properties": {
+              "d": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "type": "number"
+                  }
+                }
+              },
+              "h": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "type": "number"
+                  }
+                }
+              },
+              "w": {
+                "$ref": "#/$defs/value",
+                "properties": {
+                  "v": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "type": "object"
+          },
+          "sound_db": {
+            "$ref": "#/$defs/value",
+            "description": "Sound pressure, dB(A)",
+            "properties": {
+              "v": {
+                "maximum": 80,
+                "minimum": 10,
+                "type": "number"
+              }
+            }
+          },
+          "total_kw": {
+            "$ref": "#/$defs/value",
+            "description": "Total capacity, at most, kW",
+            "properties": {
+              "v": {
+                "maximum": 400,
+                "minimum": 1,
+                "type": "number"
+              }
+            }
+          },
+          "units": {
+            "$ref": "#/$defs/value",
+            "description": "Number of units",
+            "properties": {
+              "v": {
+                "maximum": 128,
+                "minimum": 1,
+                "type": "integer"
+              }
+            }
+          },
+          "units_per_port": {
+            "$ref": "#/$defs/value",
+            "description": "Units on a port, at most",
+            "properties": {
+              "v": {
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              }
+            }
+          },
+          "weight_kg": {
+            "$ref": "#/$defs/value",
+            "description": "Weight, kg",
+            "properties": {
+              "v": {
+                "maximum": 300,
+                "minimum": 1,
+                "type": "number"
+              }
+            }
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "kind": {
+      "const": "vrf-ms"
+    },
+    "maker": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "pack": {
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
+      "type": "string"
+    },
+    "pipes": {
+      "description": "Pipes of the MS boxes",
+      "items": {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "model"
+            ]
+          }
+        ],
+        "properties": {
+          "in_gas_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the indoor unit: gas, mm",
+            "properties": {
+              "v": {
+                "maximum": 60,
+                "minimum": 6,
+                "type": "number"
+              }
+            }
+          },
+          "in_liquid_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the indoor unit: liquid, mm",
+            "properties": {
+              "v": {
+                "maximum": 30,
+                "minimum": 4,
+                "type": "number"
+              }
+            }
+          },
+          "model": {
+            "$ref": "#/$defs/value",
+            "description": "Model",
+            "properties": {
+              "v": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          },
+          "out_high_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the outdoor unit: high-pressure gas, mm",
+            "properties": {
+              "v": {
+                "maximum": 80,
+                "minimum": 6,
+                "type": "number"
+              }
+            }
+          },
+          "out_liquid_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the outdoor unit: liquid, mm",
+            "properties": {
+              "v": {
+                "maximum": 60,
+                "minimum": 4,
+                "type": "number"
+              }
+            }
+          },
+          "out_low_mm": {
+            "$ref": "#/$defs/value",
+            "description": "To the outdoor unit: low-pressure gas, mm",
+            "properties": {
+              "v": {
+                "maximum": 80,
+                "minimum": 6,
+                "type": "number"
+              }
+            }
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "series": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "edition": {
+            "type": "string"
+          },
+          "file": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^d[1-9][0-9]*$",
+            "type": "string"
+          },
+          "pages": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "file",
+          "sha256",
+          "pages"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "confirmed"
+      ]
+    }
+  },
+  "required": [
+    "pack",
+    "kind",
+    "maker",
+    "series",
+    "sources"
+  ],
+  "title": "Sikkatu pack.json, MS boxes",
+  "type": "object"
+}

@@ -48,6 +48,7 @@ use crate::ops::{op_failed, rules_error};
 use crate::rafters::{roof_of, Framed};
 use crate::registry::{typed, Args, Kind, OpCtx, Registry};
 use crate::runs::{analysis_of, Analysed};
+use crate::vendor::OnDisk;
 
 /// Where a project stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -100,6 +101,7 @@ pub(crate) struct Worked {
     pub analysis: Option<Analysed>,
     pub design: Option<Designed>,
     pub roof: Option<Framed>,
+    packs: OnDisk,
 }
 
 impl Worked {
@@ -109,6 +111,7 @@ impl Worked {
             analysis: analysis_of(root, model),
             design: design_of(root, model),
             roof: roof_of(root, model),
+            packs: OnDisk(root.to_path_buf()),
         }
     }
 
@@ -124,6 +127,7 @@ impl Worked {
             roof_now: design.and_then(|d| d.roof.as_ref()),
             rafters: roof.map(|f| &f.frame),
             rafters_rules: roof.and_then(|f| f.rules.as_ref()),
+            packs: Some(&self.packs),
             ..Beside::default()
         }
     }

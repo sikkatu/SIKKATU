@@ -1,0 +1,16 @@
+{
+  "pack": "veterok-kiv-125-vent",
+  "sha256": "dac70694e1aa069247e9cfb53c984d2a0acc3371a53f81157a9c5e6e74ba528b",
+  "open": [],
+  "look": [],
+  "must": [],
+  "need": [],
+  "curves": [
+    {
+      "v": "flow",
+      "src": "d1:1:figure 2",
+      "q": "Рис. 2. График расхода воздуха в зависимости от разности давлений"
+    }
+  ],
+  "unread": []
+}

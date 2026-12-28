@@ -157,6 +157,8 @@ button:disabled { opacity: .45; cursor: default; }
 
 .chip small { display: block; font-weight: 400; color: var(--soft); }
 
+.chip i, summary i { font-style: normal; font-size: 12px; margin-inline-start: 6px; padding: 1px 6px; border-radius: 9px; background: var(--line); color: var(--ink); }
+
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 .row.chooser { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; }
@@ -322,7 +324,7 @@ svg .pile .u2 { fill: var(--use-2); }
 svg .pile .u3 { fill: var(--use-3); }
 svg .pile .u4 { fill: var(--use-4); }
 svg .rooms .on { fill: var(--tint); stroke: var(--accent); stroke-width: 60; }
-svg:not(.sheet) g:not(.rooms):not(.letters):not(.pile):not(.thing) > .on { stroke: var(--bad); fill: var(--bad); stroke-width: 60; }
+svg:not(.sheet, .leaf) g:not(.rooms):not(.letters):not(.pile):not(.thing) > .on { stroke: var(--bad); fill: var(--bad); stroke-width: 60; }
 svg .thing > .on { stroke: var(--accent); stroke-width: 60; }
 svg .sides > .on { stroke: var(--accent) !important; fill: none !important; stroke-width: 420 !important; }
 svg .pile > .on { stroke: var(--bad); stroke-width: 160; paint-order: stroke; }
@@ -342,6 +344,20 @@ svg .pile > .on { stroke: var(--bad); stroke-width: 160; paint-order: stroke; }
 .sheet .words { fill: var(--ink); }
 .sheet [data-sheet], .sheet [data-part] { fill: var(--accent); cursor: pointer; }
 .sheet .words .on { stroke: var(--mark); stroke-width: 200; paint-order: stroke; stroke-linejoin: round; }
+
+/* A page of a maker's document: what was read on it is tinted, what is looked at is marked as
+   with a marker. The paper stays white in the dark. */
+.leaf .read { fill: #0c6a5b; opacity: .1; }
+.leaf .marks path { fill: transparent; cursor: pointer; }
+.leaf .marks .on { fill: #ffd400; opacity: .5; stroke: #b3261e; stroke-width: 28; mix-blend-mode: multiply; }
+
+.pages { display: flex; align-items: center; flex: none; font-size: 13px; color: var(--soft); white-space: nowrap; }
+
+.over .pages svg { width: 18px; height: 18px; margin: 0; }
+
+#next .quote, .room .quote { margin: 8px 0; padding-inline-start: 10px; border-inline-start: 3px solid var(--line); font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
+
+#next .left { margin: 10px 0 0; font-size: 13px; }
 
 /* ---------------------------------------------------------------- the lists */
 
@@ -375,6 +391,28 @@ svg .pile > .on { stroke: var(--bad); stroke-width: 160; paint-order: stroke; }
 
 .list .two > small, .list .two span small { overflow-wrap: anywhere; }
 
+.list details { padding: 0; }
+
+.list summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; }
+
+.list summary::-webkit-details-marker { display: none; }
+
+.list summary::before { content: ""; width: 7px; height: 7px; margin: 0 12px 0 3px; border: solid var(--soft); border-width: 0 2px 2px 0; rotate: -45deg; }
+
+.list details[open] > summary::before { rotate: 45deg; }
+
+.list summary span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.list details details { margin-inline-start: 12px; border-top: 1px solid var(--line); }
+
+.list details .two, .list div > .two { width: 100%; padding: 8px 0; }
+
+.list details > .two { padding-inline-start: 22px; border-top: 1px solid var(--line); }
+
+.list details .two > :last-child, .list div > .two > :last-child { flex: 0 0 auto; max-width: 60%; text-align: end; overflow-wrap: anywhere; }
+
+.list .two > :only-child { flex: 1 !important; max-width: none !important; text-align: start !important; color: inherit !important; }
+
 .list .on .two { font-weight: 600; }
 
 .list .on .two > :last-child { color: inherit; }
@@ -388,6 +426,10 @@ svg .pile > .on { stroke: var(--bad); stroke-width: 160; paint-order: stroke; }
 .room header b { font-size: 17px; display: block; }
 
 .room small { color: var(--soft); }
+
+.room .says { margin: 0 0 4px; font-size: 20px; overflow-wrap: anywhere; }
+
+.room .warning { margin: 0 0 8px; color: var(--warn); }
 
 .room .row { margin-bottom: 8px; }
 

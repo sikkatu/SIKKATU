@@ -1,0 +1,66 @@
+{
+ "kind": "vrf-indoor",
+ "checked": "reader",
+ "docs": [
+  {
+   "file": "midea-mi2-q4c-engineering-data.pdf",
+   "sha256": "d9e2e6a6bdf3840c6197c8187d36f6da854a53f8050c80e41cfde4046af2eff3",
+   "index": {
+    "maker": "Midea",
+    "series": "MI2-Q4C",
+    "edition": "Ver. 2020‐10",
+    "model": null,
+    "parts": [
+     {
+      "part": "items",
+      "groups": [
+       "g1"
+      ]
+     },
+     {
+      "part": "cooling",
+      "groups": [
+       "g4"
+      ]
+     }
+    ]
+   },
+   "a": {
+    "g1": [
+     {
+      "part": "items",
+      "records": "columns",
+      "fields": [
+       "r1 model",
+       "r2 power",
+       "r3 cooling_kw",
+       "r5 cooling_input_w",
+       "r6 heating_kw",
+       "r8 heating_input_w",
+       "r17 airflow_m3h",
+       "r18 sound_db",
+       "r19 size_mm",
+       "r21 weight_kg",
+       "r22 panel_mm",
+       "r27 liquid_mm",
+       "r27 gas_mm 2",
+       "r28 drain_mm"
+      ]
+     }
+    ],
+    "g4": [
+     {
+      "part": "cooling",
+      "records": "matrix",
+      "fields": [
+       "c1 model",
+       "r2 in_c",
+       "c2 tc_kw",
+       "c3 sc_kw"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

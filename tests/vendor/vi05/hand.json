@@ -1,0 +1,25 @@
+[
+ {
+  "index": {
+   "maker": "AKVARO",
+   "series": "AQ-HP",
+   "edition": null,
+   "model": null,
+   "parts": [
+    {
+     "part": "items",
+     "groups": ["g1"]
+    }
+   ]
+  },
+  "a": {
+   "g1": [
+    {
+     "part": "items",
+     "records": "rows",
+     "fields": ["c1 model", "c2 volume_l", "c3 height_mm", "c4 diameter_mm", "c5 weight_kg", "c6 coil_kw", "c7 bar"]
+    }
+   ]
+  }
+ }
+]

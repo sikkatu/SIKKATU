@@ -1,0 +1,43 @@
+{
+  "pack": "nordvik-hr-t-vrf-design",
+  "kind": "vrf-design",
+  "status": "draft",
+  "maker": "NORDVIK",
+  "series": "HR-T",
+  "sources": [
+    {"id": "d1", "file": "inputs/vendor/doc1.pdf", "sha256": "8eca090dc24d9776794e3af02587a4923d924b1331e080c49303a336ab0673ef", "edition": "2026-01", "pages": 1},
+    {"id": "d2", "file": "inputs/vendor/doc2.pdf", "sha256": "14880c2c05609c2a6f5dddf3bb56dd7e632479674e095fdfa8d914c447de0c2e", "edition": "2026-05", "pages": 1}
+  ],
+  "limits": [],
+  "pipes": [],
+  "size_up": [],
+  "charge_outdoor": [],
+  "charge_box": [],
+  "charge_pipe": [
+    {
+      "mm": {"v": 6.35, "src": "d1:1:3-1", "q": "Liquid pipe diameter mm | Φ6.35", "also": ["d2:1:7"]},
+      "kg_m": {"v": 0.022, "src": "d1:1:3-1", "q": "Additional charge per meter kg | Φ6.35 | 0.022", "also": ["d2:1:7"]}
+    },
+    {
+      "mm": {"v": 9.53, "src": "d1:1:3-1", "q": "Liquid pipe diameter mm | Φ9.53", "also": ["d2:1:7"]},
+      "kg_m": {"v": 0.057, "src": "d1:1:3-1", "q": "Additional charge per meter kg | Φ9.53 | 0.057", "also": ["d2:1:7"]}
+    },
+    {
+      "mm": {"v": 12.7, "src": "d1:1:3-1", "q": "Liquid pipe diameter mm | Φ12.7", "also": ["d2:1:7"]}
+    },
+    {
+      "mm": {"v": 15.9, "src": "d1:1:3-1", "q": "Liquid pipe diameter mm | Φ15.9", "also": ["d2:1:7"]},
+      "kg_m": {"v": 0.17, "src": "d1:1:3-1", "q": "Additional charge per meter kg | Φ15.9 | 0.170", "also": ["d2:1:7"]}
+    },
+    {
+      "mm": {"v": 19.1, "src": "d2:1:7", "q": "Liquid pipe diameter mm | Φ19.1"},
+      "kg_m": {"v": 0.26, "src": "d2:1:7", "q": "Additional charge per meter kg | Φ19.1 | 0.260"}
+    }
+  ],
+  "tube": [],
+  "insulation": [],
+  "supports": [],
+  "drain": [],
+  "rules": {},
+  "history": []
+}

@@ -37,17 +37,20 @@ pub enum TaskClass {
     Write,
     /// The replies of the dialogue.
     Chat,
+    /// What stands where in the tables of a maker's document (PR 8.3).
+    Vendor,
 }
 
 impl TaskClass {
     /// Every class, in the order of the table.
-    pub const ALL: [TaskClass; 6] = [
+    pub const ALL: [TaskClass; 7] = [
         TaskClass::Extract,
         TaskClass::Vision,
         TaskClass::Zone,
         TaskClass::Choose,
         TaskClass::Write,
         TaskClass::Chat,
+        TaskClass::Vendor,
     ];
 
     /// The name in `route`, in the records and in the trace.
@@ -59,6 +62,7 @@ impl TaskClass {
             TaskClass::Choose => "choose",
             TaskClass::Write => "write",
             TaskClass::Chat => "chat",
+            TaskClass::Vendor => "vendor",
         }
     }
 

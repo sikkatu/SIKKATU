@@ -701,7 +701,164 @@ async function found(given) {
   return `${OPERIT_CLEAN_ON_EXIT_DIR}/${files[0].name}`;
 }
 
+/** Sends the file `path` to the server for a call that will name it. */
+async function sent(path, name) {
+  await ready();
+  const answer = await Tools.Net.uploadFile({
+    url: `${address()}/blobs`,
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    files: [
+      {
+        field_name: 'file',
+        file_path: path,
+        content_type: 'application/octet-stream',
+        file_name: name,
+      },
+    ],
+  });
+  return read({ status: answer.statusCode, text: String(answer.content || '') });
+}
+
+// ---------------------------------------------------------------- the documents of makers
+
+/** What a page of the internet takes the package for: some give a program nothing. */
+const AS_BROWSER =
+  'Mozilla/5.0 (Linux; Android 13; Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+/** Who searches the internet: pages with plain links to what was found. */
+const ENGINES = [
+  (query) => `https://html.duckduckgo.com/html/?q=${query}`,
+  (query) => `https://www.bing.com/search?q=${query}`,
+];
+
+/** How many links an answer has, and how long the words of one may be. */
+const LINKS = 12;
+const WORDS = 200;
+
+/** A text of letters and figures that stands for another one. */
+function unpacked(text) {
+  const signs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  let [bits, held, out] = [0, 0, ''];
+  for (const sign of text) {
+    held = ((held << 6) | signs.indexOf(sign)) & 0xffffff;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out += String.fromCharCode((held >> bits) & 0xff);
+    }
+  }
+  return out;
+}
+
+/** Where a link of a page of results leads; '' for one of the page itself. */
+function leads(url) {
+  const to = /[?&]uddg=([^&]+)/.exec(url);
+  if (to) return decodeURIComponent(to[1]);
+  const packed = /bing\.com\/ck\/a.*[?&]u=a1([\w-]+)/.exec(url);
+  if (packed) return unpacked(packed[1]);
+  const own = /^https?:\/\/([\w-]+\.)*(duckduckgo|bing|microsoft|msn|live)\.com([/?#]|$)/;
+  return /^https?:\/\//.test(url) && !own.test(url) ? url : '';
+}
+
+/** The links of a page as it is sent, without a browser to show it. */
+function linksOf(html) {
+  const signs = { amp: '&', quot: '"', lt: '<', gt: '>', nbsp: ' ' };
+  const plain = (text) =>
+    text
+      .replace(/<[^>]*>/g, '')
+      .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
+      .replace(/&(\w+);/g, (sign, name) => signs[name] || sign);
+  const all = html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g);
+  return [...all].map(([, url, text]) => ({
+    url: plain(url).replace(/^\/\//, 'https://'),
+    text: plain(text).replace(/\s+/g, ' ').trim(),
+  }));
+}
+
+/** What the links of a page of results lead to, files in PDF first: each with its title and what
+    is said of it. */
+function foundOn(links) {
+  const all = new Map();
+  for (const { url, text } of links) {
+    const to = leads(String(url));
+    const words = String(text).trim().slice(0, WORDS);
+    if (!to || !words) continue;
+    const one = all.get(to);
+    if (!one) all.set(to, { url: to, title: words, pdf: /\.pdf([?#]|$)/i.test(to) });
+    // The address stands there once more by itself.
+    else if (words.length > 40 && words.includes(' ') && words !== one.title) one.about = words;
+  }
+  const found_ = [...all.values()];
+  return [...found_.filter((l) => l.pdf), ...found_.filter((l) => !l.pdf)].slice(0, LINKS);
+}
+
+/** Searches the internet for `query`: first as a plain request, then as a browser does. */
+async function searched(query) {
+  const words = encodeURIComponent(query);
+  const plain = async (url) => {
+    const more = { method: 'GET', headers: { 'User-Agent': AS_BROWSER }, connect_timeout: 10, read_timeout: 20 };
+    return linksOf(String((await Tools.Net.http({ url, ...more })).content || ''));
+  };
+  const shown = async (url) => (await Tools.Net.visit({ url })).links || [];
+  const ways = [[plain, ENGINES[0]], ...ENGINES.map((engine) => [shown, engine])];
+  let trouble = '';
+  for (const [look, engine] of ways) {
+    try {
+      const links = foundOn(await look(engine(words)));
+      if (links.length) return links;
+    } catch (e) {
+      trouble = why(e);
+    }
+  }
+  throw new Trouble('no_search', { why: trouble || '0' });
+}
+
+/** Whether an address is one of the internet, and none of this device or of the home. */
+const outside = (url) =>
+  /^https?:\/\/[^/\s@]+\.[a-z][a-z0-9-]*(:\d+)?([/?#]|$)/i.test(url) &&
+  !/^https?:\/\/([^/]*\.)?(localhost|local|lan|home|internal)(:\d+)?([/?#]|$)/i.test(url);
+
+/** What the file at `url` is called. */
+function nameOf(url) {
+  const last = url.split(/[?#]/)[0].split('/').pop();
+  let name = last;
+  try {
+    name = decodeURIComponent(last);
+  } catch (_) {
+    // It stays as it is.
+  }
+  name = name.replace(/[\\/:*?"<>|\s]+/g, '_').slice(-100);
+  return /\.pdf$/i.test(name) ? name : `${name || 'document'}.pdf`;
+}
+
 const SERVICES = {
+  async search({ query }) {
+    return result({ ok: true, links: await searched(query) }, say('found'));
+  },
+
+  async fetch({ url }) {
+    const from = String(url).trim();
+    if (!outside(from)) throw new Trouble('no_page', { url: from });
+    const path = `${OPERIT_CLEAN_ON_EXIT_DIR}/sikkatu_${newKey()}.pdf`;
+    const headers = { 'User-Agent': AS_BROWSER, Accept: 'application/pdf,*/*' };
+    try {
+      await Tools.Files.download({ url: from, destination: path, environment: 'android', headers });
+    } catch (e) {
+      throw new Trouble('no_download', { url: from, why: why(e) });
+    }
+    const file = nameOf(from);
+    try {
+      const it = await sent(path, file);
+      if (it.ok === false) return result(it);
+      // A page that leads to the file is no file.
+      if (!it.pdf) throw new Trouble('no_pdf', { url: from });
+      return { ok: true, blob: it.blob, file, size: it.size };
+    } finally {
+      Tools.Files.deleteFile(path, false, 'android').catch(() => {});
+    }
+  },
+
   async skill({ name }) {
     const answer = await ask('GET', `/skills/${encodeURIComponent(name)}`, {}, true);
     return result(answer.status === 200 ? { ok: true, skill: answer.text } : read(answer));
@@ -717,23 +874,9 @@ const SERVICES = {
 
   async upload({ path: given }) {
     const path = await found(given);
-    await ready();
-    const answer = await Tools.Net.uploadFile({
-      url: `${address()}/blobs`,
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      files: [
-        {
-          field_name: 'file',
-          file_path: path,
-          content_type: 'application/octet-stream',
-          file_name: path.split('/').pop(),
-        },
-      ],
-    });
-    const sent = read({ status: answer.statusCode, text: String(answer.content || '') });
+    const it = await sent(path, path.split('/').pop());
     // It is another file than was named: the user may have meant another one still.
-    return result(sent, path === given || !sent.blob ? '' : say('took', { path }));
+    return result(it, path === given || !it.blob ? '' : say('took', { path }));
   },
 
   async save({ project, path }) {

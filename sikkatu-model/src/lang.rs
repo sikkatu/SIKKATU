@@ -547,6 +547,10 @@ mod tests {
         fn machine(s: &str) -> bool {
             !s.is_empty() && s.chars().all(|c| c.is_ascii_graphic())
         }
+        // Marks and units are written in Latin letters elsewhere too: `kW`, `mm`.
+        fn sign(path: &str) -> bool {
+            path.starts_with("/marks/") || path.starts_with("/vendor/units/")
+        }
         // A Russian text with a word of two letters or more in it.
         fn has_words(s: &str) -> bool {
             let c: Vec<char> = s.chars().collect();
@@ -610,7 +614,7 @@ mod tests {
                             "{path}: the word {a:?} of the program became {b:?}"
                         ));
                     }
-                    if has_words(a) && !own_script(l, b) && !path.starts_with("/marks/") {
+                    if has_words(a) && !own_script(l, b) && !sign(path) {
                         out.push(format!("{path}: not written in {}", l.tag()));
                     }
                 }

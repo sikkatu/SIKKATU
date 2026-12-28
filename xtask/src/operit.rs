@@ -7,7 +7,12 @@
 //! * `sikkatu.toolpkg`: the tools, the screen "Sikkatu" with the house beside the conversation,
 //!   the house in an answer of the model, and the program itself when `--program` names one for
 //!   Linux on the processor of the tablet. Imported, it needs nothing else.
-//! * `sikkatu.js`: the tools alone in one file. The program has to be in the Linux of Operit.
+//! * `sikkatu.js` and `sikkatu_services.js`: the tools alone, each package in one file. The
+//!   program has to be in the Linux of Operit.
+//!
+//! A model takes a package up whole, and Operit gives it no more than so many letters at once.
+//! So there are two ([`PACKAGES`], PR 8.3): the house, and what is in it for water, air and warmth,
+//! which is chosen by the documents of makers; the second finds them on the internet as well.
 //!
 //! What a model learns of a tool it reads in `METADATA`, once it takes the package up. Operit
 //! shows it no types, so the text of an argument begins with its own ([`Notes`]). To Operit
@@ -34,8 +39,46 @@ use zip::{CompressionMethod, DateTime, ZipWriter};
 
 use crate::licences::licences;
 
-/// The name of the package: the model calls its tools `sikkatu:NAME`.
-pub const NAME: &str = "sikkatu";
+/// A package: what a model takes up at once.
+pub struct Package {
+    /// The model calls its tools `NAME:TOOL`, and its script is `NAME.js`.
+    pub name: &'static str,
+    /// Its own words in the object `operit`: `name`, `description` and `advice` with this before.
+    words: &'static str,
+    /// Whether the operation is one of it.
+    has: fn(&OpDef) -> bool,
+    /// Its tools that are no operations, and what they take, `true` for what they must have. Their
+    /// words are in the object `operit` too, those of an argument by both names.
+    services: &'static [Service],
+}
+
+/// The name of a tool and its arguments.
+type Service = (&'static str, &'static [(&'static str, bool)]);
+
+/// The phase of the operations of the systems of a house.
+const SYSTEMS: u32 = 8;
+
+/// The packages of the archive, the main one first.
+pub const PACKAGES: [Package; 2] = [
+    Package {
+        name: "sikkatu",
+        words: "",
+        has: |o| o.phase != SYSTEMS,
+        services: &[
+            ("job", &[("job", true)]),
+            ("upload", &[("path", true)]),
+            ("save", &[("project", true), ("path", false)]),
+            ("more_room", &[("tokens", false)]),
+        ],
+    },
+    Package {
+        name: "sikkatu_services",
+        words: "services_",
+        has: |o| o.phase == SYSTEMS,
+        services: &[("search", &[("query", true)]), ("fetch", &[("url", true)])],
+    },
+];
+
 /// The name of the archive in Operit; no package may have it as well.
 pub const ARCHIVE: &str = "sikkatu_house";
 
@@ -61,15 +104,6 @@ const SHOWN: [(&str, Option<&str>); 12] = [
     ("roof.run", Some("roof")),
     ("solve.run", Some("used")),
     ("struct.derive", Some("house")),
-];
-
-/// The tools of the package that are no operations, and what they take, `true` for what they
-/// must have. Their words are in the object `operit`, those of an argument by both names.
-const SERVICES: [(&str, &[(&str, bool)]); 4] = [
-    ("job", &[("job", true)]),
-    ("upload", &[("path", true)]),
-    ("save", &[("project", true), ("path", false)]),
-    ("more_room", &[("tokens", false)]),
 ];
 
 /// The texts of a tool for its rules: it is read with the package and is never called.
@@ -345,15 +379,17 @@ fn parameters(name: &str, schemas: &BTreeMap<Lang, &Value>) -> Vec<Value> {
     fields.into_iter().map(one).collect()
 }
 
-/// The tools as Operit is told of them. `cards` when a house can be shown in an answer.
-fn declared(cards: bool) -> Vec<Value> {
+/// The tools of a package as Operit is told of them. `cards` when a house can be shown in an answer.
+fn declared(p: &Package, cards: bool) -> Vec<Value> {
+    let main = p.words.is_empty();
     let advice = |l| {
-        let more = if cards {
+        let more = if cards && main {
             word(l, "advice_show")
         } else {
             String::new()
         };
-        [word(l, "advice"), more].join("\n").trim_end().to_string()
+        let own = word(l, &format!("{}advice", p.words));
+        [own, more].join("\n").trim_end().to_string()
     };
     let mut out = vec![json!({
         "name": ADVICE,
@@ -361,15 +397,17 @@ fn declared(cards: bool) -> Vec<Value> {
         "parameters": [],
         "advice": true,
     })];
-    let skill = Lang::ALL.map(|l| (l, with(l, tools::skill)));
-    let skill: BTreeMap<Lang, Value> = skill.into_iter().collect();
-    let schemas = skill.iter().map(|(l, t)| (*l, &t["inputSchema"])).collect();
-    out.push(json!({
-        "name": "skill",
-        "description": localized(|l| skill[&l]["description"].as_str().unwrap_or("").to_string()),
-        "parameters": parameters("skill", &schemas),
-    }));
-    for (name, takes) in SERVICES {
+    if main {
+        let skill = Lang::ALL.map(|l| (l, with(l, tools::skill)));
+        let skill: BTreeMap<Lang, Value> = skill.into_iter().collect();
+        let schemas = skill.iter().map(|(l, t)| (*l, &t["inputSchema"])).collect();
+        out.push(json!({
+            "name": "skill",
+            "description": localized(|l| skill[&l]["description"].as_str().unwrap_or("").to_string()),
+            "parameters": parameters("skill", &schemas),
+        }));
+    }
+    for (name, takes) in p.services {
         let text = |l, field: &str| match field {
             "job" => format!("string. {}", of_mcp(l, "job_get_job")),
             "project" => "string".to_string(),
@@ -392,6 +430,9 @@ fn declared(cards: bool) -> Vec<Value> {
     let all = operations();
     for (i, tool) in all[&Lang::En].iter().enumerate() {
         let name = tool["name"].as_str().expect("a name");
+        if !operation(name).is_some_and(p.has) {
+            continue;
+        }
         let schemas = all
             .iter()
             .map(|(l, t)| (*l, &t[i]["inputSchema"]))
@@ -427,18 +468,19 @@ fn variables() -> Vec<Value> {
         .collect()
 }
 
-/// What Operit reads of the package before anything of it runs.
-pub fn metadata(cards: bool, version: &str) -> Value {
+/// What Operit reads of a package before anything of it runs.
+pub fn metadata(p: &Package, cards: bool, version: &str) -> Value {
+    let own = |name: &str| localized(|l| word(l, &format!("{}{name}", p.words)));
     json!({
-        "name": NAME,
-        "display_name": localized(|l| word(l, "name")),
-        "description": localized(|l| word(l, "description")),
+        "name": p.name,
+        "display_name": own("name"),
+        "description": own("description"),
         "category": "Design",
         "author": "sikkatu",
         "version": version,
         "enabled_by_default": true,
         "env": variables(),
-        "tools": declared(cards),
+        "tools": declared(p, cards),
     })
 }
 
@@ -453,7 +495,7 @@ fn made(cards: bool, program: Option<&[u8]>) -> Value {
         of.map(|(_, look)| look.map_or(json!(true), |l| json!(l)))
     };
     let mut about = Map::new();
-    for t in declared(cards) {
+    for t in PACKAGES.iter().flat_map(|p| declared(p, cards)) {
         let name = t["name"].as_str().expect("a name").to_string();
         let mut one = json!({"takes": takes(&t)});
         if reads(&name) {
@@ -488,9 +530,9 @@ fn in_script(v: &Value, pretty: bool) -> String {
     text.expect("JSON").replace("*/", "*\\/")
 }
 
-/// The file with the tools. Its kit is in it, or beside it as `kit.js`.
-pub fn script(cards: bool, version: &str) -> String {
-    let metadata = metadata(cards, version);
+/// The file with the tools of a package. Its kit is in it, or beside it as `kit.js`.
+pub fn script(p: &Package, cards: bool, version: &str) -> String {
+    let metadata = metadata(p, cards, version);
     let mut out = format!("/* METADATA\n{}\n*/\n", in_script(&metadata, true));
     out.push_str(
         "// SPDX-License-Identifier: AGPL-3.0-or-later\n\
@@ -540,7 +582,9 @@ fn manifest(program: Option<&[u8]>, version: &str) -> Value {
         "display_name": localized(|l| word(l, "name")),
         "description": localized(|l| word(l, "description")),
         "enabled_by_default": true,
-        "subpackages": [{"id": NAME, "entry": "sikkatu.js", "enabled_by_default": true}],
+        "subpackages": PACKAGES.iter().map(|p| {
+            json!({"id": p.name, "entry": format!("{}.js", p.name), "enabled_by_default": true})
+        }).collect::<Vec<Value>>(),
         "resources": program.into_iter().collect::<Vec<_>>(),
     })
 }
@@ -553,23 +597,32 @@ pub fn archive(
     version: &str,
 ) -> Result<Vec<u8>, String> {
     let manifest = serde_json::to_string_pretty(&manifest(program, version)).expect("JSON");
-    let mut files: Vec<(&str, Vec<u8>)> = vec![
-        ("manifest.json", manifest.into_bytes()),
-        ("main.js", MAIN.into()),
-        ("sikkatu.js", script(true, version).into_bytes()),
-        ("kit.js", kit(true, program).into_bytes()),
-        ("screens.js", SCREENS.into()),
-        ("house.ui.js", HOUSE.into()),
-        ("card.ui.js", CARD.into()),
-    ];
-    files.extend(notices.iter().map(|(name, bytes)| (*name, bytes.clone())));
+    let mut files: Vec<(String, Vec<u8>)> = vec![("manifest.json".into(), manifest.into_bytes())];
+    files.extend(PACKAGES.iter().map(|p| {
+        (
+            format!("{}.js", p.name),
+            script(p, true, version).into_bytes(),
+        )
+    }));
+    files.extend([
+        ("main.js".into(), MAIN.into()),
+        ("kit.js".into(), kit(true, program).into_bytes()),
+        ("screens.js".into(), SCREENS.into()),
+        ("house.ui.js".into(), HOUSE.into()),
+        ("card.ui.js".into(), CARD.into()),
+    ]);
+    files.extend(
+        notices
+            .iter()
+            .map(|(name, bytes)| (name.to_string(), bytes.clone())),
+    );
     if let Some(p) = program {
         // Operit takes a file of the archive out whole, so it is packed by itself.
         let mut gz = GzBuilder::new()
             .mtime(0)
             .write(Vec::new(), Compression::best());
         let packed = gz.write_all(p).and_then(|()| gz.finish());
-        files.push(("program.gz", packed.map_err(|e| e.to_string())?));
+        files.push(("program.gz".into(), packed.map_err(|e| e.to_string())?));
     }
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, bytes) in files {
@@ -648,10 +701,15 @@ fn write(w: &Wanted) -> Result<(), String> {
         }
         None => "without the program: it has to be in the Linux of Operit".to_string(),
     };
-    let script = script(false, &w.version).into_bytes();
     let archive = archive(program, &notices, &w.version)?;
     fs::create_dir_all(&w.out).map_err(|e| format!("{}: {e}", w.out.display()))?;
-    for (name, bytes) in [("sikkatu.js", script), ("sikkatu.toolpkg", archive)] {
+    let alone = PACKAGES.iter().map(|p| {
+        (
+            format!("{}.js", p.name),
+            script(p, false, &w.version).into_bytes(),
+        )
+    });
+    for (name, bytes) in alone.chain([("sikkatu.toolpkg".to_string(), archive)]) {
         let path = w.out.join(name);
         fs::write(&path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         let sum = sha256_hex(&bytes);

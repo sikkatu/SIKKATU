@@ -1,0 +1,31 @@
+{
+  "pack": "akvaro-aq-hp-tank",
+  "kind": "tank",
+  "status": "draft",
+  "maker": "AKVARO",
+  "series": "AQ-HP",
+  "sources": [
+    {"id": "d1", "file": "inputs/vendor/doc.pdf", "sha256": "7d3146e0f5d3c294782e98dd4ed03fa0efffe10e5a9e666dfbd1e2a60a1075f9", "pages": 1}
+  ],
+  "items": [
+    {
+      "model": {"v": "AQ-200HP", "src": "d1:1:1", "q": "Model | AQ-200HP"},
+      "volume_l": {"v": 200, "src": "d1:1:1", "q": "Volume l | AQ-200HP | 200"},
+      "coil_kw": {"v": 18.5, "src": "d1:1:1", "q": "Coil rating kW | AQ-200HP | 18.5"},
+      "bar": {"v": 10, "src": "d1:1:1", "q": "Max. operating pressure bar | AQ-200HP | 10"},
+      "height_mm": {"v": 1310, "src": "d1:1:1", "q": "Height mm | AQ-200HP | 1310"},
+      "diameter_mm": {"v": 595, "src": "d1:1:1", "q": "Diameter mm | AQ-200HP | 595"},
+      "weight_kg": {"v": 48, "src": "d1:1:1", "q": "Weight empty kg | AQ-200HP | 48"}
+    },
+    {
+      "model": {"v": "AQ-300HP", "src": "d1:1:1", "q": "Model | AQ-300HP"},
+      "volume_l": {"v": 300, "src": "d1:1:1", "q": "Volume l | AQ-300HP | 300"},
+      "coil_kw": {"v": 24, "src": "d1:1:1", "q": "Coil rating kW | AQ-300HP | 24.0"},
+      "bar": {"v": 10, "src": "d1:1:1", "q": "Max. operating pressure bar | AQ-300HP | 10"},
+      "height_mm": {"v": 1750, "src": "d1:1:1", "q": "Height mm | AQ-300HP | 1750"},
+      "diameter_mm": {"v": 595, "src": "d1:1:1", "q": "Diameter mm | AQ-300HP | 595"},
+      "weight_kg": {"v": 63, "src": "d1:1:1", "q": "Weight empty kg | AQ-300HP | 63"}
+    }
+  ],
+  "history": []
+}

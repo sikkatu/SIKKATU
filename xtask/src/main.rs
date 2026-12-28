@@ -32,6 +32,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("sketch-golden") => xtask::sketch::golden(&rest),
         Some("chat-golden") => xtask::chat::run(&rest),
         Some("geology-golden") => xtask::geology::run(&rest),
+        Some("vendor-check") => xtask::vendor::run(&rest),
         Some("pile-check") => xtask::pile::run(&rest),
         Some("struct-golden") => xtask::structure::run(&rest),
         Some("loads-golden") => xtask::loads::run(&rest),
@@ -93,6 +94,16 @@ fn print_help() {
     );
     println!(
         "  geology-golden --live --config FILE --profile P --pdf PATH [--compare REF]\n                           a report of the owner read by a live model, compared with a transfer"
+    );
+    println!(
+        "  vendor-check [viNN] [--update] [--hand]\n                           the makers' documents of tests/vendor/ read from their records against expected.pack.json and expected.review.json; the packs of tests/vendor/midea/"
+    );
+    println!(
+        "  vendor-check --from DIR [NAME]\n                           the packs of tests/vendor/midea/ made anew from the documents in DIR"
+    );
+    println!("  vendor-check --ask PDF KIND\n                           the questions about a document, for an answer by hand");
+    println!(
+        "  vendor-check --live --config FILE --profile P --pdf PATH --kind KIND [--compare PACK]\n                           a document of the owner read by a live model, compared with a pack"
     );
     println!(
         "  pile-check               the capacity of piles against a real report and tests/pile/"

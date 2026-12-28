@@ -1,0 +1,95 @@
+{
+ "kind": "vrf-ms",
+ "checked": "reader",
+ "docs": [
+  {
+   "file": "midea-v6r-engineering-data.pdf",
+   "sha256": "72e9421ef40f125a797b28771fbafdc63425dada28127b125da1459326d206ae",
+   "index": {
+    "maker": "Midea",
+    "series": "V6R",
+    "edition": "Ver. 2021‐08",
+    "model": null,
+    "parts": [
+     {
+      "part": "items",
+      "groups": [
+       "g28",
+       "g83",
+       "g93"
+      ]
+     },
+     {
+      "part": "pipes",
+      "groups": [
+       "g84"
+      ]
+     }
+    ]
+   },
+   "a": {
+    "g28": [
+     {
+      "part": "items",
+      "records": "columns",
+      "fields": [
+       "r1 model",
+       "r2 power",
+       "r3 ports",
+       "r4 units_per_port",
+       "r5 units",
+       "r6 port_kw",
+       "r7 total_kw",
+       "r8 out_liquid_mm",
+       "r9 out_low_mm",
+       "r10 out_high_mm",
+       "r11 in_liquid_mm",
+       "r12 in_gas_mm",
+       "r13 sound_db",
+       "r15 size_mm",
+       "r17 weight_kg"
+      ]
+     }
+    ],
+    "g83": [
+     {
+      "part": "items",
+      "records": "columns",
+      "fields": [
+       "r1 model",
+       "r2 ports",
+       "r3 units_per_port",
+       "r4 units",
+       "r5 port_kw",
+       "r6 total_kw"
+      ]
+     }
+    ],
+    "g84": [
+     {
+      "part": "pipes",
+      "records": "columns",
+      "fields": [
+       "r1 model",
+       "r2 out_liquid_mm",
+       "r3 out_low_mm",
+       "r4 out_high_mm",
+       "r5 in_liquid_mm",
+       "r6 in_gas_mm"
+      ]
+     }
+    ],
+    "g93": [
+     {
+      "part": "items",
+      "records": "rows",
+      "fields": [
+       "c1 model",
+       "c2 charge_kg"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

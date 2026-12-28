@@ -29,6 +29,7 @@ pub mod loads;
 pub mod lock;
 pub mod mep;
 pub mod ops;
+pub mod packs;
 pub mod plan;
 pub mod plot;
 pub mod rafters;
@@ -52,6 +53,7 @@ pub mod things;
 pub mod tools;
 pub mod trace;
 pub mod util;
+pub mod vendor;
 pub mod walls;
 
 pub use call::{

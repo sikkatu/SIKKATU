@@ -1,0 +1,27 @@
+{
+  "pack": "nordvik-hm-140-vrf-hydro",
+  "kind": "vrf-hydro",
+  "status": "draft",
+  "maker": "NORDVIK",
+  "series": "HM-140",
+  "sources": [
+    {"id": "d1", "file": "inputs/vendor/doc.pdf", "sha256": "653dab3c81327515871a9f7386d13855b325e7ea589b5ae112fc37ffdeaf2ac6", "pages": 1}
+  ],
+  "items": [
+    {
+      "model": {"v": "HM-D140H3", "src": "d1:1:cover", "q": "HM-D140H3"},
+      "water_c": {"min": {"v": 25, "src": "d1:1:1", "q": "Domestic hot water operation range Water side, min °C | 25"}, "max": {"v": 80, "src": "d1:1:1", "q": "Domestic hot water operation range Water side, max °C | 80"}},
+      "air_c": {"min": {"v": -20, "src": "d1:1:1", "q": "Domestic hot water operation range Ambient, min °C | -20"}, "max": {"v": 43, "src": "d1:1:1", "q": "Domestic hot water operation range Ambient, max °C | 43"}},
+      "water_m3h": {"min": {"v": 1.2, "src": "d1:1:1", "q": "Water flow rate Minimum m³/h | 1.2"}, "nom": {"v": 2.4, "src": "d1:1:1", "q": "Water flow rate Nominal m³/h | 2.4"}, "max": {"v": 2.9, "src": "d1:1:1", "q": "Water flow rate Maximum m³/h | 2.9"}},
+      "water_mm": {"v": 25.4, "src": "d1:1:1", "q": "Water circuit Inlet piping connection diameter mm | 25.4"},
+      "liquid_mm": {"v": 9.52, "src": "d1:1:1", "q": "Refrigerant circuit Liquid piping connection diameter mm | 9.52"},
+      "gas_mm": {"v": 12.7, "src": "d1:1:1", "q": "Refrigerant circuit Gas piping connection diameter mm | 12.7"},
+      "size_mm": {"w": {"v": 450, "src": "d1:1:1", "q": "Net dimensions Width mm | 450"}, "h": {"v": 795, "src": "d1:1:1", "q": "Net dimensions Height mm | 795"}, "d": {"v": 300, "src": "d1:1:1", "q": "Net dimensions Depth mm | 300"}},
+      "weight_kg": {"v": 63, "src": "d1:1:1", "q": "Weight Unit kg | 63"},
+      "room_c": {"min": {"v": 0, "src": "d1:1:1", "q": "Unit location Ambient °C | 0 ~ 40"}, "max": {"v": 40, "src": "d1:1:1", "q": "Unit location Ambient °C | 0 ~ 40"}},
+      "tank_pipe_max_m": {"v": 5, "src": "d1:1:text", "q": "The pipe length between the hydro module and the tank should be less than 5 meters."}
+    }
+  ],
+  "heating": [],
+  "history": []
+}
