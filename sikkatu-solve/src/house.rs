@@ -429,6 +429,8 @@ impl House {
                             RunKind::Beam { .. } => to.1 - run.start,
                         };
                         run.point(t, f, out);
+                        // A post beside the axis of a beam turns it (PR 5.4).
+                        self.turned(run, to, kn.0 * 1000.0, out);
                     }
                     Under::Field(i) => self.fields[*i].point(to, f, out),
                     Under::Cap(joint, at) => out.push(at_arm(*joint, *at, to, kn.0 * 1000.0)),
@@ -475,6 +477,36 @@ impl House {
         let (from, to) = (aside(a), aside(b));
         let half = run.size[0] / 2.0;
         ((from - to).abs() < 0.5 && from.abs() >= half).then_some(from)
+    }
+
+    /// The moment of a load of `n` N down at a place beside the axis of a beam, at the two joints
+    /// next to it by how near they are.
+    fn turned(&self, run: &Run, to: (f64, f64), n: f64, out: &mut Vec<Put>) {
+        let RunKind::Beam { along_x, .. } = run.kind else {
+            return;
+        };
+        let Some([x, y, _]) = run.joints.first().map(|j| self.scheme.joints[*j]) else {
+            return;
+        };
+        let (t, aside) = match along_x {
+            true => (to.0 - run.start, to.1 - y),
+            false => (to.1 - run.start, to.0 - x),
+        };
+        if aside.abs() < 0.5 || run.at.len() < 2 {
+            return;
+        }
+        let t = t.clamp(0.0, run.length());
+        let last = run.at.len() - 1;
+        let i = run.at.partition_point(|a| *a <= t).clamp(1, last) - 1;
+        let share = (t - run.at[i]) / (run.at[i + 1] - run.at[i]);
+        for (joint, part) in [(run.joints[i], 1.0 - share), (run.joints[i + 1], share)] {
+            let m = match along_x {
+                true => [-n * aside * part, 0.0, 0.0],
+                false => [0.0, n * aside * part, 0.0],
+            };
+            let f = [0.0; 3];
+            out.push(Put::Joint { joint, f, m });
+        }
     }
 
     /// The moments of a line load `aside` of the axis of a beam: of each of its bars at the two

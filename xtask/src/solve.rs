@@ -41,6 +41,11 @@ pub fn loaded_as(
     let mut p =
         sikkatu_model::from_json_str(&text).map_err(|i| format!("{name}: {}", i.message))?;
     change(&mut p);
+    with_loads(p, name)
+}
+
+/// A house with the loads it has as it stands.
+pub fn with_loads(mut p: Project, name: &str) -> Result<Project, String> {
     p.loads = sikkatu_struct::build_loads(&p, 1)
         .map_err(|e| format!("{name}: {e:?}"))?
         .0;

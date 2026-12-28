@@ -8,6 +8,8 @@ pub struct Table {
     pub name: String,
     pub columns: Vec<Column>,
     pub rows: Vec<Vec<String>>,
+    /// The first of its columns names sheets.
+    pub of_sheets: bool,
     /// Over and under the words of a row together.
     pad: f64,
 }
@@ -38,6 +40,7 @@ impl Table {
             name,
             columns: columns.iter().map(one).collect(),
             rows: Vec::new(),
+            of_sheets: false,
             pad: PADS[0],
         }
     }
@@ -116,6 +119,7 @@ impl Table {
                     name: self.name.clone(),
                     columns: columns.collect(),
                     rows: Vec::new(),
+                    of_sheets: self.of_sheets,
                     pad: self.pad,
                 });
                 high = top;
@@ -143,7 +147,7 @@ impl Table {
         for (cells, is_head) in all.chain(rows) {
             let high = self.high_of(&cells);
             let mut x = 0.0;
-            for (c, text) in self.columns.iter().zip(&cells) {
+            for (n, (c, text)) in self.columns.iter().zip(&cells).enumerate() {
                 // In the middle of its cell.
                 let up = (high - text.len() as f64 * LINE) / 2.0;
                 for (i, t) in text.iter().enumerate() {
@@ -153,7 +157,11 @@ impl Table {
                         (_, true) => (x + c.wide - GAP, Stand::Right),
                         _ => (x + GAP, Stand::Left),
                     };
-                    p.text(t, on(from, foot), l.usual, stand, "TEXT");
+                    if self.of_sheets && n == 0 && !is_head {
+                        p.sheet(t, on(from, foot), l.usual, stand);
+                    } else {
+                        p.text(t, on(from, foot), l.usual, stand, "TEXT");
+                    }
                 }
                 x += c.wide;
             }

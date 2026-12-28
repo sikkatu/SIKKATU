@@ -198,6 +198,20 @@ fn gates_block_operations_with_the_findings_that_stop_them() {
     let run = s.run(Input::Model(&model), rules(), None);
     assert_eq!(codes(blocking("solve.run", &run)), ["stale-plan"]);
     assert!(blocking("loads.build", &run).is_empty());
+    // Parts of the frame that do not lie on each other stop it as well (PR 5.4), and what the
+    // model says wrong of them, which is a warning, does not.
+    for (check, gives, stops) in [
+        ("floating", Code::ElementFloating, true),
+        ("bearing", Code::BearingMissing, true),
+        ("overlap", Code::ElementOverlap, true),
+        ("relations", Code::RelationMismatch, false),
+    ] {
+        let s = suite(vec![probe(check, Scope::Struct, &[gives])]);
+        let run = s.run(Input::Model(&model), rules(), None);
+        let found = blocking("solve.run", &run);
+        assert_eq!(!found.is_empty(), stops, "{check}");
+        assert!(blocking("loads.build", &run).is_empty(), "{check}");
+    }
     // The cycle of design makes the frame, the loads and the analysis by itself: only an error of
     // the plan or of its input stops it, nothing that is out of date or missing after them (PR
     // 5.3).

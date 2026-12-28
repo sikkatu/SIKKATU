@@ -5,8 +5,10 @@
 
 use std::collections::HashMap;
 
+use sikkatu_geom::ortho::Rect;
 use sikkatu_model::catalog::{flights, STAIR_WAIST_MM};
 use sikkatu_model::facade::flank_rect;
+use sikkatu_model::landing;
 use sikkatu_model::{
     FootingKind, GrdId, Node, Project, SecId, Stair, StairHand, StairKind, StairStart, Xy,
 };
@@ -19,7 +21,7 @@ type P2 = [f64; 2];
 const GROUND: f64 = 120.0;
 
 /// One part of the concrete.
-enum Block {
+pub(crate) enum Block {
     /// Between two heights, by its contour on the plan with the openings in it.
     Plan {
         contour: Vec<P2>,
@@ -140,7 +142,7 @@ fn points(c: &[Xy]) -> Vec<P2> {
 
 /// The parts of a stair: its flights go on under what they lead to until their underside meets
 /// the underside of that, its landings go into the wall that bears them.
-fn stair(p: &Project, s: &Stair) -> Vec<Block> {
+pub(crate) fn stair(p: &Project, s: &Stair) -> Vec<Block> {
     let height = |id| {
         let l = p.levels.iter().find(|l| &l.id == id);
         l.map_or(0.0, |l| l.elevation_mm.0 as f64)
@@ -223,7 +225,7 @@ fn stair(p: &Project, s: &Stair) -> Vec<Block> {
                 flight(0.0, first, low, n, false);
                 let run = f64::from(n - 1) * tread;
                 let z = low + f64::from(n) * rise;
-                let far = sikkatu_model::landing::edge(p, s).map_or(0, |e| e.bearing_mm());
+                let far = landing::edge(p, s).map_or(0, |e| e.bearing_mm());
                 let far = long + far as f64;
                 flat.push(([run, 0.0], [far, side], [z - waist, z]));
                 flight(run, second, z, m, true);
@@ -243,7 +245,21 @@ fn stair(p: &Project, s: &Stair) -> Vec<Block> {
             z,
         });
     }
+    // The posts under its far edge (PR 5.4).
+    for q in landing::posts(p, s).into_iter().flatten() {
+        out.push(Block::Plan {
+            contour: corners(&q.rect),
+            holes: Vec::new(),
+            z: q.z,
+        });
+    }
     out
+}
+
+/// The corners of a rectangle of the model.
+pub(crate) fn corners(r: &Rect) -> Vec<P2> {
+    let [x0, y0, x1, y1] = [r.x0, r.y0, r.x1, r.y1].map(|v| v as f64);
+    vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 }
 
 impl Concrete {
@@ -293,13 +309,17 @@ impl Concrete {
             }
         }
         // The flanks the facings stand on, as deep as their beams (PR 4.9).
+        // With them the ledges under the posts of landings.
+        let ledges = landing::ledges(p);
         for f in &s.footings {
             let of = |id: &SecId| p.lib.sections.iter().find(|s| &s.id == id);
-            if let Some((s, r)) = f.section.as_ref().and_then(of).zip(flank_rect(p, f)) {
+            let Some(s) = f.section.as_ref().and_then(of) else {
+                continue;
+            };
+            let own = ledges.iter().filter(|l| l.0 == f.id).map(|l| l.1);
+            for r in flank_rect(p, f).into_iter().chain(own) {
                 let top = f.top_z_mm.0 as f64;
-                let [x0, y0, x1, y1] = [r.x0, r.y0, r.x1, r.y1].map(|v| v as f64);
-                let contour = vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-                plan(contour, Vec::new(), [top - s.h_mm.0 as f64, top]);
+                plan(corners(&r), Vec::new(), [top - s.h_mm.0 as f64, top]);
             }
         }
         for f in s

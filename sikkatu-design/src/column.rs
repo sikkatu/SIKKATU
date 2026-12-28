@@ -159,27 +159,64 @@ impl Way {
 #[derive(Clone, Debug)]
 pub struct Stem {
     section: Section,
+    /// By the combinations, in the order they have at every place of a column.
+    pub bears: Vec<Bears>,
+}
+
+/// What a place of a column bears under a combination.
+#[derive(Clone, Copy, Debug)]
+pub struct Bears {
     /// The least and the most thrust.
     n: Range,
-    /// The moments it has, along X and along Y.
+    /// The most of it as a part of the most there is.
+    pub part: f64,
+    /// The moments along X and along Y, and the largest ones it holds with that thrust.
     pub m: [f64; 2],
+    holds: [f64; 2],
 }
 
 impl Stem {
-    /// The largest moment along the axis `k` it holds with `times` its thrust.
-    pub fn takes(&self, k: usize, times: f64) -> f64 {
+    fn new(section: Section, acts: &[Act]) -> Stem {
+        let most = acts.iter().map(|a| a.n[1]).fold(1.0, f64::max);
+        let of = |a: &Act| Bears {
+            n: a.n,
+            part: (a.n[1] / most).max(0.0),
+            m: [largest(a.side), largest(a.m)],
+            holds: [0, 1].map(|k| Self::most(&section, k, a.n)),
+        };
+        Stem {
+            bears: acts.iter().map(of).collect(),
+            section,
+        }
+    }
+
+    /// The largest moment along the axis `k` a section holds, whatever the thrust of `n` is.
+    fn most(section: &Section, k: usize, n: Range) -> f64 {
         let to = [[1.0, 0.0], [0.0, 1.0]][k];
-        let of = |n: f64| self.section.most(n * times, to).map_or(0.0, |m| m.m);
-        of(self.n[0]).min(of(self.n[1]))
+        let of = |n: f64| section.most(n, to).map_or(0.0, |m| m.m);
+        of(n[0]).min(of(n[1]))
+    }
+
+    /// The largest moment along the axis `k` it holds with `times` the thrust of the combination
+    /// `i`.
+    pub fn takes(&self, k: usize, times: f64, i: usize) -> f64 {
+        let b = &self.bears[i];
+        match times == 1.0 {
+            true => b.holds[k],
+            false => Self::most(&self.section, k, b.n.map(|n| n * times)),
+        }
     }
 
     /// How much of its strength is used by what it bears.
     pub fn used(&self) -> f64 {
-        let of = |n: f64| {
-            let [my, mx] = self.m;
-            self.section.used(&Forces { n, mx, my })
-        };
-        of(self.n[0]).max(of(self.n[1]))
+        let ends = self.bears.iter().map(|b| (b.n, b.m));
+        let all = ends.reduce(|(n, m), (p, q)| {
+            let n = [n[0].min(p[0]), n[1].max(p[1])];
+            (n, [m[0].max(q[0]), m[1].max(q[1])])
+        });
+        let (n, [my, mx]) = all.unwrap_or_default();
+        let of = |n: f64| self.section.used(&Forces { n, mx, my });
+        of(n[0]).max(of(n[1]))
     }
 }
 
@@ -556,17 +593,7 @@ impl Judge<'_> {
         }
         let shape = Shape::rect(p.sides[0], p.sides[1], self.bars(p, c))?;
         let acts = if made { &place.full } else { &place.strength };
-        let mut n = [f64::INFINITY, f64::NEG_INFINITY];
-        let mut m = [0.0f64; 2];
-        for a in acts {
-            n = [n[0].min(a.n[0]), n[1].max(a.n[1])];
-            m = [m[0].max(largest(a.side)), m[1].max(largest(a.m))];
-        }
-        Some(Stem {
-            section: Section::new(shape, concrete, steel),
-            n,
-            m,
-        })
+        Some(Stem::new(Section::new(shape, concrete, steel), acts))
     }
 
     /// The share of its strength the shear forces of the two planes take together.

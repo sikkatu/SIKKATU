@@ -638,9 +638,11 @@ fn members(h: &House, own: &dyn Fn(PartKind) -> bool) -> Table {
         let cells = rows.iter().map(|r| &r[i]);
         fits(cells, least).min(most)
     };
+    // Another program may write the names of the parts with wider letters.
+    const LETTERS_MM: f64 = 2.0;
     let sizes = [
         wide(0, 14.0, 20.0),
-        wide(1, 24.0, 44.0),
+        wide(1, 24.0, 44.0) + LETTERS_MM,
         wide(2, 24.0, 40.0),
         16.0,
         12.0,

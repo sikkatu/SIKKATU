@@ -46,8 +46,13 @@ pub fn designed_of(p: Project, name: &str) -> Result<Designed, String> {
     let run = format!("solve-{}", &sha256_hex(results.as_bytes()).as_str()[..12]);
     let place = sikkatu_struct::place_of(&p);
     let country = place.known.then_some(place.country);
-    let scheme = &a.results.scheme_hash;
-    let (design, rebar) = sikkatu_design::reinforce(&p, &a.forces, &run, scheme, norms, country)
+    let asks = sikkatu_design::Asks {
+        forces: &a.forces,
+        analysis: &run,
+        scheme_hash: &a.results.scheme_hash,
+        roof: None,
+    };
+    let (design, rebar) = sikkatu_design::reinforce(&p, asks, norms, country)
         .map_err(|e| format!("{name}: {e:?}"))?;
     Ok(Designed {
         p,

@@ -19,6 +19,7 @@ mod caps;
 pub mod carpentry;
 pub mod check;
 pub mod concrete;
+pub mod contact;
 pub mod design;
 pub mod export;
 mod flanks;
@@ -29,6 +30,7 @@ pub mod layout;
 pub mod mep;
 pub mod norms;
 pub mod plan;
+mod posts;
 pub mod rafters;
 pub mod results;
 pub mod rules;
@@ -49,6 +51,10 @@ pub use cad::{
     MESH_REQUEST, NO_CAD_VIEW,
 };
 pub use check::{Beside, Check, CheckCtx, CheckReport, Scope};
+pub use contact::{
+    BearingCheck, FloatingCheck, OverlapCheck, RelationsCheck, BEARING, FLOATING, OVERLAP,
+    RELATIONS,
+};
 pub use design::{DesignCheck, DESIGN, NO_DESIGN};
 pub use export::{ExportCheck, EXPORT, NO_RELEASE};
 pub use gates::{blocking, gate, gate_findings, Gate, Needs, GATES};

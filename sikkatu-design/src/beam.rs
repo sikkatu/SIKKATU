@@ -11,6 +11,12 @@
 //!
 //! What a place must take is looked at together for all its combinations of one duration: the
 //! least and the most thrust, the largest moments, the largest shear.
+//!
+//! A beam under the feet of rafters is pushed aside as well (PR 5.4): between its columns it bends
+//! in its level plane, where its stirrups have only their upper and lower legs, and it is twisted,
+//! for the feet push at its top. The bars at a face and the stirrups hold it together where a crack
+//! winds round it ([`sikkatu_norms::sections::Winds`]), and they do that beside what they do
+//! against the moment and the shear.
 
 use std::collections::BTreeMap;
 
@@ -53,21 +59,54 @@ impl Posts {
         let first = mm(self.off - self.far);
         (0..self.n).map(move |i| [first + step * f64::from(i), mm(self.half)])
     }
+
+    /// What stands in a beam, by where across it each is and half of its thickness: two of a kind
+    /// on both sides of its axis together, those there are the most of.
+    pub fn of(all: impl Iterator<Item = [f64; 2]>) -> Studs {
+        // How many there are on the one side and on the other.
+        let mut lanes: BTreeMap<(i64, i64), [u32; 2]> = BTreeMap::new();
+        for [v, half] in all {
+            let lane = (v.abs().round() as i64, (half * 10.0).round() as i64);
+            lanes.entry(lane).or_default()[usize::from(v > 0.5)] += 1;
+        }
+        let mut lanes: Vec<_> = lanes.into_iter().collect();
+        lanes.sort_by_key(|(lane, n)| (std::cmp::Reverse(n[0] + n[1]), *lane));
+        let post = |((v, half), n): ((i64, i64), [u32; 2])| match n {
+            [0, _] => Posts::new(1, [0.0, half as f64 / 10.0, v as f64]),
+            [_, 0] => Posts::new(1, [0.0, half as f64 / 10.0, -v as f64]),
+            _ => Posts::new(2, [v as f64, half as f64 / 10.0, 0.0]),
+        };
+        let mut out = Studs::default();
+        out.iter_mut()
+            .zip(lanes)
+            .for_each(|(o, l)| *o = Some(post(l)));
+        out
+    }
 }
+
+/// The studs of the roof about a support, by the lanes across the beam they stand in.
+pub type Studs = [Option<Posts>; 3];
 
 /// Bars of one diameter at one face of a beam.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Row {
     pub n: u32,
     pub d: i64,
-    /// The bars of the columns they pass.
-    pub posts: [Option<Posts>; 2],
+    /// The bars of the columns they pass, the studs of the roof and the bars of a flight.
+    pub posts: [Option<Posts>; 5],
 }
 
 impl Row {
     pub fn steel(&self) -> f64 {
         f64::from(self.n) * area(self.d as f64)
     }
+}
+
+/// How far beside the middle of bars that go up through a beam askew, `half` of one thick with its
+/// ribs and going `on` aside for each millimetre up, the side of a bar of the beam has to be that
+/// is `own` thick to its side.
+fn askew(half: f64, on: f64, own: f64) -> f64 {
+    (half + own) * (1.0 + on * on).sqrt() - own
 }
 
 /// The bars of a face of a beam: the two in the corners, and those between them.
@@ -115,6 +154,9 @@ pub struct Span<'a> {
     pub length: f64,
     pub concrete: &'a str,
     pub hung: Vec<Hung>,
+    /// Where the bars of a flight that ends in it come up through its underside, from its axis,
+    /// and how far aside they go for each millimetre up.
+    pub flight: Option<[f64; 2]>,
 }
 
 /// What a line of beams lies on: a column or another beam.
@@ -128,8 +170,13 @@ pub struct Support {
     pub crossed: Option<[f64; 2]>,
     /// Between those two there are more bars of that beam: there is no way down inside of them.
     pub busy: bool,
+    /// The top bars of a line that ends over it can turn down only between those in its corners:
+    /// there are to be no others there.
+    pub bare: bool,
     /// The bars of the column that stands there.
     pub posts: Option<Posts>,
+    /// The studs of the roof that stand in the beams about it.
+    pub studs: Studs,
 }
 
 /// Beams that go on in one line, with their supports: one more than there are beams.
@@ -143,6 +190,23 @@ pub struct Line<'a> {
     pub beside: f64,
     /// How much deeper than the first row of a face the second one lies.
     pub row: f64,
+    /// How much room there is under the first of its top bars where it is longer than a bar of the
+    /// shops and has studs of the roof in it: a piece of a bar may have to lie under another.
+    pub lap: Option<f64>,
+}
+
+impl Line<'_> {
+    /// Whether studs of the roof stand in it.
+    pub fn has_studs(&self) -> bool {
+        self.supports.iter().any(|s| s.studs != Studs::default())
+    }
+
+    /// As if there were none: no bars go past them all, and it is they that have to move.
+    pub fn forget_studs(&mut self) {
+        self.supports
+            .iter_mut()
+            .for_each(|s| s.studs = Studs::default());
+    }
 }
 
 /// Bars side by side between two others and among those that stand upright.
@@ -236,6 +300,7 @@ struct Take {
     sag: f64,
     side: f64,
     v: f64,
+    v_side: f64,
     twist: f64,
     /// The combinations that make the two moments and the shear so large.
     by: [usize; 3],
@@ -260,6 +325,7 @@ impl Take {
                 }
             }
             t.side = t.side.max(largest(a.side));
+            t.v_side = t.v_side.max(largest(a.v_side));
             t.twist = t.twist.max(largest(a.twist));
         }
         t
@@ -343,6 +409,8 @@ struct Cut {
     face: Face,
     /// The bars that are pulled: from the face to their middle.
     a: f64,
+    /// All the steel of that face.
+    steel: f64,
 }
 
 /// Where and why the bars of a face are used the most.
@@ -403,6 +471,16 @@ pub struct Ties {
     pub used: f64,
 }
 
+impl Ties {
+    /// The step so far from the left face of a span that is `free` between its faces.
+    fn at(&self, x: f64, free: f64) -> i64 {
+        match x.min(free - x) < self.zone {
+            true => self.dense,
+            false => self.step,
+        }
+    }
+}
+
 /// What a line is reinforced with.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tied {
@@ -437,6 +515,10 @@ impl Tied {
 pub struct Asked {
     /// From the face to the middle of the bars pulled.
     pub a: f64,
+    /// The bars in the corners, at the top and at the bottom, and how far their middles are from
+    /// the sides of the beam.
+    pub corners: [i64; 2],
+    pub beside: f64,
     /// The farthest they may stand to hold the bars.
     pub hold: f64,
     /// How many times larger a shear force they are to carry.
@@ -608,18 +690,38 @@ impl Judge<'_> {
         Some(places.map(|row| row.len() as u32))
     }
 
-    /// Whether the two bars in the corners, `d` thick, pass the bars of the columns.
-    fn passes(&self, line: &Line, b: f64, d: i64) -> bool {
+    /// Whether the two bars in the corners of a face, `d` thick, pass the bars of the columns, and
+    /// those of the top the studs of the roof.
+    fn passes(&self, line: &Line, b: f64, d: i64, top: bool) -> bool {
         let thick = practice().spacer_mm.ribs * d as f64;
         let sits = self.tie.sits(self.norms.details(), d);
         let far = b / 2.0 - line.beside - self.tie.d - sits - thick / 2.0;
-        let mut posts = line.supports.iter().flat_map(|s| s.posts);
+        let studs = |s: &Support| s.studs.into_iter().flatten().filter(move |_| top);
+        let mut posts = line
+            .supports
+            .iter()
+            .flat_map(|s| s.posts.into_iter().chain(studs(s)));
         posts.all(|p| {
             p.at().all(|[x, half]| {
                 let near = (x.abs() - far).abs();
                 near >= half + thick / 2.0 - TOUCH
             })
         })
+    }
+
+    /// Whether the pieces of the two top bars in the corners, `d` thick, pass the studs of the roof
+    /// where they are lapped: one beside the other, or one under the other.
+    fn laps_past(&self, line: &Line, b: f64, d: i64) -> bool {
+        let thick = practice().spacer_mm.ribs * d as f64;
+        let sits = self.tie.sits(self.norms.details(), d);
+        let beside = b / 2.0 - line.beside - self.tie.d - sits - 1.5 * thick;
+        let clear = |[x, half]: [f64; 2]| {
+            let near = (x.abs() - beside).abs();
+            near >= half + thick / 2.0 - TOUCH
+        };
+        let mut studs = line.supports.iter().flat_map(|s| s.studs).flatten();
+        let under = |room: f64| 2.0 * thick <= room + TOUCH;
+        line.lap.is_none_or(under) || studs.all(|p| p.at().all(clear))
     }
 
     /// The bars of a face about the middle of the beam, where they lie with their ribs in the
@@ -697,32 +799,70 @@ impl Judge<'_> {
             Some(Section::new(Shape::rect(s.b, s.h, bars.clone())?, c, r))
         };
         let made = as_made(self.norms, s.concrete, self.rebar)?;
+        let corners = 2.0 * area(face.corner as f64) * shares[0];
         Some(Cut {
             strength: [of(Duration::Full)?, of(Duration::Long)?],
             made: Pulled::section(s.b, s.h, &bars, made)?,
             bars,
             face,
             a,
+            steel: corners + face.more.steel() * shares[1],
         })
     }
 
-    /// Whether a section takes what a place needs.
-    fn holds(&self, cut: &Cut, spot: &Spot, top: bool) -> bool {
+    /// How far from the side of a beam the middles of the bars in its corners are, those of a
+    /// diameter.
+    pub fn beside(&self, line: &Line, d: i64) -> f64 {
+        let thick = practice().spacer_mm.ribs * d as f64;
+        line.beside + self.tie.d + self.tie.sits(self.norms.details(), d) + thick / 2.0
+    }
+
+    /// The part of the moment that would twist the beam until it parts at a face that `t` takes:
+    /// at the upper or the lower one, or at a side, with so much steel at it.
+    fn winds(&self, s: &Span, t: &Take, side: bool, steel: f64, step: i64) -> f64 {
+        if t.twist <= 0.0 {
+            return 0.0;
+        }
+        let Some(rebar) = self.norms.rebar(self.rebar) else {
+            return f64::INFINITY;
+        };
+        let leg = self.tie.rsw * area(self.tie.d) / step as f64;
+        let z = if side { [s.h, s.b] } else { [s.b, s.h] };
+        let winds = &self.norms.sections().winds;
+        t.twist / winds.takes(z, leg, rebar.rs_mpa * steel).max(1e-9)
+    }
+
+    /// How much larger the moments of a place count where the same bars hold what twists it: on a
+    /// circle, so that all of the one leaves nothing for the other.
+    fn beside_twist(&self, cut: &Cut, s: &Span, t: &Take, step: i64) -> f64 {
+        let part = self.winds(s, t, false, cut.steel, step);
+        if part < 1.0 {
+            1.0 / (1.0 - part * part).sqrt()
+        } else {
+            f64::INFINITY
+        }
+    }
+
+    /// Whether a section takes what a place needs, with stirrups so far apart there.
+    fn holds(&self, cut: &Cut, s: &Span, spot: &Spot, top: bool, step: i64) -> bool {
         spot.strength.iter().zip(&cut.strength).all(|(t, section)| {
             let m = t.moment(top);
+            let k = self.beside_twist(cut, s, t, step);
             m <= 0.0
-                || t.n.iter().all(|n| {
-                    section.holds(&Forces {
-                        n: *n,
-                        mx: if top { -m } else { m },
-                        my: t.side,
+                || k.is_finite()
+                    && t.n.iter().all(|n| {
+                        section.holds(&Forces {
+                            n: k * n,
+                            mx: k * if top { -m } else { m },
+                            my: k * t.side,
+                        })
                     })
-                })
         })
     }
 
     /// The width of the cracks at the places where the moments are the largest, against what
-    /// the code allows.
+    /// the code allows. A push aside pulls at the bars of a corner as well: it counts as so much
+    /// more of the moment as pulls at them alike.
     fn cracks(&self, s: &Span, cut: &Cut, spots: &[&Spot], top: bool) -> f64 {
         let (Some(concrete), Some(steel)) = (
             self.norms.concrete(s.concrete),
@@ -744,15 +884,24 @@ impl Judge<'_> {
             concrete,
             top,
         };
+        // The two bars at a side of the beam, and how far they are from the other one.
+        let edge = cut.bars.iter().map(|b| b.x).fold(0.0, f64::max);
+        let beside = cut.bars.iter().filter(|b| b.x > edge - 3.0);
+        let beside = (s.b / 2.0 + edge) * beside.map(|b| b.area).sum::<f64>();
+        let aside = (s.h - cut.a) * p.steel / beside.max(1.0);
+        let pulls = |t: &Take| match t.moment(top) {
+            m if m > 0.0 => m + aside * t.side,
+            _ => 0.0,
+        };
         let mut out = 0.0f64;
         for k in 0..2 {
-            let by = |s: &Spot| s.service[k].moment(top);
+            let by = |s: &Spot| pulls(&s.service[k]);
             let Some(at) = spots.iter().max_by(|a, b| by(a).total_cmp(&by(b))) else {
                 return 0.0;
             };
-            let [long, all] = at.service.map(|t| Opens {
+            let [long, all] = [&at.service[0], &at.service[1]].map(|t| Opens {
                 n: t.n[0],
-                m: t.moment(top),
+                m: pulls(t),
             });
             out = out.max(p.used(long, all));
         }
@@ -806,11 +955,15 @@ impl Judge<'_> {
     }
 
     /// The same for the bars of a face, those in the corners and those between them: these are as
-    /// strong as those of a second row, when there are such.
+    /// strong as those of a second row, when there are such, and those in the corners as a piece
+    /// that lies under another one, where it may have to.
     fn shares(&self, line: &Line, s: &Span, end: &Support, f: Face) -> [f64; 2] {
         let row = self.second_row(line, s.b, f);
         let one = |d: i64, row: f64| self.at_end(line, s, end, (d.max(1) as f64, row));
-        [one(f.corner, 0.0), one(f.more.d, row)]
+        let under = line
+            .lap
+            .map_or(0.0, |_| practice().spacer_mm.ribs * f.corner as f64);
+        [one(f.corner, under), one(f.more.d, row)]
     }
 
     /// How much deeper than those in the corners the last bars of a top lie.
@@ -948,16 +1101,17 @@ impl Judge<'_> {
             })
         };
         let b = line.spans[0].b;
-        if turns(corner).contains(&false) || !self.passes(line, b, corner) {
+        let studs = self.passes(line, b, corner, true) && self.laps_past(line, b, corner);
+        if turns(corner).contains(&false) || !studs {
             return None;
         }
-        for r in all {
+        for (r, t) in all.iter().zip(ties) {
             self.rows(line, r.span.b, two, true)?;
             let cut = self.cut(line, &r.span, two, true, [1.0; 2], Some(other))?;
             enough.push(
                 r.spots
                     .iter()
-                    .map(|s| self.holds(&cut, s, true))
+                    .map(|s| self.holds(&cut, &r.span, s, true, t.at(s.x, r.free)))
                     .collect::<Vec<_>>(),
             );
         }
@@ -994,10 +1148,12 @@ impl Judge<'_> {
                     let cut = fits
                         .then(|| self.cut(line, span, face, true, shares, Some(other)))
                         .flatten();
-                    let spots = near(side);
+                    let (spots, free) = (near(side), all[side.0].free);
+                    let step = |s: &Spot| ties[side.0].at(s.x, free);
                     cut.is_some_and(|cut| {
+                        let holds = |s: &&Spot| self.holds(&cut, span, s, true, step(s));
                         self.between(span, face, cut.a)
-                            && spots.iter().all(|s| self.holds(&cut, s, true))
+                            && spots.iter().all(holds)
                             && self.cracks(span, &cut, &spots, true) <= 1.0
                     })
                 })
@@ -1008,14 +1164,18 @@ impl Judge<'_> {
                 more.push(by);
                 continue;
             }
+            if support.bare {
+                return None;
+            }
             let there = |d: i64| {
                 let [low, high] = turns(d);
                 (j > 0 || low) && (j < last || high)
             };
+            let [p, q, r] = support.studs;
             let row = |n: u32, d: i64| Row {
                 n,
                 d,
-                posts: [support.posts, None],
+                posts: [support.posts, None, p, q, r],
             };
             for d in set.iter().filter(|d| **d >= corner && there(**d)) {
                 let face = |n: u32| Face {
@@ -1047,10 +1207,9 @@ impl Judge<'_> {
             }
             more.push(by);
         }
-        let one = line.length() + 2.0 * Self::leg(corner as f64);
         Some(Options {
             corner,
-            price: self.through(line, one, corner),
+            price: self.corners(line, corner, true),
             more,
         })
     }
@@ -1076,6 +1235,12 @@ impl Judge<'_> {
         2 * ((h.force / one / 2.0).ceil() as u32).max(1)
     }
 
+    /// What the two bars in the corners of a face of a line cost, `d` thick.
+    pub fn corners(&self, line: &Line, d: i64, top: bool) -> f64 {
+        let down = if top { 2.0 * Self::leg(d as f64) } else { 0.0 };
+        self.through(line, line.length() + down, d)
+    }
+
     /// What two bars cost that go the whole length `one` of a line.
     fn through(&self, line: &Line, one: f64, d: i64) -> f64 {
         let laps = self.laps(one, d as f64, line.spans[0].concrete);
@@ -1097,22 +1262,42 @@ impl Judge<'_> {
     }
 
     /// The bottom bars of a line, as [`Judge::top`].
-    pub fn bottom(&self, line: &Line, all: &[Ready], corner: i64, set: &[i64]) -> Option<Options> {
-        if !self.passes(line, line.spans[0].b, corner) {
+    pub fn bottom(
+        &self,
+        line: &Line,
+        all: &[Ready],
+        ties: &[Ties],
+        corner: i64,
+        set: &[i64],
+    ) -> Option<Options> {
+        if !self.passes(line, line.spans[0].b, corner, false) {
             return None;
         }
         let mut more = Vec::new();
         for (i, r) in all.iter().enumerate() {
-            let posts = [0, 1].map(|k| line.supports[i + k].posts);
+            let [p, q] = [0, 1].map(|k| line.supports[i + k].posts);
+            // Those of a flight, where they go through each of its rows.
+            let flown = |d: i64| {
+                let ribs = practice().spacer_mm.ribs;
+                let [thin, own] = [self.shop.main[0], d].map(|d| ribs * d as f64 / 2.0);
+                let sits = self.tie.sits(self.norms.details(), corner);
+                let first = line.under + self.tie.d + sits + own;
+                [first, first + line.row].map(|up| {
+                    let [at, on] = r.span.flight?;
+                    Some(Posts::new(1, [0.0, askew(thin, on, own), at + on * up]))
+                })
+            };
             let spots: Vec<&Spot> = r.spots.iter().collect();
             let holds = |face: Face| {
                 let fits = self.rows(line, r.span.b, face, false).is_some();
                 let cut = fits
                     .then(|| self.cut(line, &r.span, face, false, [1.0; 2], Some(self.other())))
                     .flatten();
+                let step = |s: &Spot| ties[i].at(s.x, r.free);
                 cut.is_some_and(|cut| {
+                    let holds = |s: &&Spot| self.holds(&cut, &r.span, s, false, step(s));
                     self.between(&r.span, face, cut.a)
-                        && spots.iter().all(|s| self.holds(&cut, s, false))
+                        && spots.iter().all(holds)
                         && self.cracks(&r.span, &cut, &spots, false) <= 1.0
                 })
             };
@@ -1126,7 +1311,11 @@ impl Judge<'_> {
                 more.push(by);
                 continue;
             }
-            let row = |n: u32, d: i64| Row { n, d, posts };
+            let row = |n: u32, d: i64| {
+                let [f, g] = flown(d);
+                let posts = [p, q, f, g, None];
+                Row { n, d, posts }
+            };
             for d in set.iter().filter(|d| **d >= corner) {
                 let face = |n: u32| Face {
                     corner,
@@ -1154,7 +1343,7 @@ impl Judge<'_> {
         }
         Some(Options {
             corner,
-            price: self.through(line, line.length(), corner),
+            price: self.corners(line, corner, false),
             more,
         })
     }
@@ -1183,33 +1372,56 @@ impl Judge<'_> {
         let sections = self.norms.sections();
         let by: &Shear = &sections.shear;
         let rule = &self.norms.details().step;
-        let ties = Stirrups {
-            area: self.legs(s.b) * area(self.tie.d),
+        let of = |legs: f64| Stirrups {
+            area: legs * area(self.tie.d),
             step: step as f64,
             rsw: self.tie.rsw,
         };
+        // Up and down they have their legs at the sides, across it those at the top and the bottom.
+        let (upright, level) = (of(self.legs(s.b)), of(2.0));
+        let [top, bottom] = ask.corners.map(|d| area(d as f64));
+        let thin = 2.0 * top.min(bottom);
         let mut out = 0.0f64;
         for (t, lasts) in spot.strength.iter().zip([false, true]) {
-            let v = t.v * ask.times;
+            let [v, w] = [t.v, t.v_side].map(|q| q * ask.times);
+            // A crack that winds round it opens at a side, where the shear counts as well, or at
+            // the upper or the lower face, where that across it does.
+            let winds = self.winds(s, t, true, top + bottom, step);
+            let over = self.winds(s, t, false, thin, step);
             for n in t.n {
                 let Some(web) = self.web(s, ask.a, n, lasts) else {
                     return f64::INFINITY;
                 };
-                let alone = web.weakest(by, None).force();
-                let most = match v <= alone {
-                    true => (rule.plain_depths * web.h0).min(rule.plain_mm),
-                    false => (rule.needed_depths * web.h0)
-                        .min(rule.needed_mm)
-                        .min(web.widest_step(v)),
+                // The same beam as if it lay on its side.
+                let flat = Web {
+                    b: s.h,
+                    h0: s.b - ask.beside,
+                    ..web
                 };
+                let needed = |web: &Web, q: f64| {
+                    let depths = rule.needed_depths * web.h0;
+                    depths.min(rule.needed_mm).min(web.widest_step(q))
+                };
+                let mut most = match v <= web.weakest(by, None).force() {
+                    true => (rule.plain_depths * web.h0).min(rule.plain_mm),
+                    false => needed(&web, v),
+                };
+                if w > flat.weakest(by, None).force() {
+                    most = most.min(needed(&flat, w));
+                }
                 if step as f64 > most.min(ask.hold) {
                     return f64::INFINITY;
                 }
                 let twist = sections.torsion * web.rb * s.b * s.b * s.h;
-                let strip = v / web.strip(by).max(1e-9) + t.twist / twist;
+                let strip = |web: &Web, q: f64| q / web.strip(by).max(1e-9);
+                let crack = |web: &Web, q: f64, ties: &Stirrups| {
+                    q / web.weakest(by, Some(ties)).force().max(1e-9)
+                };
+                let (up, aside) = (crack(&web, v, &upright), crack(&flat, w, &level));
                 out = out
-                    .max(v / web.weakest(by, Some(&ties)).force().max(1e-9))
-                    .max(strip);
+                    .max((up * up + aside * aside).sqrt() + winds)
+                    .max(aside + over)
+                    .max(strip(&web, v) + strip(&flat, w) + t.twist / twist);
             }
         }
         out
@@ -1329,7 +1541,7 @@ impl Judge<'_> {
         line: &Line,
         r: &Ready,
         [face, other]: [Face; 2],
-        top: bool,
+        (top, ties): (bool, &Ties),
         end: Option<Support>,
         near: &dyn Fn(f64) -> bool,
     ) -> Option<Used> {
@@ -1349,13 +1561,17 @@ impl Judge<'_> {
                 if m <= 0.0 {
                     continue;
                 }
+                let k = self.beside_twist(&cut, &r.span, t, ties.at(s.x, r.free));
                 for n in t.n {
                     let f = Forces {
-                        n,
-                        mx: if top { -m } else { m },
-                        my: t.side,
+                        n: k * n,
+                        mx: k * if top { -m } else { m },
+                        my: k * t.side,
                     };
-                    let used = worse(section, &f, out.strength);
+                    let used = match k.is_finite() {
+                        true => worse(section, &f, out.strength),
+                        false => Some(f64::INFINITY),
+                    };
                     if let Some(used) = used {
                         out.strength = used;
                         out.at = s.x + r.start;
@@ -1375,11 +1591,12 @@ impl Judge<'_> {
         let half = r.free / 2.0;
         let (over, under) = ([t.top_at(i), t.top_at(i + 1)], t.bottom_of(i));
         let ends = line.ends(i);
+        let ties = &t.ties[i];
         let top = |k: usize| {
             let near = |x: f64| (x <= half) == (k == 0);
-            self.used(line, r, [over[k], under], true, ends[k], &near)
+            self.used(line, r, [over[k], under], (true, ties), ends[k], &near)
         };
-        let bottom = self.used(line, r, [under, over[0]], false, None, &|_| true);
+        let bottom = self.used(line, r, [under, over[0]], (false, ties), None, &|_| true);
         [bottom, top(0), top(1)]
     }
 

@@ -58,6 +58,9 @@ pub struct RoofFrame {
     pub joints: Vec<Joint>,
     /// What comes down to the concrete, by its places.
     pub feet: Vec<Foot>,
+    /// What it does to the concrete at those places under each of its loads, sideways too (PR 5.4).
+    #[serde(default, skip_serializing_if = "Brings::is_empty")]
+    pub brings: Brings,
     /// What has to stand in the concrete before it is poured.
     pub sets: Vec<Set>,
     /// The joints as they are made, one of each kind.
@@ -465,13 +468,41 @@ pub struct Shelf {
 }
 
 /// Something that stands in the concrete before it is poured, at its place on the top of it.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Set {
     pub at: [i64; 3],
     pub kind: SetKind,
     /// Of a stud its thickness, of a plate its side.
     pub size_mm: f64,
+    /// How far down a stud goes into the concrete (PR 5.4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deep_mm: Option<f64>,
+    /// The bars welded to a plate from below.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bars: Vec<CastBar>,
+}
+
+/// A bar under a plate cast into the concrete: its middle in the house, with sharp corners.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CastBar {
+    pub d_mm: f64,
+    pub line: Vec<P3>,
+}
+
+impl Set {
+    /// All of it that goes down into the concrete, where the bars of that lie: the middles of
+    /// round bodies and how thick each is.
+    pub fn in_concrete(&self) -> Vec<CastBar> {
+        let top = self.at.map(|v| v as f64);
+        let stud = self.deep_mm.filter(|_| self.kind == SetKind::Stud);
+        let stud = stud.map(|deep| CastBar {
+            d_mm: self.size_mm,
+            line: vec![top, [top[0], top[1], top[2] - deep]],
+        });
+        stud.into_iter().chain(self.bars.iter().cloned()).collect()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -645,6 +676,37 @@ pub enum FootKind {
     Plate,
     Beam,
     Post,
+}
+
+/// The forces of a roof on the concrete under it, by the cases of its loads, and how those cases
+/// come together.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Brings {
+    /// Of each case the forces on the concrete at each of the feet, kN along X, Y and Z: without
+    /// factors, below zero along Z where the roof presses.
+    pub cases: Vec<Vec<[f64; 3]>>,
+    pub sums: Vec<Together>,
+}
+
+impl Brings {
+    pub fn is_empty(&self) -> bool {
+        self.sums.is_empty()
+    }
+}
+
+/// Cases of a roof that are there together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Together {
+    /// Which they are, with the factors of their loads.
+    pub parts: Vec<(usize, f64)>,
+    /// What always lies on the roof, and nothing else.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lasts: bool,
+    /// The wind lifts the roof, and that weighs as little as it may.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lifts: bool,
 }
 
 /// The few numbers to say first.

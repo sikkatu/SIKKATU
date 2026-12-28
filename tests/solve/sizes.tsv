@@ -21,12 +21,12 @@ b06		ftg-23 250x600	fc' 320 ksc	how far piles may stand from their places under 
 b08	ru aac 4	grade_beams 340x1000		the least steel of deep grade beams
 b09		slabs 120		top bars of beams that cross under a thin slab
 b09		slabs 200		a grade beam under a heavier house
-b09		beams 200x350		low beams on low beams
+b09		beams 200x400		low beams on low beams under a roof that pushes them
 b09	ru aac 6	beams 200x600		laps of a column that would come between deep beams
-b09-snow		beams 200x350		low beams under snow
+b09-snow		beams 200x400		low beams under snow and a roof that pushes them
 b09-snow		bem-9 200x700		beams of three depths at one column
-b11		beams 300x300		low beams under a hip roof
-b11	ru hollow_block 6	bem-8 200x350; col-4 400x400		the ends of thick stirrups past two second rows of a low beam
+b11		beams 300x350		low beams under a hip roof
+b11	ru hollow_block 6	bem-8 250x400; col-4 400x400		the ends of thick stirrups, for which the cheapest bars leave no room
 b11-snow		caps 900; grade_beams 300x600		thick caps and wide grade beams
 b11-snow		col-4 600x350	fc' 280 ksc	a long column beside the bars of a beam
 p01		beams 200x350		the sag of a slab on low beams
@@ -37,7 +37,7 @@ c02		beams 250x400		the ends of top bars beside deeper beams
 c02		beams 300x500		wide beams on narrow columns
 c02		columns 500x300		beams that cross in long columns
 c02		bem-63 300x350; col-19 350x300; bem-4 250x700	fc' 320 ksc	three sizes at once
-c02		slb-13 250; col-3 500x350		bars far apart along a long side of a column
+c02		slb-13 250; bem-28 250x400; col-3 500x350		bars far apart along a long side of a column
 c02	ru hollow_block 8	slb-11 120	B35	the pieces of long bars under the net of a thin slab
 c02	ru hollow_block 8	bem-67 300x700; bem-63 300x700		deep beams where the bars of a column would be lapped
 c02	ru hollow_block 8	bem-16 300x400; bem-11 250x350; bem-59 200x700	B35	two bars of a net into the end of a beam beside the stair

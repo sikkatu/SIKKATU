@@ -145,6 +145,54 @@ fn strips(p: &Project, s: &Stair) -> Option<(Vec<Strip>, [f64; 2])> {
     Some((all, [rise, tread]))
 }
 
+/// How the bars along the bottom of a flight go up: a line along X or along Y.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Way {
+    pub along_x: bool,
+    /// Between which places across that the flight is, and from which height to which one.
+    pub side: [f64; 2],
+    pub z: [f64; 2],
+    /// Where the line is at the height nought, and how far on it is for each millimetre up.
+    pub at: f64,
+    pub on: f64,
+}
+
+/// The ways of the bars of all the flights of a house, their middles `low` over the undersides.
+pub fn ways(p: &Project, low: f64) -> Vec<Way> {
+    let waist = STAIR_WAIST_MM as f64;
+    let mut out = Vec::new();
+    for s in &p.arch.stairs {
+        let Some((strips, [rise, tread])) = strips(p, s) else {
+            continue;
+        };
+        let k = rise / tread;
+        for q in &strips {
+            let along_x = q.along[0].abs() > 0.5;
+            let (u, v) = if along_x { (0, 1) } else { (1, 0) };
+            let sides = [q.from[v], q.from[v] + q.left[v] * q.wide];
+            let (mut at, mut z) = (0.0, q.low);
+            for part in &q.parts {
+                match part {
+                    Part::Landing(long) => at += long,
+                    Part::Steps(n) => {
+                        let up = z + f64::from(*n) * rise;
+                        let first = z - waist + low * (1.0 + k * k).sqrt();
+                        out.push(Way {
+                            along_x,
+                            side: [sides[0].min(sides[1]), sides[0].max(sides[1])],
+                            z: [z - waist, up],
+                            at: q.from[u] + q.along[u] * (at - first / k),
+                            on: q.along[u] / k,
+                        });
+                        (at, z) = (at + f64::from(n - 1) * tread, up);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
 /// A line in the upright plane of a strip: along it and up.
 type Line = Vec<[f64; 2]>;
 

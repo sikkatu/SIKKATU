@@ -7,9 +7,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
+use sikkatu_model::brought::{Brought, BROUGHT};
 use sikkatu_model::design::Design;
+use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::rebar::Rebar;
-use sikkatu_model::{from_json_str, sha256_hex, Project, Timestamp, Uuid};
+use sikkatu_model::{content_hash, from_json_str, sha256_hex, Project, RoofKind, Timestamp, Uuid};
 use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Reply, Store};
 
 fn tests_dir() -> PathBuf {
@@ -284,6 +286,60 @@ fn bars_go_stale_with_the_house() {
     assert_ne!(a["run"], first);
     assert_eq!(a["issues"], json!([]));
     assert_eq!(ok("project.status", json!({}), root)["stale"], json!([]));
+}
+
+/// The rafters push the beams they stand on, and the wind lifts the roof (PR 5.4). Bars that were
+/// chosen without it say so, and go stale when it has been worked out; those that were chosen for
+/// it keep what it does to the frame beside them, and go stale when it is made anew another way.
+#[test]
+fn bars_go_with_their_roof() {
+    let dir = project("house-a", |_| {});
+    let root = dir.path();
+    ok("solve.run", json!({}), root);
+    let design = || ok("design.run", json!({}), root);
+    let roof = |material: &str| ok("roof.run", json!({"material": material}), root)["run"].clone();
+    // What the status and the checks say of the bars.
+    let stale = |run: &Value| -> bool {
+        let s = ok("project.status", json!({}), root);
+        assert_eq!(s["design"]["run"], *run);
+        let v = ok("verify.all", json!({"scope": "design"}), root);
+        let found = codes(&v["issues"]) == ["stale-design"];
+        assert!(found || v["issues"] == json!([]), "{v}");
+        assert_eq!(s["design"]["fresh"], json!(!found));
+        found
+    };
+    let without = design();
+    assert!(without["note"].as_str().unwrap().contains("roof.run"));
+    assert_eq!(without.get("roof"), None);
+    assert!(designed(root, &without).roof.is_none());
+    assert!(!stale(&without["run"]));
+
+    let steel = roof("steel");
+    assert!(stale(&without["run"]));
+    let under = design();
+    assert_eq!((&under["roof"], under.get("note")), (&steel, None));
+    assert_ne!(under["run"], without["run"]);
+    assert_eq!(under["issues"], json!([]));
+    assert!(!stale(&under["run"]));
+    let read = |run: &Value, file: &str| {
+        let path = root.join("runs").join(run.as_str().unwrap()).join(file);
+        fs::read_to_string(path).unwrap()
+    };
+    let own = designed(root, &under).roof.unwrap();
+    let brought: Brought = serde_json::from_str(&read(&under["run"], BROUGHT)).unwrap();
+    assert_eq!(content_hash(&brought).unwrap(), own.brought);
+    assert!(!brought.bars.is_empty());
+    let frame: RoofFrame = serde_json::from_str(&read(&steel, "roof.json")).unwrap();
+    assert_eq!(content_hash(&frame).unwrap(), own.frame);
+    assert_eq!(brought.roof, own.frame);
+
+    roof("timber");
+    assert!(stale(&under["run"]));
+    // Over a flat roof there are no rafters to speak of.
+    let flat = project("house-a", |p| p.arch.roofs[0].kind = RoofKind::Flat);
+    ok("solve.run", json!({}), flat.path());
+    let a = ok("design.run", json!({}), flat.path());
+    assert_eq!((a.get("roof"), a.get("note")), (None, None));
 }
 
 /// An analysis with an error in it has nothing to say of the bars.

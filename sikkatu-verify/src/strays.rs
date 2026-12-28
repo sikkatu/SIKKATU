@@ -8,14 +8,13 @@
 //! less, goes up through the foot of the column. Cut the joint out over it: the same goes into
 //! the grade beams, pulled at the top on one side of the column and at the bottom on the other,
 //! and into the column over them. Of all these no more is counted than the bars at their faces
-//! hold, and of the thrust no more than the least there is.
+//! hold. Each combination is looked at by itself: one with less on the piles turns the cap less,
+//! and its thrust helps the column less.
 
-use sikkatu_model::results::Forces;
 use sikkatu_model::{Footing, FootingKind, GrdId};
-use sikkatu_norms::ends::Ends;
 
 use crate::caps::Cap;
-use crate::design::{area, places, Face, Judge, Made, Places};
+use crate::design::{area, places, Act, Face, Judge, Loads, Made, Places};
 
 type P2 = [f64; 2];
 
@@ -169,31 +168,35 @@ fn couple(j: &Judge, cap: &Cap, k: usize, (up, full): (&[f64], f64)) -> [f64; 2]
 }
 
 /// The moment a column holds about its middle: `bars` of steel at each of two faces, `edge` from
-/// them, and `inner` between these, which is pulled as far as the pressed concrete lets it.
+/// them, and `inner` between these, all of them pulled or pressed as far as the pressed concrete
+/// lets them.
 fn by_bars([bars, inner]: [f64; 2], edge: f64, [b, h]: [f64; 2], thrust: f64, made: &Made) -> f64 {
-    // How deep the pressed concrete is that balances the thrust and what is pulled in the middle.
-    let pull = |x: f64| {
-        let strain = made.edge * (0.4 * h / x.max(1.0) - 1.0);
-        inner * (made.es * strain).clamp(-made.rsc, made.rs)
+    let pulls = |x: f64| {
+        [(bars, h - edge), (inner, h / 2.0), (bars, edge)].map(|(steel, deep)| {
+            let strain = made.edge * (0.8 * deep / x.max(1.0) - 1.0);
+            steel * (made.es * strain).clamp(-made.rsc, made.rs)
+        })
     };
+    // How deep the pressed concrete is that balances the thrust and what is pulled.
     let (mut low, mut high) = (0.0, h);
     for _ in 0..40 {
         let x = (low + high) / 2.0;
-        match made.rb * b * x < thrust + pull(x) {
+        match made.rb * b * x < thrust + pulls(x).iter().sum::<f64>() {
             true => low = x,
             false => high = x,
         }
     }
     let x = (low + high) / 2.0;
-    bars * made.rs * (h - 2.0 * edge) + (made.rb * b * x * (h - x) / 2.0).max(0.0)
+    let [far, _, near] = pulls(x);
+    ((far - near) * (h / 2.0 - edge) + made.rb * b * x * (h - x) / 2.0).max(0.0)
 }
 
 /// How far from their places all the piles of a cap may stand to one side, mm, when the parts
 /// hold `more` times what is reckoned here.
-pub(crate) fn strays(j: &Judge, cap: &Cap, (f, ends): (&Forces, &Ends), more: f64) -> Option<f64> {
+pub(crate) fn strays(j: &Judge, cap: &Cap, (f, ends, roof): Loads, more: f64) -> Option<f64> {
     let of = |id: &str| -> Option<Places> {
         let bar = f.bars.iter().find(|b| b.id == id)?;
-        Some(places(bar, ends)).filter(|p| !p.at.is_empty())
+        Some(places(bar, ends, roof)).filter(|p| !p.at.is_empty())
     };
     let bars = j.design.columns.iter().find(|b| b.id == cap.column.id)?;
     let made = j.made(j.concrete(&cap.column.material)?, true, true)?;
@@ -221,31 +224,60 @@ pub(crate) fn strays(j: &Judge, cap: &Cap, (f, ends): (&Forces, &Ends), more: f6
         f.kind == FootingKind::GradeBeam && (f.a.as_ref() == here || f.b.as_ref() == here)
     });
     let top = grade.map(|f| f.top_z_mm.0 - foot).max().unwrap_or(0) as f64;
-    // The column at a place along the axis `k`: the moment it has, and how much more it holds
-    // under the combination that leaves it the least.
-    let column = |i: usize, k: usize| -> [f64; 2] {
+    // The column at a place along the axis `k` under one combination: the moment it has, and how
+    // much more it holds.
+    let column = |a: &Act, k: usize| -> [f64; 2] {
         let size = [cap.sides[1 - k], cap.sides[k]];
-        let mut out = [0.0, f64::INFINITY];
-        for a in &p.strength[i] {
-            let holds = more * by_bars(steel, edge, size, a.n[0].max(0.0), &made);
-            let m = if k == 0 { a.side } else { a.m };
-            let has = m[0].abs().max(m[1].abs());
-            out = [out[0].max(has), out[1].min(holds - has)];
-        }
-        out
+        let holds = more * by_bars(steel, edge, size, a.n[0].max(0.0), &made);
+        let m = if k == 0 { a.side } else { a.m };
+        let has = m[0].abs().max(m[1].abs());
+        [has, holds - has]
     };
     let over = p.at.iter().position(|x| *x >= top - 1.0)?;
+    let all = p.strength[0].iter().map(|a| a.n[1]).fold(1.0, f64::max);
     let mut least = f64::INFINITY;
     for k in [0usize, 1] {
         let beams = beams(j, cap, (k, more), &of);
         let piles = couple(j, cap, k, (&most, full));
-        let [brings, foot] = column(0, k);
-        let above = column(over, k)[1].max(0.0);
-        for side in [0usize, 1] {
-            let joint = beams[side][0] + beams[1 - side][1] + above - brings;
-            let holds = foot.min(joint) + piles[0].min(piles[1]);
-            least = least.min(holds.max(0.0) / n.max(1.0));
+        let beams = [0usize, 1].map(|side| beams[side][0] + beams[1 - side][1]);
+        let beams = beams[0].min(beams[1]);
+        for (foot, higher) in p.strength[0].iter().zip(&p.strength[over]) {
+            let [brings, foot_holds] = column(foot, k);
+            let joint = beams + column(higher, k)[1].max(0.0) - brings;
+            // What of the load on the piles there is then.
+            let part = foot.n[1].max(0.0) / all;
+            let holds = foot_holds.min(joint) + part * piles[0].min(piles[1]);
+            least = least.min(holds.max(0.0) / (part * n).max(1.0));
         }
     }
     Some(least)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A column 300 mm square with two bars of 12 mm at each of two faces, 40 mm from them, under
+    /// 23.1 kN (PR 5.4). By hand: the bars of the far face pull with 226.2 x 350 = 79.2 kN, the
+    /// others lie at the edge of the pressed concrete and hardly do anything; it is 102.3 / 3.33 =
+    /// 31 mm deep, and all of it holds 79.2 x 0.11 + 102.3 x (0.3 - 0.031) / 2 = 22.5 kN·m. Under
+    /// a thrust that presses more than the half of it neither face is pulled by all it can.
+    #[test]
+    fn what_a_column_holds_by_hand() {
+        let made = Made {
+            rb: 11.1,
+            rs: 350.0,
+            rsc: 350.0,
+            es: 200e3,
+            bend: 0.0015,
+            even: 0.002,
+            edge: 0.0035,
+            stretch: 0.025,
+        };
+        let of = |thrust: f64| by_bars([226.2, 0.0], 40.0, [300.0; 2], thrust, &made) / 1e6;
+        assert!((of(23.1e3) / 22.5 - 1.0).abs() < 0.02, "{}", of(23.1e3));
+        assert!(of(300e3) > of(100e3) && of(800e3) < of(400e3));
+        // Of the bars alone.
+        assert!((of(0.0) / 19.4 - 1.0).abs() < 0.03, "{}", of(0.0));
+    }
 }

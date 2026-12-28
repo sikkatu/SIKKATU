@@ -23,9 +23,11 @@ use crate::house::{Beam, Chosen, House};
 use crate::mats::{self, Mat, Rib};
 use crate::net::{Netted, Plate};
 use crate::plan::Axis;
+use crate::posts;
 use crate::practice::{kg_m, practice};
 use crate::rod::{cross, dot, minus, size, times, way, P3};
 use crate::slabs::{Flight, FlightHeld, Slabs};
+use crate::space::Body;
 use crate::stands::{self, Stand};
 use crate::yard::{Lay, Yard, ORDERS};
 
@@ -37,6 +39,8 @@ pub struct Site<'s, 'a> {
     pub caps: &'s [Cap<'a>],
     pub held: &'s [CapHeld],
     pub flanks: &'s Flanks<'a>,
+    /// What holds the landings of stairs where no wall does.
+    pub landings: &'s [posts::Held<'a>],
     /// The marks of the lines of beams.
     pub marks: Vec<(bool, u32)>,
 }
@@ -152,9 +156,10 @@ impl<'a> Site<'_, 'a> {
         }
     }
 
-    /// All the bars of the house. Where some are in each other's way it is laid once more, with
-    /// places looked for in another order, and then the best of these ways is taken.
-    pub fn laid(&self) -> Yard<'_> {
+    /// All the bars of the house, and how many of them have no good places. Where some are in each
+    /// other's way it is laid once more, with places looked for in another order, and then the
+    /// best of these ways is taken.
+    pub fn laid(&self) -> (Yard<'_>, usize) {
         let mut best = self.laid_in(0);
         let mut wrong = best.wrong();
         for order in 1..ORDERS.len() {
@@ -167,7 +172,7 @@ impl<'a> Site<'_, 'a> {
                 (best, wrong) = (next, left);
             }
         }
-        best
+        (best, wrong)
     }
 
     /// All the bars, one after another, in one of the [`ORDERS`].
@@ -175,6 +180,15 @@ impl<'a> Site<'_, 'a> {
         let (house, chosen) = (self.house, self.chosen);
         let tie = &chosen.tie;
         let mut yard = Yard::new(tie, house.norms.details(), order);
+        // What the roof stands on is where that needs it: the bars find their way past.
+        for c in house.cast {
+            let body = Body {
+                line: c.line.clone(),
+                half: c.d_mm / 2.0,
+            };
+            let body = yard.space.put(body);
+            yard.cast.push(body);
+        }
         let posts: Vec<&Post> = house.posts.iter().map(|p| &p.1).collect();
         let columns = house.columns(tie);
         let stands = self.stands(&posts);
@@ -220,6 +234,7 @@ impl<'a> Site<'_, 'a> {
         flanks::lay(&mut yard, &beams, &courses, self.flanks);
         let stock = house.shop.stock[house.shop.stock.len() - 1] as f64;
         stands::finish(&mut yard, &columns, &stands, &uprights, stock);
+        posts::lay(&mut yard, house, chosen, self.slabs, self.landings);
         let (rules, hook) = (yard.rules, yard.hook()[1]);
         let ribs_of = |grade: bool| -> Vec<Rib> {
             let lines = house.lines.iter().zip(lines.iter().zip(&chosen.lines));
@@ -246,6 +261,7 @@ impl<'a> Site<'_, 'a> {
         for (stair, bars) in self.stairs() {
             flights::lay(&mut yard, house.p, stair, &bars, &self.floors(stair), &ribs);
         }
+        posts::edges(&mut yard, self.slabs, chosen, self.landings);
         for (plate, net) in self.slabs.plates.iter().zip(&chosen.nets.plates) {
             let here = |r: &&Rib| !plate.raft && r.z[1] == plate.top;
             let beams = ribs.iter().filter(here).copied().collect();
@@ -269,6 +285,7 @@ impl<'a> Site<'_, 'a> {
                 posts: stands
                     .iter()
                     .map(|s| [0, 1].map(|k| [-0.5, 0.5].map(|v| s.at[k] + v * s.post.sides[k])))
+                    .chain(self.landings.iter().flat_map(posts::Held::on_ground))
                     .collect(),
                 rooms: &rooms,
             };

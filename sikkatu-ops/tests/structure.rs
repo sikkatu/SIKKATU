@@ -121,6 +121,14 @@ fn the_frame_of_house_a_with_its_own_files() {
     // Its frame passes every check, and the journal gives the same model again.
     let v = ok("verify.all", json!({}), dir.path());
     assert_eq!(v["issues"], json!([]), "{v}");
+    // The landing of its stair lies on the wall of blocks. A panel of a factory does not hold it:
+    // it stands on two posts, and the answer says so (PR 5.4).
+    assert_eq!(a.get("landings"), None);
+    let a = ok("struct.derive", json!({"walls": "rc_panel"}), dir.path());
+    let posts = json!([{"id": "str-1", "posts": 2, "side_mm": 200}]);
+    assert_eq!(a["landings"], posts);
+    let v = ok("verify.all", json!({"scope": "struct"}), dir.path());
+    assert_eq!(v["issues"], json!([]), "{v}");
 }
 
 /// Made again on the same plan nothing changes; with other piles the columns and the beams

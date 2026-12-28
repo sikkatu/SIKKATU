@@ -11,6 +11,11 @@
 //! and how much of it is left over) and what the checks `design` and `bars` say of them: they
 //! reckon the same parts anew, another way.
 //!
+//! A pitched roof pushes the beams it stands on aside, and the wind lifts it (PR 5.4). What the
+//! newest `roof.run` found of that is taken while it is of the roof as it stands, goes through
+//! the frame beside the forces of the analysis (`sikkatu_solve::brought`) and stays with the bars
+//! (`brought.json`). Without it the answer says so (`note`).
+//!
 //! The bars are those the shops of the country have; the files `inputs/local/<country>-rebar.json`
 //! and `-materials.json` of the project go before them, and `-piles.json` says what piles the
 //! house stands on. A house that has not been analysed as it stands, or whose analysis finds an
@@ -23,21 +28,26 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sikkatu_design::{reinforce, rules_hash, Refused};
+use sikkatu_design::{reinforce, rules_hash, Asks, Over, Refused};
+use sikkatu_model::brought::{Brought, BROUGHT};
 use sikkatu_model::design::{Design, DESIGN, DESIGN_PREFIX};
 use sikkatu_model::lang::list_sep;
+use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::rebar::{Rebar, REBAR};
 use sikkatu_model::results::{scheme_hash, Forces, FORCES};
 use sikkatu_model::{
-    sha256_hex, split_id, to_canonical, Code, FixedSize, Issue, Project, Severity, Sha256Hex,
+    content_hash, sha256_hex, split_id, to_canonical, Code, FixedSize, Issue, Project, RoofKind,
+    Severity, Sha256Hex,
 };
 use sikkatu_norms::country::Country;
+use sikkatu_norms::NormPackage;
 use sikkatu_struct::{place_of, Size};
 use sikkatu_verify::{verify_in, Beside, Scope};
 
-use crate::call::{CallCode, CallError};
+use crate::call::{reason_text, CallCode, CallError};
 use crate::journal::Effect;
 use crate::ops::{op_failed, rules_error};
+use crate::rafters::roof_of;
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
 };
@@ -123,10 +133,13 @@ pub fn rules_now(model: &Project, root: &Path) -> Option<Sha256Hex> {
 /// A design in `runs/`.
 pub struct Designed {
     pub run: String,
-    /// Whether it was made for the frame and the loads as they stand, by the numbers of now.
+    /// Whether it was made for the frame, the loads and the roof as they stand, by the numbers of
+    /// now.
     pub fresh: bool,
     pub design: Design,
     pub rules: Option<Sha256Hex>,
+    /// The hash of the frame of the roof as it stands, where that has been worked out.
+    pub roof: Option<Sha256Hex>,
 }
 
 fn read_design(root: &Path, run: &str, model: &Project) -> Option<Designed> {
@@ -135,11 +148,16 @@ fn read_design(root: &Path, run: &str, model: &Project) -> Option<Designed> {
     let norms = sikkatu_norms::package(model.meta.norm_package.as_str())?;
     let now = scheme_hash(model, norms.hash()).ok()?;
     let rules = rules_now(model, root);
+    let roof = crate::rafters::as_it_stands(root, model);
+    let roof = roof.and_then(|f| content_hash(&f).ok());
     Some(Designed {
         run: run.to_string(),
-        fresh: now == design.scheme_hash && rules.as_ref().is_none_or(|r| r == &design.rules_hash),
+        fresh: now == design.scheme_hash
+            && rules.as_ref().is_none_or(|r| r == &design.rules_hash)
+            && design.roof.as_ref().map(|r| &r.frame) == roof.as_ref(),
         design,
         rules,
+        roof,
     })
 }
 
@@ -182,17 +200,67 @@ pub fn forces_of(root: &Path, a: &Analysed) -> Option<Forces> {
     whole.then(|| serde_json::from_str(&text).ok()).flatten()
 }
 
+/// What the roof does to the frame the bars of a design are in, when its file is as it was
+/// written.
+pub fn brought_of(root: &Path, run: &str, design: &Design) -> Option<Brought> {
+    let own = design.roof.as_ref()?;
+    let text = fs::read_to_string(root.join(RUNS).join(run).join(BROUGHT)).ok()?;
+    let found: Brought = serde_json::from_str(&text).ok()?;
+    (content_hash(&found).ok()? == own.brought).then_some(found)
+}
+
+/// What the frame of a roof does to the frame of its house, for a call of `op`.
+pub(crate) fn brought_by(
+    op: &str,
+    model: &Project,
+    norms: &dyn NormPackage,
+    roof: Option<&RoofFrame>,
+    forces: &Forces,
+) -> Result<Option<Brought>, CallError> {
+    let of = |f| sikkatu_solve::brought(model, norms, f, forces);
+    let found = roof.map(of).transpose();
+    Ok(found.map_err(|e| crate::solve::refused(op, e))?.flatten())
+}
+
+/// A roof and what it does, for the bars of the house under it.
+pub(crate) fn over<'a>(
+    frame: Option<&'a RoofFrame>,
+    brought: Option<&'a Brought>,
+) -> Option<Over<'a>> {
+    let both = frame.zip(brought);
+    both.map(|(frame, brought)| Over { frame, brought })
+}
+
+/// Which run has the roof the bars of `answer` are for; where there is none and the rafters push at
+/// the beams they stand on, nobody knows by how much, and the answer says so.
+pub(crate) fn under_roof(answer: &mut Value, model: &Project, run: Option<&str>) {
+    let mut roofs = model.arch.roofs.iter();
+    match run {
+        Some(run) => answer["roof"] = json!(run),
+        None if roofs.any(|r| r.kind != RoofKind::Flat) => {
+            answer["note"] = json!(reason_text("design-no-roof"));
+        }
+        None => {}
+    }
+}
+
+/// The forces bars are chosen for: those of the analysis, and what the roof does.
+pub(crate) type Acting<'a> = (&'a Forces, Option<&'a Brought>);
+
 /// What the checks `design` and `bars` say of the bars.
 pub(crate) fn findings(
     op: &str,
     model: &Project,
     (design, rebar): (&Design, &Rebar),
-    forces: &Forces,
+    (forces, brought): Acting,
+    roof: Option<&RoofFrame>,
 ) -> Result<Vec<Issue>, CallError> {
     let beside = Beside {
         design: Some(design),
         rebar: Some(rebar),
         forces: Some(forces),
+        brought,
+        rafters: roof,
         ..Beside::default()
     };
     let report =
@@ -274,16 +342,19 @@ pub(crate) fn shops_here(
 pub(crate) fn written(
     ctx: &OpCtx,
     (design, rebar): (&Design, &Rebar),
+    brought: Option<&Brought>,
     more: &[(&str, &[u8])],
 ) -> Result<(String, Value), CallError> {
     let text = to_canonical(design).map_err(internal)?;
     let bars = to_canonical(rebar).map_err(internal)?;
+    let roof = brought.map(to_canonical).transpose().map_err(internal)?;
     let run = format!(
         "{DESIGN_PREFIX}{}",
         &sha256_hex(text.as_bytes()).as_str()[..12]
     );
     if ctx.touches_files() {
         let mut files = vec![(DESIGN, text.as_bytes()), (REBAR, bars.as_bytes())];
+        files.extend(roof.as_ref().map(|t| (BROUGHT, t.as_bytes())));
         files.extend(more);
         write_run(ctx, &run, &files)?;
     }
@@ -310,18 +381,22 @@ fn design_run(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     })?;
     let (analysis, forces) = analysed(model, ctx)?;
     let country = shops_here(OP, model, ctx, a.local.as_ref())?;
-    let scheme = &analysis.results.scheme_hash;
-    let design = reinforce(
-        model,
-        &forces,
-        &analysis.run,
-        scheme,
-        norms,
-        country.as_ref(),
-    );
-    let (design, rebar) = design.map_err(|e| refused(OP, model, e))?;
-    let (_, mut answer) = written(ctx, (&design, &rebar), &[])?;
-    answer["issues"] = json!(findings(OP, model, (&design, &rebar), &forces)?);
+    let roof = roof_of(ctx.root, model).filter(|f| f.fresh);
+    let frame = roof.as_ref().map(|f| &f.frame);
+    let brought = brought_by(OP, model, norms, frame, &forces)?;
+    let asks = Asks {
+        forces: &forces,
+        analysis: &analysis.run,
+        scheme_hash: &analysis.results.scheme_hash,
+        roof: over(frame, brought.as_ref()),
+    };
+    let design = reinforce(model, asks, norms, country.as_ref());
+    let bars = design.map_err(|e| refused(OP, model, e))?;
+    let bars = (&bars.0, &bars.1);
+    let (_, mut answer) = written(ctx, bars, brought.as_ref(), &[])?;
+    under_roof(&mut answer, model, roof.as_ref().map(|f| f.run.as_str()));
+    let acting = (&forces, brought.as_ref());
+    answer["issues"] = json!(findings(OP, model, bars, acting, frame)?);
     Ok(answer)
 }
 

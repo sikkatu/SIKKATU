@@ -11,6 +11,10 @@
 //! kind of the foundation and the places of the columns stay. Of the houses that hold the
 //! cheapest is taken, and no size is larger than it has to be.
 //!
+//! The rafters of a pitched roof push at the frame, so the roof is worked out with it, as
+//! `roof.run` does, and anew where its beams change; that of the house that holds goes into
+//! `runs/` too (PR 5.4).
+//!
 //! The sizes a person has fixed (`design.set`) stay as they are. When the cycle does not end
 //! because of them the call fails, the model stays as it was, and the error names which of them
 //! are too small and what is enough (`data.fixed`).
@@ -31,9 +35,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_design::iterate::{cycle, lacking, Cycle, Grown, Held, Judged, Reason, Sizes, Trials};
-use sikkatu_design::reinforce;
+use sikkatu_design::{reinforce, Asks};
+use sikkatu_model::brought::Brought;
 use sikkatu_model::design::Design;
 use sikkatu_model::lang::list_sep;
+use sikkatu_model::rafters::{roof_inputs_hash, RoofFrame};
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::{
     cmp_ids, Code, FixedSize, FootingKind, Issue, Mm, Project, Real, Severity, Sha256Hex, SizeWord,
@@ -50,6 +56,7 @@ use sikkatu_verify::{verify_in, Beside, Scope};
 use crate::call::{CallCode, CallError};
 use crate::journal::Effect;
 use crate::ops::{op_failed, rules_error};
+use crate::rafters::pitched;
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
 };
@@ -153,6 +160,10 @@ enum Mends {
 struct House {
     model: Project,
     concrete_m3: f64,
+    /// The frame of its roof, where there is one that can be worked out, and what that does to the
+    /// frame of the house.
+    roof: Option<Arc<RoofFrame>>,
+    brought: Option<Brought>,
     bars: Option<(Design, Rebar)>,
     /// What the checks find, and the parts that have no room for their bars.
     issues: Vec<Issue>,
@@ -188,6 +199,8 @@ struct Tries<'a> {
     seq: u64,
     stop: Option<Arc<AtomicBool>>,
     rules: Mutex<BTreeMap<Vec<Held>, Known>>,
+    /// The frames of the roof by what they are made from.
+    roofs: Mutex<BTreeMap<String, Option<Arc<RoofFrame>>>>,
 }
 
 /// The step of the sizes of a kind, and how many of them the size `s` may still grow along each
@@ -335,6 +348,22 @@ impl Tries<'_> {
         }
     }
 
+    /// The frame of the roof of a try: none of a flat one, or where there is no way to make it.
+    fn roof(&self, model: &Project) -> Option<Arc<RoofFrame>> {
+        pitched(model)?;
+        let key = roof_inputs_hash(model).ok()?.to_string();
+        if let Some(known) = self.roofs.lock().ok().and_then(|r| r.get(&key).cloned()) {
+            return known;
+        }
+        let found = crate::rafters::worked_out(model)
+            .ok()
+            .map(|r| Arc::new(r.0));
+        if let Ok(mut all) = self.roofs.lock() {
+            all.insert(key, found.clone());
+        }
+        found
+    }
+
     /// The frame with its loads, its analysis and its bars.
     fn reckoned(&self, mut model: Project) -> Result<House, CallError> {
         let built = build_loads(&model, self.seq);
@@ -343,14 +372,16 @@ impl Tries<'_> {
         let analysis = analyse(&model, self.norms).map_err(|e| crate::solve::refused(OP, e))?;
         let mut issues = crate::solve::findings(OP, &model, &analysis.results, None)?;
         let (run, _) = crate::solve::run_of(&analysis.results)?;
-        let bars = reinforce(
-            &model,
-            &analysis.forces,
-            &run,
-            &analysis.results.scheme_hash,
-            self.norms,
-            self.shops,
-        );
+        let roof = self.roof(&model);
+        let forces = &analysis.forces;
+        let brought = crate::design::brought_by(OP, &model, self.norms, roof.as_deref(), forces)?;
+        let asks = Asks {
+            forces,
+            analysis: &run,
+            scheme_hash: &analysis.results.scheme_hash,
+            roof: crate::design::over(roof.as_deref(), brought.as_ref()),
+        };
+        let bars = reinforce(&model, asks, self.norms, self.shops);
         let mut weak = Vec::new();
         let bars = match bars {
             Ok(x) => Some(x),
@@ -362,7 +393,8 @@ impl Tries<'_> {
         };
         if let Some((design, rebar)) = &bars {
             let of = (design, rebar);
-            let found = crate::design::findings(OP, &model, of, &analysis.forces)?;
+            let acting = (forces, brought.as_ref());
+            let found = crate::design::findings(OP, &model, of, acting, roof.as_deref())?;
             issues.extend(found);
         }
         let bent = |id: &String| {
@@ -379,6 +411,8 @@ impl Tries<'_> {
             bent: weak.iter().filter_map(bent).collect(),
             model,
             concrete_m3: report.concrete_m3,
+            roof,
+            brought,
             bars,
             issues,
             weak,
@@ -812,12 +846,19 @@ fn keep(
         return Ok((run, json!({})));
     };
     let (run, a, second) = crate::solve::solved(OP, &house.model, norms, ctx, &[])?;
-    let (bars, mut answer) = crate::design::written(ctx, (design, rebar), &file)?;
+    let (roof, brought) = (house.roof.as_deref(), house.brought.as_ref());
+    let framed = roof.map(|f| crate::rafters::written(ctx, &house.model, f));
+    let framed = framed.transpose()?;
+    let of = (design, rebar);
+    let (bars, mut answer) = crate::design::written(ctx, of, brought, &file)?;
     debug_assert_eq!(run, design.analysis);
+    let framed = framed.as_ref().map(|f| f.run.as_str());
+    crate::design::under_roof(&mut answer, &house.model, framed);
     answer["second"] = crate::second::said(second.as_ref());
     let mut issues = crate::solve::findings(OP, &house.model, &a.results, second.as_ref())?;
-    let of = (design, rebar);
-    issues.extend(crate::design::findings(OP, &house.model, of, &a.forces)?);
+    let acting = (&a.forces, brought);
+    let found = crate::design::findings(OP, &house.model, of, acting, roof)?;
+    issues.extend(found);
     answer["issues"] = json!(issues);
     Ok((bars, answer))
 }
@@ -953,6 +994,7 @@ fn design_iterate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Valu
         seq: ctx.seq,
         stop: ctx.llm.stop_flag(),
         rules: Mutex::new(BTreeMap::new()),
+        roofs: Mutex::new(BTreeMap::new()),
     };
     let c = cycle(&tries, held, turns)?;
     let house = match (c.reason, &c.made) {

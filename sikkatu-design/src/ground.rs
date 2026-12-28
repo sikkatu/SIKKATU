@@ -19,7 +19,8 @@ pub struct Floor<'g> {
     pub top: f64,
     /// The beams between which it is poured, with half of the width of each.
     pub beams: Vec<(Axis, f64)>,
-    /// The columns that stand in it: from where to where along X and along Y.
+    /// The columns that stand in it, and the posts of stairs: from where to where along X and
+    /// along Y.
     pub posts: Vec<[[f64; 2]; 2]>,
     /// The rooms on it.
     pub rooms: &'g [Poly],
@@ -53,26 +54,24 @@ impl Floor<'_> {
             .windows(2)
             .map(|w| [w[0].0 + w[0].1 + edge, w[1].0 - w[1].1 - edge]);
         between
-            .map(|u| self.beside(along_x, at, u, edge))
+            .flat_map(|u| self.beside(along_x, at, u, edge))
             .filter(|u| u[1] - u[0] > 4.0 * edge && self.inside(along_x, at, *u))
             .collect()
     }
 
-    /// What is left of the bar at `at` between two beams `edge` away from the columns at its ends.
-    fn beside(&self, along_x: bool, at: f64, u: [f64; 2], edge: f64) -> [f64; 2] {
+    /// What is left of the bar at `at` between two beams `edge` away from the columns at its ends,
+    /// and from what stands between these.
+    fn beside(&self, along_x: bool, at: f64, u: [f64; 2], edge: f64) -> Vec<[f64; 2]> {
         let (along, across) = if along_x { (0, 1) } else { (1, 0) };
-        let mut out = u;
+        let mut out = vec![u];
         for post in &self.posts {
             if at <= post[across][0] - edge || post[across][1] + edge <= at {
                 continue;
             }
             let [low, high] = [post[along][0] - edge, post[along][1] + edge];
-            if low <= u[0] && u[0] < high {
-                out[0] = out[0].max(high);
-            }
-            if low < u[1] && u[1] <= high {
-                out[1] = out[1].min(low);
-            }
+            let around = |[a, b]: [f64; 2]| [[a, b.min(low)], [a.max(high), b]];
+            out = out.into_iter().flat_map(around).collect();
+            out.retain(|p| p[0] < p[1]);
         }
         out
     }
@@ -177,6 +176,23 @@ mod tests {
         assert_eq!(floor.threads(true, 200.0, 40.0), [[300.0 + edge, far]]);
         assert_eq!(floor.threads(true, 300.0, 40.0), [[300.0 + edge, far]]);
         assert_eq!(floor.threads(true, 600.0, 40.0), [[125.0 + edge, far]]);
+        // Round a post of a stair in the middle of it a bar lies in two parts (PR 5.4); where the
+        // second would be too short there is only the first.
+        let post = |x: f64| Floor {
+            posts: vec![[[x, x + 200.0], [3000.0, 3200.0]]],
+            part: "lvl-1".into(),
+            beams: floor.beams.clone(),
+            ..floor
+        };
+        let near = 125.0 + edge;
+        let two = [[near, 2000.0 - edge], [2200.0 + edge, far]];
+        assert_eq!(post(2000.0).threads(true, 3100.0, 40.0), two);
+        assert_eq!(
+            post(2000.0).threads(true, 3200.0 + edge, 40.0),
+            [[near, far]]
+        );
+        let one = post(3400.0).threads(true, 3100.0, 40.0);
+        assert_eq!(one, [[near, 3400.0 - edge]]);
     }
 
     /// A floor like a U: two wings 3 m wide with a yard of 6 m between them. The bars of the wings

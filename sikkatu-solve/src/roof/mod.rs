@@ -33,8 +33,8 @@ mod strength;
 use std::collections::BTreeMap;
 
 use sikkatu_model::rafters::{
-    roof_inputs_hash, Fix, Foot, FootKind, Joint, JointKind, Made, Member, Part, PartKind,
-    RafterKind, RoofFrame, RoofGiven, RoofLoads, RoofSummary, Told, Why,
+    roof_inputs_hash, Brings, Fix, Foot, FootKind, Joint, JointKind, Made, Member, Part, PartKind,
+    RafterKind, RoofFrame, RoofGiven, RoofLoads, RoofSummary, Together, Told, Why,
 };
 use sikkatu_model::{Project, Roof, RoofKind, Sha256Hex};
 
@@ -47,7 +47,7 @@ use net::{keep_clear, lines, ridge, under_hips, under_ridge, Net, On, Plan, Stop
 use place::{Cut, Place};
 use shape::{shape_of, Shape};
 use size::{cases, own_kind, place_of, Cases, Sizing, Stands, PLACES};
-use strength::Stuff;
+use strength::{Lasts, Stuff};
 
 /// What the frame of a roof is chosen for.
 #[derive(Clone, Debug, PartialEq)]
@@ -995,6 +995,7 @@ impl Tale<'_> {
         }
         parts.extend(self.battens(density));
         let feet = self.feet(&z);
+        let brings = self.brings(&z);
         let braces = self.braces(&feet);
         parts.extend(braces.parts);
         // Which members a joint is of that is not of all of its kind: by those above the bend.
@@ -1089,6 +1090,7 @@ impl Tale<'_> {
             members,
             braces: braces.all,
             feet,
+            brings,
             sets: details.sets(),
             details: details.all(),
             joints,
@@ -1168,7 +1170,8 @@ impl Tale<'_> {
         out
     }
 
-    fn feet(&self, z: &Sizing) -> Vec<Foot> {
+    /// The joints of the scheme on the concrete, one after another.
+    fn on_concrete(&self) -> Vec<(FootKind, usize)> {
         let mut out = Vec::new();
         for x in &self.way.net.sticks {
             for (k, stop) in x.stops.iter().enumerate() {
@@ -1179,17 +1182,46 @@ impl Tale<'_> {
                     (_, Stop::Beam) => FootKind::Beam,
                     _ => continue,
                 };
-                let j = x.nodes[k];
-                let (weight, most) = z.stands_on(&self.way.stands, j);
-                let r = |v: f64| (v * 100.0).round() / 100.0;
-                out.push(Foot {
-                    at: mm(self.way.net.joints[j]),
-                    kind,
-                    weight_kn: r(weight),
-                    most_kn: r(most),
-                });
+                out.push((kind, x.nodes[k]));
             }
         }
         out
+    }
+
+    fn feet(&self, z: &Sizing) -> Vec<Foot> {
+        let of = |(kind, j): (FootKind, usize)| {
+            let (weight, most) = z.stands_on(&self.way.stands, j);
+            let r = |v: f64| (v * 100.0).round() / 100.0;
+            Foot {
+                at: mm(self.way.net.joints[j]),
+                kind,
+                weight_kn: r(weight),
+                most_kn: r(most),
+            }
+        };
+        self.on_concrete().into_iter().map(of).collect()
+    }
+
+    /// What each case of its loads does to the concrete at the feet, where these give way as what
+    /// holds them does, and the combinations its members were chosen for.
+    fn brings(&self, z: &Sizing) -> Brings {
+        let at = self.on_concrete();
+        let on = |case: usize| -> Vec<[f64; 3]> {
+            let of = |(_, j): &(FootKind, usize)| {
+                let held = z.held(&self.way.stands, case, *j);
+                held.map(|v| (-v / 10.0).round() / 100.0 + 0.0)
+            };
+            at.iter().map(of).collect()
+        };
+        let sums = self.way.cases.sums.iter().filter(|x| !x.sag);
+        let sums = sums.map(|x| Together {
+            parts: x.parts.clone(),
+            lasts: x.lasts == Lasts::Always,
+            lifts: x.lifts,
+        });
+        Brings {
+            cases: (0..self.way.cases.puts.len()).map(on).collect(),
+            sums: sums.collect(),
+        }
     }
 }

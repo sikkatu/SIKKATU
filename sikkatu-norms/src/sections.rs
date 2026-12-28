@@ -54,6 +54,15 @@ pub(crate) struct PunchFile {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct WindsFile {
+    share: f64,
+    least: f64,
+    most: f64,
+    source: Cite,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct AxialFile {
     rise: f64,
     fall: f64,
@@ -75,6 +84,7 @@ pub(crate) struct SectionsFile {
     crack: CrackFile,
     axial: AxialFile,
     torsion: Number,
+    winds: WindsFile,
     punch: PunchFile,
 }
 
@@ -107,6 +117,33 @@ pub struct Shear {
     pub axial_source: Source,
 }
 
+/// How a rectangle holds a moment that twists it along a crack that winds round it (PR 5.4).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Winds {
+    /// The share of the force of the bars at a face.
+    pub share: f64,
+    /// What the stirrups carry along a face over what its bars do counts between these two:
+    /// neither of them helps more than the other lets it.
+    pub least: f64,
+    pub most: f64,
+    pub source: Source,
+}
+
+impl Winds {
+    /// The moment that twists a rectangle until it parts at the face `z1` wide, N·mm, `z2` being
+    /// its other side: one leg of its closed stirrups carries `leg` by the millimetre of the
+    /// element, and the bars at that face `bars`, N.
+    pub fn takes(&self, [z1, z2]: [f64; 2], leg: f64, bars: f64) -> f64 {
+        let (across, along) = (leg * z1, bars);
+        let (across, along) = (
+            across.min(self.most * along),
+            along.min(across / self.least),
+        );
+        let turn = z1 / (2.0 * z2 + z1);
+        (across * turn + self.share * along) * z2
+    }
+}
+
 /// What the package says of the strength of sections.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sections {
@@ -133,6 +170,7 @@ pub struct Sections {
     /// The most torsion a rectangle takes: a share of `Rb·b²·h`.
     pub torsion: f64,
     pub torsion_source: Source,
+    pub winds: Winds,
     /// How far from the face of a column or a pile a plate breaks when one is pushed through
     /// it, in depths of the plate.
     pub punch: f64,
@@ -173,6 +211,12 @@ impl SectionsFile {
             },
             torsion: self.torsion.v,
             torsion_source: whole(d, &self.torsion.source)?,
+            winds: Winds {
+                share: self.winds.share,
+                least: self.winds.least,
+                most: self.winds.most,
+                source: whole(d, &self.winds.source)?,
+            },
             punch: self.punch.contour,
             punch_source: whole(d, &self.punch.source)?,
         };
@@ -189,6 +233,9 @@ impl SectionsFile {
             && q.rise < q.fall
             && q.fall < 1.0
             && 0.0 < q.tension
+            && 0.0 < s.winds.share
+            && 0.0 < s.winds.least
+            && s.winds.least < s.winds.most
             && 0.0 < s.punch
             && s.punch <= 1.0;
         fine.then_some(s)

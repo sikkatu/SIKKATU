@@ -560,9 +560,24 @@ fn the_members_of_a_roof_are_in_the_file() {
             other => panic!("{other:?}"),
         };
         let mut over = 0.0f64;
+        // The profile by its name in the shops, of steel alone (PR 5.4).
+        let profiles: std::collections::BTreeSet<_> = products.iter().map(|e| e.text(4)).collect();
+        let two = Some("2 x C100x50x20x2.3");
+        let want = match material {
+            "steel" => vec![
+                two,
+                Some("40x3"),
+                Some("C100x50x20x2.3"),
+                Some("C100x50x20x3.2"),
+            ],
+            _ => vec![None, Some("40x2")],
+        };
+        assert_eq!(profiles.into_iter().collect::<Vec<_>>(), want, "{material}");
         for (e, member) in products.iter().zip(&f.members) {
             assert_eq!(e.text(2), Some(member.mark.as_str()), "{material}");
             let part = f.parts.iter().find(|x| x.mark == member.mark).unwrap();
+            let name = part.made.name.as_ref();
+            assert!(name.is_none_or(|n| e.text(4).unwrap().ends_with(n.as_str())));
             let d = [0, 1, 2].map(|k| (member.b[k] - member.a[k]) as f64);
             let flat = (d[0] * d[0] + d[1] * d[1]).sqrt();
             let long = (flat * flat + d[2] * d[2]).sqrt();
@@ -959,4 +974,61 @@ fn the_layers_of_a_wall_are_bodies_of_their_own() {
         other => panic!("{other:?}"),
     };
     assert!((u - walls.u_w_m2k()).abs() < 0.006, "{u}");
+}
+
+/// The landing of the stair of `house-a` with outside walls of panels stands on two posts (PR
+/// 5.4): they are bodies of the stair, from the top of the grade beam under the wall, 100 mm under
+/// the floor, up to under the landing. The ledges under them are bodies of the beam, as deep as it.
+#[test]
+fn posts_under_a_landing_and_their_ledges_are_bodies() {
+    let mut p = sample("house-a");
+    let of = p
+        .lib
+        .materials
+        .iter_mut()
+        .find(|m| m.id.as_str() == "mat-3");
+    of.unwrap().kind = sikkatu_model::MaterialKind::Panel;
+    let m = build(&p, &IfcOptions::default()).unwrap();
+    let errors = faults(&m);
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+    // Bodies on a rectangle: where the middle of that is, its two sides, and how high it goes.
+    let bodies = |tag: &str, class: &str| -> Vec<(Vec<f64>, Vec<f64>, [f64; 3])> {
+        let mut all = m.iter().map(|e| e.1);
+        let e = all.find(|e| &*e.type_name == class && e.text(2) == Some(tag));
+        let all = solids(&m, e.unwrap());
+        let all = all
+            .iter()
+            .filter(|s| &*s.type_name == "IFCEXTRUDEDAREASOLID");
+        let one = |s: &&&ifc::Entity| {
+            let profile = m.get(refs_of(s.attribute(0))[0]).unwrap();
+            if &*profile.type_name != "IFCRECTANGLEPROFILEDEF" {
+                return None;
+            }
+            let side = |i: usize| numbers(&m, profile.attribute(i))[0];
+            let up = numbers(&m, s.attribute(3))[0];
+            let at = numbers(&m, s.attribute(1));
+            let middle = numbers(&m, profile.attribute(2));
+            Some((at, middle, [side(3), side(4), up]))
+        };
+        all.filter_map(|s| one(&s)).collect()
+    };
+    let high = 3100.0 / 17.0 * 9.0 - 200.0 + 100.0;
+    let posts: Vec<_> = bodies("str-1", "IFCSTAIR")
+        .into_iter()
+        .filter(|b| b.2[0] == 200.0 && b.2[1] == 200.0)
+        .collect();
+    assert_eq!(posts.len(), 2, "{posts:?}");
+    for ((at, _, [.., up]), x) in posts.iter().zip([6950.0, 8650.0]) {
+        assert_eq!(at[..3], [x, 11_000.0, -100.0]);
+        assert!((up - high).abs() < 1e-6, "{up}, {high}");
+    }
+    // The beam goes along X from 6000 at y = 11200; the ledges are to the right of it.
+    let ledges: Vec<_> = bodies("ftg-28", "IFCFOOTING")
+        .into_iter()
+        .filter(|b| b.2 == [300.0, 225.0, 400.0])
+        .collect();
+    assert_eq!(ledges.len(), 2, "{:?}", bodies("ftg-28", "IFCFOOTING"));
+    for ((_, middle, _), u) in ledges.iter().zip([950.0, 2650.0]) {
+        assert_eq!(middle[..2], [u, -237.5]);
+    }
 }

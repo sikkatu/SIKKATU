@@ -228,7 +228,7 @@
     ]
   },
   {
-    "say": "Арматура колонн, балок, перекрытия, лестницы и ростверков подобрана, и отдельная проверка с ней согласна: дом держит все нагрузки. Стали нужно {{ref:design/summary/kg}} кг, из них {{ref:design/summary/slabs_kg}} кг в перекрытии, лестнице и полу и {{ref:design/summary/caps_kg}} кг в ростверках, а вязать её одному человеку {{ref:design/summary/hours}} ч. В перекрытии две сетки, внизу и вверху, из стержней {{ref:design/summary/nets/0/d_mm}} мм через {{ref:design/summary/nets/0/step_mm}} мм. Передайте тем, кто будет забивать сваи: любая может стоять до {{ref:design/summary/piles_off_mm}} мм не на своём месте, и менять ничего не придётся. Чертежей арматуры пока нет. Строить по этому ещё рано: в расчёте пока нет ветра и землетрясения.",
+    "say": "Арматура колонн, балок, перекрытия, лестницы и ростверков подобрана, и отдельная проверка с ней согласна: дом держит все нагрузки. Стали нужно {{ref:design/summary/kg}} кг, из них {{ref:design/summary/slabs_kg}} кг в перекрытии, лестнице и полу и {{ref:design/summary/caps_kg}} кг в ростверках, а вязать её одному человеку {{ref:design/summary/hours}} ч. В перекрытии две сетки, внизу и вверху, из стержней {{ref:design/summary/nets/0/d_mm}} мм через {{ref:design/summary/nets/0/step_mm}} мм. Передайте тем, кто будет забивать сваи: любая может стоять до {{ref:design/summary/piles_off_mm}} мм не на своём месте, и менять ничего не придётся. Стропила ещё не рассчитаны, а они толкают верхние балки: рассчитаем их — и арматуру я подберу снова. Чертежей арматуры пока нет. Строить по этому ещё рано: в расчёте пока нет ветра и землетрясения.",
     "calls": [],
     "show": []
   },
@@ -278,7 +278,7 @@
     "calls": [
       {
         "op": "design.set",
-        "args": "{\"sizes\": [{\"of\": \"beams\", \"b_mm\": 200, \"h_mm\": 400}], \"quote\": \"Давайте 20 на 40\"}"
+        "args": "{\"sizes\": [{\"of\": \"beams\", \"b_mm\": 200, \"h_mm\": 450}], \"quote\": \"Давайте 20 на 45\"}"
       },
       {
         "op": "struct.derive",
@@ -291,12 +291,12 @@
     ]
   },
   {
-    "say": "С балками 200 на 400 мм дом держится, увеличивать больше ничего не пришлось. Такими теперь будут все балки перекрытия и кровли. Арматура подобрана заново: стали нужно {{ref:design/summary/kg}} кг. Если передумаете, скажите, и размер балок снова выберет программа.",
+    "say": "С балками 200 на 450 мм дом держится, увеличивать больше ничего не пришлось. Такими теперь будут все балки перекрытия и кровли. Арматура подобрана заново: стали нужно {{ref:design/summary/kg}} кг. Если передумаете, скажите, и размер балок снова выберет программа.",
     "calls": [],
     "show": []
   },
   {
-    "say": "Покупайте прутки именно этих длин: длины всех стержней выбраны вместе с тем, как их резать. Стержни {{ref:design/rebar/buy/0/d_mm}} мм: {{ref:design/rebar/buy/0/n}} по {{ref:design/rebar/buy/0/length_mm}} мм и {{ref:design/rebar/buy/1/n}} по {{ref:design/rebar/buy/1/length_mm}} мм. Стержни {{ref:design/rebar/buy/2/d_mm}} мм: {{ref:design/rebar/buy/2/n}} по {{ref:design/rebar/buy/2/length_mm}} мм и {{ref:design/rebar/buy/3/n}} по {{ref:design/rebar/buy/3/length_mm}} мм. Стержни {{ref:design/rebar/buy/4/d_mm}} мм: {{ref:design/rebar/buy/4/n}} по {{ref:design/rebar/buy/4/length_mm}} мм и {{ref:design/rebar/buy/5/n}} по {{ref:design/rebar/buy/5/length_mm}} мм. Стержни {{ref:design/rebar/buy/6/d_mm}} мм: {{ref:design/rebar/buy/6/n}} по {{ref:design/rebar/buy/6/length_mm}} мм и {{ref:design/rebar/buy/7/n}} по {{ref:design/rebar/buy/7/length_mm}} мм. Сталь для хомутов, {{ref:design/rebar/buy/8/d_mm}} мм: {{ref:design/rebar/buy/8/n}} по {{ref:design/rebar/buy/8/length_mm}} мм и {{ref:design/rebar/buy/9/n}} по {{ref:design/rebar/buy/9/length_mm}} мм. Вместе это {{ref:design/rebar/bought_kg}} кг, и в обрезки уйдёт {{ref:design/rebar/waste_pct}} % купленного. Стержней в доме {{ref:design/rebar/bars}}, но разных только {{ref:design/rebar/positions}}: одинаковые режут и гнут пачками.",
+    "say": "Покупайте прутки именно этих длин: длины всех стержней выбраны вместе с тем, как их резать. Стержни {{ref:design/rebar/buy/0/d_mm}} мм: {{ref:design/rebar/buy/0/n}} по {{ref:design/rebar/buy/0/length_mm}} мм и {{ref:design/rebar/buy/1/n}} по {{ref:design/rebar/buy/1/length_mm}} мм. Стержни {{ref:design/rebar/buy/2/d_mm}} мм: {{ref:design/rebar/buy/2/n}} по {{ref:design/rebar/buy/2/length_mm}} мм и {{ref:design/rebar/buy/3/n}} по {{ref:design/rebar/buy/3/length_mm}} мм. Стержни {{ref:design/rebar/buy/4/d_mm}} мм: {{ref:design/rebar/buy/4/n}} по {{ref:design/rebar/buy/4/length_mm}} мм и {{ref:design/rebar/buy/5/n}} по {{ref:design/rebar/buy/5/length_mm}} мм. Стержни {{ref:design/rebar/buy/6/d_mm}} мм: {{ref:design/rebar/buy/6/n}} по {{ref:design/rebar/buy/6/length_mm}} мм. Сталь для хомутов, {{ref:design/rebar/buy/7/d_mm}} мм: {{ref:design/rebar/buy/7/n}} по {{ref:design/rebar/buy/7/length_mm}} мм и {{ref:design/rebar/buy/8/n}} по {{ref:design/rebar/buy/8/length_mm}} мм. Вместе это {{ref:design/rebar/bought_kg}} кг, и в обрезки уйдёт {{ref:design/rebar/waste_pct}} % купленного. Стержней в доме {{ref:design/rebar/bars}}, но разных только {{ref:design/rebar/positions}}: одинаковые режут и гнут пачками.",
     "calls": [],
     "show": []
   },

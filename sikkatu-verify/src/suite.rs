@@ -22,6 +22,7 @@ use crate::bars::BarsCheck;
 use crate::brief::BriefCheck;
 use crate::cad::MeshCheck;
 use crate::check::{Beside, Check, CheckCtx, CheckReport, Scope};
+use crate::contact::{BearingCheck, FloatingCheck, OverlapCheck, RelationsCheck};
 use crate::design::DesignCheck;
 use crate::export::ExportCheck;
 use crate::input::InputCheck;
@@ -162,6 +163,10 @@ impl Suite {
                 Box::new(LateralCheck),
                 Box::new(ContinuityCheck),
                 Box::new(PilesCheck),
+                Box::new(FloatingCheck),
+                Box::new(BearingCheck),
+                Box::new(OverlapCheck),
+                Box::new(RelationsCheck),
                 Box::new(StaleLoadsCheck),
                 Box::new(ResultsCheck),
                 Box::new(DesignCheck),

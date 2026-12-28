@@ -1064,6 +1064,13 @@ impl Sizing<'_> {
         add(&sum.parts, |c| s.ways[way].feet[c][j])
     }
 
+    /// What the concrete gives the joint `j` under the case number `case` alone, N along X, Y and Z:
+    /// where the feet give way.
+    pub fn held(&self, s: &Stands, case: usize, j: usize) -> [f64; 3] {
+        let [x, y, z, ..] = s.ways[s.gives()].feet[case][j];
+        [x, y, z]
+    }
+
     /// The characteristic weight on a joint of the concrete, and the most with snow or men, kN.
     pub fn stands_on(&self, s: &Stands, j: usize) -> (f64, f64) {
         let way = &s.ways[s.gives()];

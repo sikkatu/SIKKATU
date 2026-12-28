@@ -226,6 +226,7 @@ fn first(h: &House, names: &[(String, String)], lists: &[Table]) -> Result<Page,
         .iter()
         .map(|(n, t)| vec![n.clone(), t.clone()])
         .collect();
+    list.of_sheets = true;
     list.draw(&mut paper, [top[0], top[1] - y - used - 6.0]);
     let mut down = y;
     for t in lists {
@@ -539,6 +540,48 @@ mod tests {
         let p = sikkatu_model::from_json_str(&read("fixtures/house-a/project.json")).unwrap();
         let f = serde_json::from_str(&read(&format!("rafters/house-a.{material}.json"))).unwrap();
         (p, f)
+    }
+
+    /// The circle of a joint tells programs which sheet it is on (PR 5.4), and so does the list of
+    /// the sheets on the first of them: the text with the name of the sheet has `sheet:<name>` in
+    /// its XDATA of `SKT`, that text alone, and there is a sheet with that name.
+    #[test]
+    fn a_circle_says_which_sheet_it_names() {
+        use acadrust::entities::EntityType;
+        use acadrust::xdata::XDataValue;
+        let (p, f) = sample("steel");
+        let all = papers(&p, &f).unwrap();
+        let is_sheet = |t: &str| {
+            let n = t.strip_prefix("R-").and_then(|n| n.parse::<usize>().ok());
+            n.filter(|n| (1..=all.len()).contains(n) && t == number(*n))
+        };
+        let (mut named, mut listed) = (Vec::new(), Vec::new());
+        for (i, (name, dxf)) in all.iter().enumerate() {
+            let bytes = std::io::Cursor::new(dxf.clone());
+            let reader = acadrust::io::dxf::DxfReader::from_reader(bytes);
+            let doc = reader.unwrap().read().unwrap();
+            for e in doc.entities() {
+                let EntityType::Text(t) = e else { continue };
+                let says = t.common.extended_data.get_record("SKT");
+                let says = says.map(|r| r.values.clone()).unwrap_or_default();
+                // In the title block a sheet has its own name.
+                let own = t.value == number(i + 1);
+                let Some(n) = is_sheet(&t.value).filter(|_| i == 0 && !says.is_empty() || !own)
+                else {
+                    assert!(says.is_empty(), "{name}: {} {says:?}", t.value);
+                    continue;
+                };
+                assert_eq!(says, [XDataValue::String(format!("sheet:{}", t.value))]);
+                if i == 0 {
+                    listed.push(n);
+                } else {
+                    assert!(all[n - 1].0.contains("_joints"), "{name}: {}", t.value);
+                    named.push(n);
+                }
+            }
+        }
+        assert!(named.len() >= f.details.len(), "{named:?}");
+        assert_eq!(listed, (1..=all.len()).collect::<Vec<_>>());
     }
 
     /// In every language no text stands on another one or beyond the frame, no word waits for its

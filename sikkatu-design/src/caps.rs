@@ -512,8 +512,9 @@ impl Cap<'_> {
     }
 
     /// Whether the house stands under `times` its loads when they turn this cap by `turn`, N·mm,
-    /// towards one side of the axis `k`. `n` is what the cap carries, of the state `props` are
-    /// of and without factors; `over` how many times what is allowed its piles may take.
+    /// towards one side of the axis `k`. `n` is the most the cap carries, of the state `props` are
+    /// of and without factors; `over` how many times what is allowed its piles may take. A
+    /// combination that brings less of it, as wind that lifts the roof, turns the cap less.
     fn upright(
         &self,
         props: &Props,
@@ -527,18 +528,19 @@ impl Cap<'_> {
         let Some(couple) = self.couple(k, sign, times * n[1], over) else {
             return false;
         };
-        let brings = props.foot.as_ref().map_or(0.0, |f| f.m[k]);
-        let rest = times * (turn + brings) - couple * n[0] / n[1].max(1.0);
-        if rest <= 0.0 {
-            return true;
-        }
-        let foot = props.foot.as_ref().map_or(0.0, |f| f.takes(k, times));
-        let above = props.above.as_ref();
-        let above = above.map_or(0.0, |a| (a.takes(k, times) - times * a.m[k]).max(0.0));
+        let turn = times * turn - couple * n[0] / n[1].max(1.0);
         // The beam on the side the pile went to is pulled at its top, the other at its bottom.
         let up: f64 = props.beams[k][high].iter().map(|b| b.hog).sum();
         let down: f64 = props.beams[k][1 - high].iter().map(|b| b.sag(times)).sum();
-        rest <= foot && rest <= up + down + above
+        let Some(foot) = &props.foot else {
+            return turn <= 0.0;
+        };
+        foot.bears.iter().enumerate().all(|(i, b)| {
+            let rest = b.part * turn + times * b.m[k];
+            let over = |a: &Stem| (a.takes(k, times, i) - times * a.bears[i].m[k]).max(0.0);
+            let above = props.above.as_ref().map_or(0.0, over);
+            rest <= 0.0 || (rest <= foot.takes(k, times, i) && rest <= up + down + above)
+        })
     }
 }
 
@@ -856,6 +858,8 @@ impl Judge<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::acts::{Act, Place, Run};
+    use crate::column;
 
     /// Under a column 300 wide: two piles 550 apart pull with 275 - 75 of the force of each; the
     /// third pile of a triangle, 317 from the column, with 317 - 100 of its own, its part of the
@@ -939,5 +943,87 @@ mod tests {
         assert_eq!(cap.room(40.0), 70.0);
         assert_eq!(cap.along(), 0);
         assert_eq!(cap.kind().0, [950, 400, 600]);
+    }
+
+    /// A column 300 mm square with four bars of 12 mm on one pile that stands aside. By hand it
+    /// holds 21.6 kN·m by its bars and half of its thrust by (300 - x), 46 kN·m under 200 kN and
+    /// 24.5 under 20: the load of 200 kN may stand 0.23 m aside. The wind that lifts the roof and
+    /// leaves a tenth of the load turns the cap ten times less, and only a moment of its own that
+    /// the column hardly holds makes that the worst (PR 5.4).
+    #[test]
+    fn a_light_load_turns_a_cap_less() {
+        let norms = sikkatu_norms::package("sp-ru").unwrap();
+        let tie = TieBar {
+            grade: "A240".into(),
+            class: "A240".into(),
+            d: 8.0,
+            ribbed: false,
+            rsw: 170.0,
+        };
+        let judge = column::Judge {
+            norms,
+            rebar: "A500",
+            tie: &tie,
+            over: 25.0,
+        };
+        let far = |acts: &[(f64, f64)]| {
+            let of = |(kn, knm): &(f64, f64)| Act {
+                n: [kn * 1e3; 2],
+                side: [-knm * 1e6, knm * 1e6],
+                ..Act::default()
+            };
+            let run = Run {
+                id: "col-1".into(),
+                places: vec![Place {
+                    at: 0.0,
+                    strength: acts.iter().map(of).collect(),
+                    long: Vec::new(),
+                    full: Vec::new(),
+                }],
+                free: vec![[0.0, 3000.0]],
+                meets: Vec::new(),
+            };
+            let post = column::Post {
+                run: &run,
+                base: None,
+                sides: [300.0; 2],
+                length: 3000.0,
+                storeys: vec![3000.0],
+                concrete: "B25",
+            };
+            let stem = judge.stem(&post, column::Cage { side: 2, d: 12 }, None, false);
+            let props = Props {
+                foot: stem.clone(),
+                above: stem,
+                ..Props::default()
+            };
+            let (id, cap_id) = (PilId::new(1), FtgId::new(1));
+            let cap = Cap {
+                id: &cap_id,
+                concrete: "B25",
+                h: 600.0,
+                edges: [[250.0; 2]; 2],
+                column: [300.0; 2],
+                post: 0,
+                piles: vec![Foot {
+                    id: &id,
+                    at: [0.0; 2],
+                    side: 200.0,
+                    up: vec![200e3],
+                    long: 200e3,
+                    full: 200e3,
+                    allow: Some(400e3),
+                }],
+                inside: 50.0,
+            };
+            largest_that(1000.0, |e| {
+                cap.upright(&props, (0, 1), 1.0, 200e3 * e, [200e3; 2], 1.0)
+            })
+        };
+        let heavy = far(&[(200.0, 0.0)]);
+        assert!((210.0..250.0).contains(&heavy), "{heavy}");
+        assert_eq!(far(&[(200.0, 0.0), (20.0, 5.0)]), heavy);
+        let windy = far(&[(200.0, 0.0), (20.0, 12.0)]);
+        assert!((50.0..180.0).contains(&windy), "{windy}");
     }
 }

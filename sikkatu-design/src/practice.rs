@@ -295,6 +295,8 @@ pub struct Shop {
     /// The price of an hour of work in kilograms of steel, and of having more of something.
     pub hour_kg: f64,
     pub kinds: Kinds,
+    /// Diameters a house is not to have together: its bars found no places with them.
+    pub but: Vec<Vec<i64>>,
 }
 
 impl Shop {
@@ -330,6 +332,7 @@ impl Shop {
                     stock: s.stock_mm.clone(),
                     hour_kg: s.hour_kg.unwrap_or(p.hour_kg),
                     kinds: p.kind_kg,
+                    but: Vec::new(),
                 }
             }
             None => {
@@ -350,6 +353,7 @@ impl Shop {
                     stock: p.sold.stock_mm.clone(),
                     hour_kg: p.hour_kg,
                     kinds: p.kind_kg,
+                    but: Vec::new(),
                 }
             }
         };
@@ -374,7 +378,8 @@ impl Shop {
                 .collect();
             out.extend(more);
         }
-        out.retain(|s| !s.is_empty());
+        let has = |s: &[i64], these: &Vec<i64>| these.iter().all(|d| s.contains(d));
+        out.retain(|s| !s.is_empty() && !self.but.iter().any(|b| has(s, b)));
         out
     }
 
@@ -432,6 +437,19 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Where bars of 12 and 16 mm find no places together a house has no set with both.
+    #[test]
+    fn diameters_that_do_not_go_together() {
+        let mut shop = shop("th");
+        let all = shop.sets();
+        shop.but.push(vec![12, 16]);
+        let left = shop.sets();
+        assert!(all.contains(&vec![12, 16, 20]) && left.contains(&vec![12, 20]));
+        let both = |s: &&Vec<i64>| s.contains(&12) && s.contains(&16);
+        assert_eq!(left.iter().filter(both).count(), 0);
+        assert_eq!(all.len() - left.len(), all.iter().filter(both).count());
     }
 
     /// Thin bars take more hours: a kilogram of them costs more.

@@ -9,6 +9,7 @@
 //! * [`house`]: the scheme of a project;
 //! * [`faces`]: where its parts hold each other, and so where their forces are read (PR 4.6);
 //! * [`analysis`]: its forces under the combinations of loads, and its sags;
+//! * [`brought`]: what the roof of a house does to its frame (PR 5.4);
 //! * [`deck`]: a scheme as a model of another program, and its answers beside ours (PR 4.5);
 //! * [`second`]: which places of a house that program is asked about;
 //! * [`roof`]: the timber or steel frame of a pitched roof, its members and its joints (PR
@@ -16,6 +17,7 @@
 
 pub mod analysis;
 pub mod bar;
+pub mod brought;
 pub mod deck;
 pub mod faces;
 pub mod factor;
@@ -28,5 +30,6 @@ mod second;
 pub mod statics;
 
 pub use analysis::{analyse, analyse_cut, analyse_twice, Analysis};
+pub use brought::brought;
 pub use deck::Deck;
 pub use house::Unfit;

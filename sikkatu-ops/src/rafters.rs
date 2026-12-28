@@ -170,9 +170,11 @@ fn read_frame(root: &Path, run: &str, model: &Project) -> Option<Framed> {
     let same = |g: &Given| g.material == wanted && g.place == frame.given;
     Some(Framed {
         run: run.to_string(),
+        // One from before PR 5.4 does not say what it brings to the concrete.
         fresh: now == frame.made_for
             && rules.as_ref() == Some(&frame.rules)
-            && g.as_ref().is_some_and(same),
+            && g.as_ref().is_some_and(same)
+            && !frame.brings.is_empty(),
         rules,
         frame,
     })
@@ -248,6 +250,68 @@ fn refused(e: &Refused, m: RafterKind) -> CallError {
     }
 }
 
+/// The frame of the pitched roof of a house as it stands, of what the user has said; and why
+/// timber does not hold it, where nobody has asked for that and steel has taken its place.
+pub(crate) fn worked_out(model: &Project) -> Result<(RoofFrame, Option<Refused>), CallError> {
+    let Some(roof) = pitched(model) else {
+        let flat = model.arch.roofs.iter().all(|r| r.kind == RoofKind::Flat);
+        let why = if flat { "roof-flat" } else { "roof-shape" };
+        return Err(op_failed(OP, why, &[]));
+    };
+    if model.structure.beams.is_empty() {
+        return Err(op_failed(OP, "loads-no-frame", &[]));
+    }
+    let package = model.meta.norm_package.as_str();
+    if sikkatu_norms::package(package).is_none() {
+        let package = [("package", package.to_string())];
+        return Err(op_failed(OP, "norm-package-unknown", &package));
+    }
+    let g = given(model, roof).ok_or_else(|| op_failed(OP, "loads-no-snow", &[]))?;
+    let said = model.design_settings.rafters.as_ref();
+    // Nobody has asked for timber: where it does not hold the roof, steel does.
+    let usual = said.is_none_or(|s| s.material.is_none()) && g.material == RafterKind::Timber;
+    match frame(model, roof, &g) {
+        Ok(f) => Ok((f, None)),
+        Err(e) if usual && e != Refused::Shape => {
+            let steel = Given {
+                material: RafterKind::Steel,
+                ..g
+            };
+            let made = frame(model, roof, &steel).map_err(|e| refused(&e, steel.material))?;
+            let instead = Some(RafterKind::Timber);
+            Ok((RoofFrame { instead, ..made }, Some(e)))
+        }
+        Err(e) => Err(refused(&e, g.material)),
+    }
+}
+
+/// The run of a frame.
+pub(crate) struct Written {
+    pub run: String,
+    /// The sheets by their names, and the schedule after them.
+    pub papers: Vec<(String, Vec<u8>)>,
+}
+
+/// Writes a frame into its run with its sheets and its schedule.
+pub(crate) fn written(
+    ctx: &OpCtx,
+    model: &Project,
+    made: &RoofFrame,
+) -> Result<Written, CallError> {
+    let text = to_canonical(made).map_err(internal)?;
+    let run = format!(
+        "{ROOF_PREFIX}{}",
+        &sha256_hex(text.as_bytes()).as_str()[..12]
+    );
+    let papers = papers(model, made)?;
+    if ctx.touches_files() {
+        let mut files = vec![(ROOF, text.as_bytes())];
+        files.extend(papers.iter().map(|(n, b)| (n.as_str(), b.as_slice())));
+        write_run(ctx, &run, &files)?;
+    }
+    Ok(Written { run, papers })
+}
+
 /// `roof.run`.
 fn roof_run(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: RoofRunArgs = typed(args)?;
@@ -265,46 +329,8 @@ fn roof_run(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, Cal
         said.wind_kpa = Some(Real(v));
     }
     model.design_settings.rafters = (said != Default::default()).then_some(said.clone());
-    let Some(roof) = pitched(model).cloned() else {
-        let flat = model.arch.roofs.iter().all(|r| r.kind == RoofKind::Flat);
-        let why = if flat { "roof-flat" } else { "roof-shape" };
-        return Err(op_failed(OP, why, &[]));
-    };
-    if model.structure.beams.is_empty() {
-        return Err(op_failed(OP, "loads-no-frame", &[]));
-    }
-    let package = model.meta.norm_package.as_str();
-    if sikkatu_norms::package(package).is_none() {
-        let package = [("package", package.to_string())];
-        return Err(op_failed(OP, "norm-package-unknown", &package));
-    }
-    let g = given(model, &roof).ok_or_else(|| op_failed(OP, "loads-no-snow", &[]))?;
-    // Nobody has asked for timber: where it does not hold the roof, steel does.
-    let usual = said.material.is_none() && g.material == RafterKind::Timber;
-    let (made, weak) = match frame(model, &roof, &g) {
-        Ok(f) => (f, None),
-        Err(e) if usual && e != Refused::Shape => {
-            let steel = Given {
-                material: RafterKind::Steel,
-                ..g
-            };
-            let made = frame(model, &roof, &steel).map_err(|e| refused(&e, steel.material))?;
-            let instead = Some(RafterKind::Timber);
-            (RoofFrame { instead, ..made }, Some(e))
-        }
-        Err(e) => return Err(refused(&e, g.material)),
-    };
-    let text = to_canonical(&made).map_err(internal)?;
-    let run = format!(
-        "{ROOF_PREFIX}{}",
-        &sha256_hex(text.as_bytes()).as_str()[..12]
-    );
-    let papers = papers(model, &made)?;
-    if ctx.touches_files() {
-        let mut files = vec![(ROOF, text.as_bytes())];
-        files.extend(papers.iter().map(|(n, b)| (n.as_str(), b.as_slice())));
-        write_run(ctx, &run, &files)?;
-    }
+    let (made, weak) = worked_out(model)?;
+    let Written { run, papers } = written(ctx, model, &made)?;
     // What the program has taken by the country, for the user to say otherwise.
     let mut unsaid = Vec::new();
     match &weak {

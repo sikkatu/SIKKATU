@@ -6,8 +6,8 @@
 //! concrete and the strains are found by elastic solutions one after another, the way the code
 //! itself describes; there a crack that leans has a formula, here many of them are tried.
 //!
-//! * `stale-design`: the house was analysed anew since, or the numbers the bars are chosen by
-//!   have changed; then nothing else is said;
+//! * `stale-design`: the house was analysed anew since, its roof was worked out anew, or the
+//!   numbers the bars are chosen by have changed; then nothing else is said;
 //! * `util-over` with `data.check`: `strength`, `shear` or `crack`: a part does not hold what
 //!   the analysis gives, by more than two ways of reckoning may differ ([`APART`]);
 //! * `rebar-over-max`: more steel than concrete can be placed around;
@@ -22,6 +22,10 @@
 //! [`crate::caps`], with two rules more: `foot`, the bars of a column go down into its cap too
 //! little; `aside`, piles may not stand so far from their places as the design says.
 //!
+//! What a pitched roof does to the frame (PR 5.4) is in every number: a beam under its feet is
+//! bent sideways and twisted too, and when the wind lifts the roof there is only what is left of
+//! the house against that.
+//!
 //! Without a design the check is skipped ([`NO_DESIGN`]), without a frame as those of the
 //! frame are. Without the forces, as in
 //! `project.status`, only what needs none is judged.
@@ -30,10 +34,14 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
+use sikkatu_model::brought::{Brought, Ranges};
 use sikkatu_model::design::{ColumnBars, Design, LineBars, MoreBars, SpanBars};
 use sikkatu_model::lang::{num, object, ByLang, TextFile};
 use sikkatu_model::results::{scheme_hash, BarForces, Forces};
-use sikkatu_model::{Code, Footing, FootingKind, Issue, MatId, Project, Real, SecId};
+use sikkatu_model::{
+    Code, Footing, FootingKind, Issue, Load, LoadCase, LoadNature, LoadWhat, MatId, Project, Real,
+    SecId,
+};
 use sikkatu_norms::details::Details;
 use sikkatu_norms::ends::Ends;
 use sikkatu_norms::NormPackage;
@@ -67,7 +75,7 @@ pub(crate) struct Texts {
     most: String,
     slender: String,
     pub least: String,
-    thin: String,
+    pub thin: String,
     pub gap: String,
     pub far: String,
     /// `{has}` mm of concrete over the bars.
@@ -81,12 +89,13 @@ pub(crate) struct Texts {
     /// Piles may stand no more than `{has}` mm from their places, and `{needs}` mm is said.
     pub aside: String,
     /// Of every bar ([`crate::bars`]): the numbers of the list do not agree, a bar is bent
-    /// round `{has}` mm, goes through `{other}`, holds `{has}` % of what is asked for at
-    /// `{at}` mm, is lapped for `{has}` mm, has `{has}` of `{needs}` bars beside it, a corner of
-    /// a stirrup has nothing in it.
+    /// round `{has}` mm, goes through `{other}` or through what holds the roof at `{at}`, holds
+    /// `{has}` % of what is asked for, is lapped for `{has}` mm, has `{has}` of `{needs}` bars
+    /// beside it, a corner of a stirrup has nothing in it.
     pub list: String,
     pub bend: String,
     pub through: String,
+    pub stud: String,
     pub short: String,
     pub lap: String,
     pub missing: String,
@@ -107,13 +116,13 @@ pub(crate) fn area(d: i64) -> f64 {
 pub(crate) struct Made {
     pub rb: f64,
     /// Where the stress of concrete stops to grow.
-    bend: f64,
-    even: f64,
+    pub bend: f64,
+    pub even: f64,
     pub edge: f64,
     pub rs: f64,
     pub rsc: f64,
     pub es: f64,
-    stretch: f64,
+    pub stretch: f64,
 }
 
 /// A bar: its place from the middle of the section and its area.
@@ -234,7 +243,9 @@ pub(crate) struct Act {
     pub n: [f64; 2],
     pub m: [f64; 2],
     pub side: [f64; 2],
-    v: f64,
+    /// The largest shear forces in the two planes, and the largest moment that twists the bar.
+    v: [f64; 2],
+    twist: f64,
     /// The largest of the parts that act long, without a sign.
     n_long: f64,
     m_long: f64,
@@ -250,7 +261,41 @@ pub(crate) struct Places {
     pub free: Vec<[f64; 2]>,
 }
 
-pub(crate) fn places(b: &BarForces, ends: &Ends) -> Places {
+/// The forces of the analysis, how they are put together, and what the roof adds to them.
+pub(crate) type Loads<'a> = (&'a Forces, &'a Ends, Option<&'a Lifted<'a>>);
+
+/// What the roof of the house does to its frame (PR 5.4), and what of the rest is there at the
+/// least when the wind lifts it: a factor for each of the cases.
+pub(crate) struct Lifted<'a> {
+    by: &'a Brought,
+    rest: Vec<f64>,
+}
+
+impl<'a> Lifted<'a> {
+    pub fn of(ctx: &CheckCtx<'a>) -> Option<Lifted<'a>> {
+        let by = ctx.brought?;
+        let stays = |c: &LoadCase| {
+            let roof = |l: &Load| l.what() == LoadWhat::Roof;
+            c.nature == LoadNature::Permanent && !c.loads.iter().all(roof)
+        };
+        let cases = ctx.model.loads.cases.iter();
+        let rest = cases.map(|c| if stays(c) { by.least.0 } else { 0.0 });
+        Some(Lifted {
+            by,
+            rest: rest.collect(),
+        })
+    }
+}
+
+/// The least and the most a roof adds to the force `of` at the two numbers of a place, by `k`.
+fn added(of: &[[Real; 2]], (i, j): (usize, usize), k: f64) -> [f64; 2] {
+    let one = |e: usize| k * (of[i][e].0 + of[j][e].0) / 2.0;
+    let (a, b) = (one(0), one(1));
+    [a.min(b), a.max(b)]
+}
+
+pub(crate) fn places(b: &BarForces, ends: &Ends, roof: Option<&Lifted>) -> Places {
+    let own = roof.and_then(|r| Some((r, r.by.of(&b.id)?)));
     let mut out = Places {
         at: Vec::new(),
         strength: Vec::new(),
@@ -262,34 +307,51 @@ pub(crate) fn places(b: &BarForces, ends: &Ends) -> Places {
             rows.iter().map(|r| k * (r[i].0 + r[j].0) / 2.0).collect()
         };
         let (n, m, side) = (of(&b.n, -1e3), of(&b.my, 1e6), of(&b.mz, 1e6));
-        let (v, w) = (of(&b.vz, 1e3), of(&b.vy, 1e3));
-        let act = |f: &Vec<f64>, lasts: bool| -> Act {
+        let (v, w, t) = (of(&b.vz, 1e3), of(&b.vy, 1e3), of(&b.t, 1e6));
+        // `by` is what the roof does then, and `long` the part of it that acts long.
+        let act = |f: &Vec<f64>, lasts: bool, by: Option<&Ranges>, long: Option<&Ranges>| -> Act {
             let range = |rows: &[f64], f: &Vec<f64>| {
                 let (most, least) = ends.under(std::slice::from_ref(f), rows);
                 [least, most]
+            };
+            let more = |r: [f64; 2], of: Option<&Vec<[Real; 2]>>, k: f64| {
+                let by = of.map_or([0.0; 2], |of| added(of, (i, j), k));
+                [r[0] + by[0], r[1] + by[1]]
             };
             let part: Vec<f64> = match lasts {
                 true => f.clone(),
                 false => f.iter().zip(&ends.shares).map(|(f, s)| f * s).collect(),
             };
             let largest = |r: [f64; 2]| r[0].abs().max(r[1].abs());
+            let shear = [
+                more(range(&v, f), by.map(|r| &r.vz), 1e3),
+                more(range(&w, f), by.map(|r| &r.vy), 1e3),
+            ];
             Act {
                 lasts,
-                n: range(&n, f),
-                m: range(&m, f),
-                side: range(&side, f),
-                v: largest(range(&v, f)) + largest(range(&w, f)),
-                n_long: range(&n, &part)[1].max(0.0),
-                m_long: largest(range(&m, &part)),
-                side_long: largest(range(&side, &part)),
+                n: more(range(&n, f), by.map(|r| &r.n), -1e3),
+                m: more(range(&m, f), by.map(|r| &r.my), 1e6),
+                side: more(range(&side, f), by.map(|r| &r.mz), 1e6),
+                v: shear.map(largest),
+                twist: largest(more(range(&t, f), by.map(|r| &r.t), 1e6)),
+                n_long: more(range(&n, &part), long.map(|r| &r.n), -1e3)[1].max(0.0),
+                m_long: largest(more(range(&m, &part), long.map(|r| &r.my), 1e6)),
+                side_long: largest(more(range(&side, &part), long.map(|r| &r.mz), 1e6)),
             }
         };
         out.at.push(b.at_mm[i].0);
+        let lasts = own.map(|o| &o.1.lasts);
         let strength = ends.strength.iter().zip(&ends.strength_long);
-        out.strength
-            .push(strength.map(|(f, long)| act(f, *long)).collect());
-        out.long
-            .push(ends.long.iter().map(|f| act(f, true)).collect());
+        let strength = strength.map(|(f, long)| {
+            let all = own.map(|o| if *long { &o.1.lasts } else { &o.1.all });
+            act(f, *long, all, lasts)
+        });
+        // The wind has lifted the roof.
+        let up = own.map(|(r, b)| act(&r.rest, false, Some(&b.lifts), None));
+        out.strength.push(strength.chain(up).collect());
+        let long = own.map(|o| &o.1.long);
+        let long = ends.long.iter().map(|f| act(f, true, long, long));
+        out.long.push(long.collect());
     }
     out
 }
@@ -656,7 +718,8 @@ fn column(j: &Judge, c: &ColumnBars, forces: Option<&Places>) -> Vec<Issue> {
         let along = a.n[0] / (x * y);
         let h0 = x.min(y) - edge;
         let step = c.step_mm as f64;
-        shear = shear.max(j.sheared(concrete, x.max(y), h0, a.v, along, a.lasts, step));
+        let v = a.v[0] + a.v[1];
+        shear = shear.max(j.sheared(concrete, x.max(y), h0, v, along, a.lasts, step));
     }
     if shear > 1.0 + APART {
         out.push(over(id, "shear", &t.shear, shear));
@@ -858,6 +921,26 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
     };
     let mut used = 1.0f64;
     let mut crack = 0.0f64;
+    let near = |x: f64| (x - from).min(to - x) < s.ties.zone_mm.0;
+    let step = |x: f64| {
+        if near(x) {
+            s.ties.near_mm
+        } else {
+            s.ties.between_mm
+        }
+    };
+    // What part of the moment that twists a beam until a crack winds round it `t` is, at a place
+    // of it and at a face so wide and so deep, with so much steel at it and one leg of the
+    // stirrups there (8.1.38 of SP 63).
+    let twisted = |t: f64, x: f64, [wide, deep]: [f64; 2], steel: f64| -> f64 {
+        let own = j.norms.rebar(&j.design.steel.class);
+        let along = own.map_or(0.0, |s| s.rs_mpa) * steel;
+        let ties = &j.design.steel.ties;
+        let across = ties.mpa.0 * area(ties.d_mm) / step(x) as f64 * wide;
+        let (across, along) = (across.min(1.5 * along), along.min(2.0 * across));
+        let holds = (across * wide / (2.0 * deep + wide) + along / 2.0) * deep;
+        t / holds.max(1.0)
+    };
     // The bottom all along, and the top in each half.
     for (k, q) in rows.iter().enumerate() {
         let up = k > 0;
@@ -867,8 +950,12 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
         let pulls = |a: &Act| if up { -a.m[0] } else { a.m[1] };
         for lasts in [false, true] {
             let acts = p.at.iter().zip(&p.strength).filter(|(x, _)| here(**x));
-            let acts = acts.flat_map(|(_, a)| a).filter(|a| a.lasts == lasts);
-            let Some(a) = acts.max_by(|a, b| pulls(a).total_cmp(&pulls(b))) else {
+            let acts = acts.flat_map(|(x, a)| a.iter().map(|a| (*x, a)));
+            let acts = acts.filter(|(_, a)| a.lasts == lasts);
+            // A push aside counts as well: by the width of the beam, as its height does.
+            let asks = |a: &Act| pulls(a) / h + a.side[0].abs().max(a.side[1].abs()) / b;
+            let acts = acts.filter(|(_, a)| pulls(a) > 0.0);
+            let Some((at, a)) = acts.max_by(|p, q| asks(p.1).total_cmp(&asks(q.1))) else {
                 continue;
             };
             let (m, Some(made)) = (pulls(a), j.made(concrete, lasts, false)) else {
@@ -885,13 +972,25 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
             };
             let m = if up { -m } else { m };
             let side = a.side[0].abs().max(a.side[1].abs());
+            // The same bars hold what twists the beam: the two shares lie on a circle.
+            let part = twisted(a.twist, at, [b, h], q.steel);
+            let left = (1.0 - part * part).max(1e-6).sqrt();
             for n in a.n {
-                used = used.min(carries(|k| cells.holds(n * k, m * k, side * k)));
+                let holds = |k: f64| cells.holds(n * k / left, m * k / left, side * k / left);
+                used = used.min(carries(holds));
             }
         }
-        // The crack after long, of a section under a moment alone (8.2.15).
+        // The crack after long, of a section under a moment alone (8.2.15). What bends it aside
+        // pulls at the bars of one side, and so at the one in the corner too.
+        let [low, high] = [l.bottom_d_mm, l.top_d_mm].map(area);
+        let across = b - beside - tie - l.top_d_mm.max(l.bottom_d_mm) as f64 / 2.0;
+        let aside = q.steel * (h - q.a) / ((low + high) * across);
+        let both = |a: &Act| match pulls(a) {
+            m if m > 0.0 => m + aside * a.side[0].abs().max(a.side[1].abs()),
+            _ => 0.0,
+        };
         let long = p.at.iter().zip(&p.long).filter(|(x, _)| here(**x));
-        let m = long.flat_map(|(_, a)| a).map(pulls).fold(0.0f64, f64::max);
+        let m = long.flat_map(|(_, a)| a).map(both).fold(0.0f64, f64::max);
         crack = crack.max(j.cracked(concrete, [b, h], q, m));
     }
     if 1.0 / used > 1.0 + APART {
@@ -905,16 +1004,24 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
     let close = (r.step.needed_depths * h0).min(r.step.needed_mm);
     let mut wide = 0i64;
     for (x, acts) in p.at.iter().zip(&p.strength) {
-        let near = (x - from).min(to - x) < s.ties.zone_mm.0;
-        let step = if near {
-            s.ties.near_mm
-        } else {
-            s.ties.between_mm
-        };
+        let step = step(*x);
         for a in acts {
             let along = a.n[0] / (b * h);
-            let sheared = |step: f64| j.sheared(concrete, b, h0, a.v, along, a.lasts, step);
-            shear = shear.max(sheared(step as f64));
+            let [up, aside] = a.v;
+            let sheared = |step: f64| j.sheared(concrete, b, h0, up, along, a.lasts, step);
+            // Aside its stirrups have two legs, the upper one and the lower one.
+            let level = |step: f64| {
+                let web = [
+                    h,
+                    b - beside - tie - l.top_d_mm.max(l.bottom_d_mm) as f64 / 2.0,
+                ];
+                j.torn_with(concrete, web, aside, along, a.lasts, (2.0, step))
+            };
+            let [top, bottom] = [l.top_d_mm, l.bottom_d_mm].map(area);
+            let beside = twisted(a.twist, *x, [h, b], top + bottom);
+            let over = twisted(a.twist, *x, [b, h], 2.0 * top.min(bottom));
+            let (v, w) = (sheared(step as f64), level(step as f64));
+            shear = shear.max((v * v + w * w).sqrt() + beside).max(w + over);
             if step as f64 > close && sheared(f64::INFINITY) > 1.0 + APART {
                 wide = wide.max(step);
             }
@@ -975,8 +1082,13 @@ impl Judge<'_> {
 pub(crate) fn judge<'a>(ctx: &CheckCtx<'a>, d: &'a Design) -> Option<Judge<'a>> {
     let norms = ctx.norms?;
     let now = scheme_hash(ctx.model, norms.hash()).ok();
-    let rules = ctx.design_rules.is_none_or(|r| r == &d.rules_hash);
-    (now.as_ref() == Some(&d.scheme_hash) && rules).then_some(Judge {
+    // The numbers of now, and the roof as it stands: the bars hold what its feet do.
+    let roof = d.roof.as_ref().map(|r| &r.frame);
+    let rules = ctx
+        .design_rules
+        .is_none_or(|r| r == &d.rules_hash && roof == ctx.roof_now);
+    let known = ctx.forces.is_none() || roof == ctx.brought.map(|b| &b.roof);
+    (now.as_ref() == Some(&d.scheme_hash) && rules && known).then_some(Judge {
         model: ctx.model,
         norms,
         design: d,
@@ -993,9 +1105,10 @@ fn issues(ctx: &CheckCtx, d: &Design) -> Vec<Issue> {
     let ends = ctx
         .forces
         .and_then(|f| Ends::new(&ctx.model.loads.cases, &f.rows, norms));
+    let roof = Lifted::of(ctx);
     let of = |f: &Forces, id: &str| -> Option<Places> {
         let bar = f.bars.iter().find(|b| b.id == id)?;
-        Some(places(bar, ends.as_ref()?)).filter(|p| !p.free.is_empty())
+        Some(places(bar, ends.as_ref()?, roof.as_ref())).filter(|p| !p.free.is_empty())
     };
     let forces = |id: &str| ctx.forces.and_then(|f| of(f, id));
     let mut out = Vec::new();
@@ -1018,8 +1131,10 @@ fn issues(ctx: &CheckCtx, d: &Design) -> Vec<Issue> {
     let bare = bare.chain(columns.filter(|id| !has(id)));
     let (t, least) = (texts(), norms.details().least.stocky_pct);
     out.extend(bare.map(|id| broken(id, "least", &t.least, 0.0, least)));
-    out.extend(crate::slabs::slabs(&judge, ctx.forces.zip(ends.as_ref())));
-    out.extend(crate::caps::caps(&judge, ctx.forces.zip(ends.as_ref())));
+    let loads = ctx.forces.zip(ends.as_ref());
+    let loads: Option<Loads> = loads.map(|(f, ends)| (f, ends, roof.as_ref()));
+    out.extend(crate::slabs::slabs(&judge, loads));
+    out.extend(crate::caps::caps(&judge, loads));
     let slabs = s.slabs.iter().map(|q| q.id.as_str());
     let rafts = s.footings.iter().filter(|f| f.kind == FootingKind::Raft);
     let bare = slabs.chain(rafts.map(|f| f.id.as_str()));

@@ -819,8 +819,12 @@ pub fn held<'a>(house: &House<'a>, c: &Chosen) -> Result<Flanks<'a>, Refused> {
     held_by(house, c, &pairs(&c.set))
 }
 
-/// The same with bars and hooks of one of these pairs of thicknesses.
+/// The same with bars and hooks of one of these pairs of thicknesses: with bars the rings round
+/// which are bent no rounder than the stirrups of their beams, when there are such that are enough.
+/// A rounder ring would go through the bars in the corners of the beam.
 fn held_by<'a>(house: &House<'a>, c: &Chosen, of: &[[i64; 2]]) -> Result<Flanks<'a>, Refused> {
+    /// Rings are as round as stirrups to this, mm.
+    const ROUND: f64 = 0.5;
     let bars = of.iter().map(|p| &p[0]);
     let corner = c.set.iter().chain(bars).max().copied().unwrap_or_default();
     let runs = runs(house, c, corner);
@@ -828,7 +832,14 @@ fn held_by<'a>(house: &House<'a>, c: &Chosen, of: &[[i64; 2]]) -> Result<Flanks<
         return Ok(Vec::new());
     }
     let judge = house.beams(&c.tie);
-    let mut best: Option<(f64, Vec<Held>)> = None;
+    let round = |d: i64| c.tie.corner(house.norms.details(), d);
+    let own = runs.iter().filter_map(|r| {
+        let has = |l: &Vec<usize>| l.iter().any(|k| house.beams[*k].id == r.parts[0].id);
+        let t = &c.lines[house.lines.iter().position(has)?];
+        Some(round(t.top.max(t.bottom)))
+    });
+    let own = own.fold(f64::INFINITY, f64::min);
+    let mut best: Option<((bool, f64), Vec<Held>)> = None;
     let mut weak: Vec<String> = Vec::new();
     for &[d, hook] in of {
         let one = |r: &Run| {
@@ -847,8 +858,9 @@ fn held_by<'a>(house: &House<'a>, c: &Chosen, of: &[[i64; 2]]) -> Result<Flanks<
         }
         let all: Vec<Held> = all.into_iter().flatten().collect();
         let steel = runs.iter().zip(&all).map(|(r, h)| r.steel(h)).sum::<f64>();
-        if best.as_ref().is_none_or(|b| steel < b.0) {
-            best = Some((steel, all));
+        let price = (round(d) > own + ROUND, steel);
+        if best.as_ref().is_none_or(|b| price < b.0) {
+            best = Some((price, all));
         }
     }
     let (_, all) = best.ok_or(Refused::TooWeak(weak))?;
@@ -1030,11 +1042,14 @@ fn hooks(yard: &mut Yard, judge: &Judge, c: &Course, (run, held): (&Run, &Held))
         let wide = run.between(judge, post, d);
         let even = |i: u32| wide * (2.0 * (f64::from(i) + 0.5) / f64::from(hooks.n) - 1.0);
         let apart = thick + judge.norms.details().gap.top.max(d);
-        let found = |yard: &Yard, z: f64| -> Option<Vec<f64>> {
+        let found = |yard: &Yard, z: f64, roomy: bool| -> Option<Vec<f64>> {
             const STEP: f64 = 3.0;
             let steps = (2.0 * wide / STEP).floor().max(0.0) as u32;
             let at = (0..=steps).map(|i| STEP * f64::from(i) - wide);
-            let free = |u: &f64| yard.free(&yard.body(held.hook, false, &line(*u, z), r), &[]);
+            let free = |u: &f64| {
+                let body = [yard.body(held.hook, false, &line(*u, z), r)];
+                yard.free(&body[0], &[]) && (!roomy || yard.roomy(&body, [0.0; 3], true, &[]))
+            };
             let free: Vec<f64> = at.filter(free).collect();
             let clear = |u: &f64, out: &[f64]| out.iter().all(|o| (u - o).abs() >= apart);
             let mut out: Vec<f64> = Vec::new();
@@ -1053,8 +1068,14 @@ fn hooks(yard: &mut Yard, judge: &Judge, c: &Course, (run, held): (&Run, &Held))
             }
             (out.len() == hooks.n as usize).then_some(out)
         };
-        let ways = (0..8).map(|i| first - 10.0 * f64::from(i));
-        let best = ways.filter_map(|z| Some((z, found(yard, z)?))).next();
+        // Better a little deeper than with less concrete beside the bars of the beams than there
+        // has to be.
+        let ways = [true, false]
+            .into_iter()
+            .flat_map(|roomy| (0..8).map(move |i| (first - 10.0 * f64::from(i), roomy)));
+        let best = ways
+            .filter_map(|(z, roomy)| Some((z, found(yard, z, roomy)?)))
+            .next();
         yard.tight += usize::from(best.is_none());
         let (z, mut at) = best.unwrap_or_else(|| (first, (0..hooks.n).map(even).collect()));
         at.sort_by(f64::total_cmp);
@@ -1141,7 +1162,7 @@ fn rings(yard: &mut Yard, judge: &Judge, c: &Course, (run, held): (&Run, &Held),
         from: -run.near,
         to: outer,
         gap: step,
-        far: 3.0 * rules.aside_mm,
+        far: 5.0 * rules.aside_mm,
         corner: held.d.max(c.tied.top).max(c.tied.bottom),
     }];
     let cover = judge.norms.details().cover.ground;

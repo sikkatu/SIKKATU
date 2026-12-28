@@ -460,3 +460,140 @@ fn why_there_are_no_loads() {
     p.structure.columns.clear();
     assert_eq!(build_loads(&p, 1).unwrap_err(), NoLoads::NoFrame);
 }
+
+/// The house whose outside walls are panels of a factory: the landing of its stair stands on two
+/// posts (PR 5.4).
+fn of_panels() -> Project {
+    let mut p = house("house-a");
+    let wall = |m: &&mut sikkatu_model::Material| m.id.as_str() == "mat-3";
+    let m = p.lib.materials.iter_mut().find(wall).unwrap();
+    m.kind = sikkatu_model::MaterialKind::Panel;
+    p
+}
+
+/// What the stairs bring at points, by where these are: from which stair, on what, kN of the
+/// stairs themselves and of the people on them.
+type AtPoints = BTreeMap<(i64, i64, String, String), [f64; 2]>;
+
+fn at_points(l: &Loads) -> AtPoints {
+    let mut out = AtPoints::new();
+    for x in l.cases.iter().flat_map(|c| &c.loads) {
+        let Load::Point {
+            on,
+            what,
+            from: Some(from),
+            at,
+            kn,
+        } = x
+        else {
+            continue;
+        };
+        let k = match what {
+            LoadWhat::Stair => 0,
+            LoadWhat::People => 1,
+            _ => continue,
+        };
+        let place = (at.0 .0, at.1 .0, from.clone(), on.clone());
+        out.entry(place).or_default()[k] += kn.0;
+    }
+    out
+}
+
+/// The landing of 1.9 x 0.9 m and half of each flight, 0.9 m wide and 2.0 and 1.75 m long, are
+/// 3.3975 m2 with 3 kPa of people. The posts bring half of that each, and their own weight.
+#[test]
+fn a_landing_on_posts_presses_the_beam_under_them() {
+    let sums = |l: &Loads| [1, 3].map(|k| by_what(l, k));
+    let (walls, posts) = (loads(&house("house-a")).0, loads(&of_panels()).0);
+    assert!(at_points(&walls).is_empty());
+    let all = at_points(&posts);
+    let places: Vec<_> = all
+        .keys()
+        .map(|(x, y, _, on)| (*x, *y, on.as_str()))
+        .collect();
+    assert_eq!(places, [(6950, 11_000, "ftg-28"), (8650, 11_000, "ftg-28")]);
+    // From the grade beam at -100 to under the landing: nine risers of 17, less 200 mm.
+    let high = 3.1 / 17.0 * 9.0 - 0.2 + 0.1;
+    let own = 0.2 * 0.2 * high * 2500.0 * 9.80665e-3;
+    let [stair, people] = [LoadWhat::Stair, LoadWhat::People];
+    let (before, after) = (sums(&walls), sums(&posts));
+    assert!((after[0][&stair] - before[0][&stair] - 2.0 * own).abs() < 0.01);
+    assert!((after[1][&people] - before[1][&people]).abs() < 0.01);
+    // Two ledges as deep as the beam, 300 mm along it and 225 mm beside it.
+    let frame = [&walls, &posts].map(|l| by_what(l, 0)[&LoadWhat::Frame]);
+    let ledges = 2.0 * 0.3 * 0.225 * 0.4 * 2500.0 * 9.80665e-3;
+    assert!(
+        (frame[1] - frame[0] - ledges).abs() < 0.01,
+        "{frame:?}, {ledges}"
+    );
+    // What the wall of blocks takes of the stair is all the posts take.
+    let on_wall: f64 = walls.cases[1]
+        .loads
+        .iter()
+        .filter(|x| x.on() == "ftg-28" && x.what() == stair)
+        .map(Load::kn)
+        .sum();
+    for [g, q] in all.values() {
+        assert!((q - 3.3975 * 3.0 / 2.0).abs() < 0.01, "{q}");
+        assert!(
+            (g - on_wall / 2.0 - own).abs() < 0.01,
+            "{g}, {on_wall}, {own}"
+        );
+    }
+}
+
+/// The posts of an upper stair stand over those of the lower one: all of them press the grade
+/// beam at the same two places. Where a wall holds the lower landing they press that.
+#[test]
+fn stairs_over_each_other_press_one_beam() {
+    let mut p = of_panels();
+    // A third storey, only for the stair.
+    let mut third = p.levels[1].clone();
+    third.id = sikkatu_model::LvlId::new(3);
+    third.elevation_mm = Mm(6200);
+    let mut upper = p.arch.stairs[0].clone();
+    upper.id = sikkatu_model::StrId::new(2);
+    upper.from = p.levels[1].id.clone();
+    upper.to = third.id.clone();
+    p.levels.push(third);
+    p.arch.stairs.push(upper);
+    let all = at_points(&loads(&p).0);
+    let of = |from: &str| -> Vec<_> {
+        let here = all.iter().filter(|(k, _)| k.2 == from);
+        here.map(|((x, y, _, on), q)| ((*x, *y, on.as_str()), *q))
+            .collect()
+    };
+    let (low, high) = (of("str-1"), of("str-2"));
+    assert_eq!((low.len(), high.len()), (2, 2));
+    for (a, b) in low.iter().zip(&high) {
+        assert_eq!(a.0, b.0);
+        // The upper post is 2900 mm high, the lower one 1541.
+        let more = 0.04 * (3.1 - 0.2 - (3.1 / 17.0 * 9.0 - 0.1)) * 2500.0 * 9.80665e-3;
+        assert!((b.1[0] - a.1[0] - more).abs() < 0.01, "{a:?}, {b:?}");
+        assert!((b.1[1] - a.1[1]).abs() < 0.01);
+    }
+
+    // The wall of the lower storey is of blocks again: all of it lies on that.
+    let mut blocks = p.lib.materials[2].clone();
+    blocks.id = sikkatu_model::MatId::new(9);
+    blocks.kind = sikkatu_model::MaterialKind::Masonry;
+    let mut ty = p.lib.wall_types[0].clone();
+    ty.id = sikkatu_model::WtpId::new(9);
+    ty.material = blocks.id.clone();
+    let wall = p.arch.walls.iter_mut().find(|w| w.id.as_str() == "wal-7");
+    wall.unwrap().wall_type = ty.id.clone();
+    p.lib.materials.push(blocks);
+    p.lib.wall_types.push(ty);
+    let l = loads(&p).0;
+    assert!(at_points(&l).is_empty());
+    let lines = |case: usize| -> f64 {
+        let here = l.cases[case].loads.iter().filter(|x| {
+            let from = matches!(x, Load::Line { from: Some(from), .. } if from == "str-2");
+            from && x.on() == "ftg-28"
+        });
+        here.map(Load::kn).sum()
+    };
+    let sum = |k: usize| high.iter().map(|q| q.1[k]).sum::<f64>();
+    assert!((lines(1) - sum(0)).abs() < 0.02, "{} {}", lines(1), sum(0));
+    assert!((lines(3) - sum(1)).abs() < 0.02, "{} {}", lines(3), sum(1));
+}

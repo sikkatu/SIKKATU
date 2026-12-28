@@ -121,6 +121,7 @@ impl Worked {
             second: analysis.and_then(|a| a.second.as_ref()),
             design: design.map(|d| &d.design),
             design_rules: design.and_then(|d| d.rules.as_ref()),
+            roof_now: design.and_then(|d| d.roof.as_ref()),
             rafters: roof.map(|f| &f.frame),
             rafters_rules: roof.and_then(|f| f.rules.as_ref()),
             ..Beside::default()

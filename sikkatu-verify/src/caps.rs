@@ -19,7 +19,7 @@ use sikkatu_model::{Column, FootingKind, GrdId, Issue, PilId, Pile};
 use sikkatu_norms::ends::{Ends, Factors};
 use sikkatu_norms::pile::{PileSide, PileSpec};
 
-use crate::design::{area, broken, over, texts, Judge, APART};
+use crate::design::{area, broken, over, places, texts, Judge, Loads, APART};
 use crate::strays::strays;
 
 /// How much thicker a bar is over its ribs.
@@ -290,7 +290,7 @@ fn holds(j: &Judge, cap: &Cap, c: &CapBars, ends: &Ends, f: &Factors, long: bool
 }
 
 /// How far the bars of a column go down into its cap, and how far they must.
-fn foot(j: &Judge, cap: &Cap, c: &CapBars, forces: Option<(&Forces, &Ends)>) -> Option<[f64; 2]> {
+fn foot(j: &Judge, cap: &Cap, c: &CapBars, loads: Option<Loads>) -> Option<[f64; 2]> {
     let bars = j.design.columns.iter().find(|b| b.id == cap.column.id)?;
     let r = j.details();
     let d = bars.bars.d_mm as f64;
@@ -301,20 +301,13 @@ fn foot(j: &Judge, cap: &Cap, c: &CapBars, forces: Option<(&Forces, &Ends)>) -> 
     let whole = steel.rs_mpa * d / (4.0 * r.bond.ribbed * concrete.rbt_mpa);
     // What the bars of one side pull with when the foot lifts there.
     let mut share = 0.0f64;
-    if let Some((f, ends)) = forces {
+    if let Some((f, ends, roof)) = loads {
         let bar = f.bars.iter().find(|b| b.id == cap.column.id.as_str())?;
-        let row = |of: &Vec<Vec<sikkatu_model::Real>>| -> Vec<f64> {
-            of.iter().map(|r| r.first().map_or(0.0, |v| v.0)).collect()
-        };
-        let (n, my, mz) = (row(&bar.n), row(&bar.my), row(&bar.mz));
-        for f in &ends.strength {
-            let f = std::slice::from_ref(f);
-            let n = -ends.under(f, &n).0 * 1e3;
-            for (k, m) in [(0, &mz), (1, &my)] {
-                let (most, least) = ends.under(f, m);
-                let m = most.abs().max(least.abs()) * 1e6;
+        for a in places(bar, ends, roof).strength.first()? {
+            for (k, m) in [(0, a.side), (1, a.m)] {
+                let m = m[0].abs().max(m[1].abs());
                 let arm = cap.sides[k] - 2.0 * (bars.cover_mm as f64 + 10.0 + d / 2.0);
-                let pull = (m / arm - n / 2.0).max(0.0);
+                let pull = (m / arm - a.n[0] / 2.0).max(0.0);
                 let side = (bars.bars.n / 4 + 1) as f64 * area(bars.bars.d_mm);
                 share = share.max(pull / (side * steel.rs_mpa));
             }
@@ -327,11 +320,11 @@ fn foot(j: &Judge, cap: &Cap, c: &CapBars, forces: Option<(&Forces, &Ends)>) -> 
     Some([cap.h - cap.inside - 2.0 * RIBS * c.d_mm as f64, needs])
 }
 
-fn cap(j: &Judge, c: &CapBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
+fn cap(j: &Judge, c: &CapBars, loads: Option<Loads>) -> Vec<Issue> {
     let t = texts();
     let id = c.id.as_str();
     let mut out = Vec::new();
-    let Some(cap) = read(j, id, forces.map(|f| f.0)) else {
+    let Some(cap) = read(j, id, loads.map(|f| f.0)) else {
         return out;
     };
     let r = j.details();
@@ -357,15 +350,17 @@ fn cap(j: &Judge, c: &CapBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
             out.push(broken(id, "cover", &t.cover, has, r.cover.ground));
         }
     }
-    if let Some([has, needs]) = foot(j, &cap, c, forces) {
+    if let Some([has, needs]) = foot(j, &cap, c, loads) {
         if has < needs {
             out.push(broken(id, "foot", &t.foot, has, needs));
         }
     }
-    let Some((f, ends)) = forces else { return out };
+    let Some((_, ends, _)) = loads else {
+        return out;
+    };
     // Its piles need not stand quite where they were drawn, as far as the design says.
     let off = c.off_mm as f64;
-    if let Some(far) = strays(j, &cap, (f, ends), 1.0 + APART) {
+    if let Some(far) = loads.and_then(|l| strays(j, &cap, l, 1.0 + APART)) {
         if far < off {
             out.push(broken(id, "aside", &t.aside, far.floor(), off));
         }
@@ -528,10 +523,10 @@ fn pile(j: &Judge, q: &Pile, f: &Forces, ends: &Ends) -> Option<f64> {
 }
 
 /// All the caps and the piles of a house.
-pub(crate) fn caps(j: &Judge, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
+pub(crate) fn caps(j: &Judge, loads: Option<Loads>) -> Vec<Issue> {
     let mut out = Vec::new();
     for c in &j.design.caps {
-        out.extend(cap(j, c, forces));
+        out.extend(cap(j, c, loads));
     }
     let s = &j.model.structure;
     let has = |id: &str| j.design.caps.iter().any(|c| c.id.as_str() == id);
@@ -539,7 +534,7 @@ pub(crate) fn caps(j: &Judge, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
     let (t, least) = (texts(), j.details().least.stocky_pct);
     let bare = bare.map(|f| f.id.as_str()).filter(|id| !has(id));
     out.extend(bare.map(|id| broken(id, "least", &t.least, 0.0, least)));
-    if let Some((f, ends)) = forces {
+    if let Some((f, ends, _)) = loads {
         for q in &s.piles {
             let used = pile(j, q, f, ends).unwrap_or(0.0);
             if used > 1.0 + 2.0 * APART {

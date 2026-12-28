@@ -68,7 +68,7 @@ fn report(text: &str) -> VerifyReport {
 }
 
 /// The checks of a project with a frame and without a release, in their order.
-const CHECKS: [&str; 11] = [
+const CHECKS: [&str; 15] = [
     "schema",
     "input",
     "plan",
@@ -80,6 +80,10 @@ const CHECKS: [&str; 11] = [
     "lateral",
     "continuity",
     "piles",
+    "floating",
+    "bearing",
+    "overlap",
+    "relations",
 ];
 
 /// The longest code a name of `tests/fixtures/bad/` starts with.
@@ -133,7 +137,7 @@ fn bad_fixtures() {
         assert_eq!(r.checks_run, want, "{name}");
         seen += 1;
     }
-    assert!(seen >= 44, "{seen} spoiled samples");
+    assert!(seen >= 49, "{seen} spoiled samples");
 }
 
 /// A spoiled analysis: `<code>.results.patch.json` is a JSON Patch to the analysis of

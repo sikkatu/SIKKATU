@@ -10,7 +10,7 @@
 //!   Only the element that lacks its own support is named; what stands on it is in
 //!   `data.above`. [`chain`] says the chain of an element in words.
 //!   The landing of a U-shaped stair lies on the wall at its far edge; a panel or a thin wall
-//!   does not bear it (`landing-unheld`, PR 4.9).
+//!   does not bear it, and posts under it have nothing to stand on (`landing-unheld`, PR 4.9).
 //! * `lateral`: along x and along y at least two lines of the frame have beams between
 //!   columns on every deck.
 //! * `continuity`: a column goes without a gap from the floor of the lowest storey to the
@@ -43,6 +43,7 @@ use sikkatu_model::{
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
+use crate::contact::floating;
 
 pub const LOAD_PATH: &str = "load-path";
 pub const LATERAL: &str = "lateral";
@@ -435,6 +436,12 @@ pub fn chain(p: &Project, id: &str) -> Option<String> {
     Some(out)
 }
 
+/// The parts of the frame `load-path` finds nothing under.
+pub(crate) fn unheld(p: &Project) -> BTreeSet<String> {
+    let all = load_path_issues(p).0;
+    all.into_iter().flat_map(|i| i.ids).collect()
+}
+
 /// The elements without a support of their own, each with what stands on it.
 fn load_path_issues(p: &Project) -> (Vec<Issue>, usize) {
     let v = View::of(p);
@@ -700,10 +707,13 @@ fn pile_issues(ctx: &CheckCtx) -> Vec<Issue> {
 }
 
 /// The landings of the stairs whose far edge nothing holds: a panel or a thin wall is there, or no
-/// wall (PR 4.9).
+/// wall (PR 4.9), and posts have nothing to stand on there (PR 5.4).
 fn landing_issues(p: &Project) -> Vec<Issue> {
     let t = texts();
     let of = |s: &sikkatu_model::Stair| {
+        if landing::posts(p, s).is_some() {
+            return None;
+        }
         let (words, mm) = match landing::edge(p, s)? {
             Edge::In(_) => return None,
             Edge::Panel(mm) => (&t.landing_panel, Some(mm)),
@@ -850,6 +860,9 @@ frame_check!(
     [Code::LoadPathBroken, Code::LandingUnheld],
     |ctx| {
         let (mut issues, all) = load_path_issues(ctx.model);
+        // What hangs in the air is told by `floating`.
+        let floats = floating(ctx.model);
+        issues.retain(|i| !i.ids.iter().any(|id| floats.contains(id)));
         issues.extend(landing_issues(ctx.model));
         let stats = BTreeMap::from([("load_paths".to_string(), all as f64)]);
         (issues, stats)

@@ -455,25 +455,28 @@ fn feet(p: &Project, x: &Axis, z0: i64) -> Vec<(f64, f64, i64)> {
 /// with nothing left of it give its full size, a piece from bend to bend of its top, so the
 /// writer reports the fault where it always did.
 pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
+    let left = wall_left(p, w);
+    if !left.is_empty() {
+        return left;
+    }
+    let whole = |q: &[(f64, f64)]| Piece {
+        from_mm: q[0].0,
+        to_mm: q[1].0,
+        base_mm: 0,
+        height_mm: q[0].1 as i64,
+        height_to_mm: q[1].1 as i64,
+    };
+    w.top().windows(2).map(whole).collect()
+}
+
+/// What is laid of `w`, as [`wall_pieces`], and nothing where all of it is within the frame: a
+/// short wall between a column and the next wall.
+pub fn wall_left(p: &Project, w: &Wall) -> Vec<Piece> {
     let x = Axis::of(w);
     let len = x.len;
-    let whole: Vec<Piece> = w
-        .top()
-        .windows(2)
-        .map(|q| Piece {
-            from_mm: q[0].0,
-            to_mm: q[1].0,
-            base_mm: 0,
-            height_mm: q[0].1 as i64,
-            height_to_mm: q[1].1 as i64,
-        })
-        .collect();
-    let Some(lvl) = level(p, &w.level) else {
-        return whole;
+    let Some(lvl) = level(p, &w.level).filter(|_| len > 0.0) else {
+        return Vec::new();
     };
-    if len == 0.0 {
-        return whole;
-    }
     let z0 = lvl.elevation_mm.0;
     // The walls that meet at an end share its corner.
     let (s0, s1) = (-joint(p, w, x.a, x.b), len + joint(p, w, x.b, x.a));
@@ -550,9 +553,6 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
                 }
             }
         }
-    }
-    if pieces.is_empty() {
-        return whole;
     }
     pieces.sort_by(|a, b| (a.from_mm.total_cmp(&b.from_mm)).then(a.base_mm.cmp(&b.base_mm)));
     pieces

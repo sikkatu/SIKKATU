@@ -282,3 +282,23 @@ fn how_far_a_floor_may_sag() {
     assert!(a.forces.source.doc.contains("430.1325800"));
     assert!(a.sag_source.doc.contains("20.13330"));
 }
+
+/// How a crack that winds round a beam is held (PR 5.4), by hand for one of 200 x 500 mm that parts
+/// at its bottom: d = 200 / (2 * 500 + 200) = 1/6, and T = (q * 200 * d + 0.5 * N) * 500.
+#[test]
+fn what_twists_a_beam_apart() {
+    let w = &package("sp-ru").unwrap().sections().winds;
+    let near = |got: f64, want: f64| assert!((got - want).abs() < 1.0, "{got} for {want}");
+    // Stirrups of 85.5 N/mm bring 17.1 kN across it, a fifth of the 79 kN of its bars: of these
+    // only twice as much counts.
+    let t = w.takes([200.0, 500.0], 85.5, 79_000.0);
+    near(t, (17_100.0 / 6.0 + 0.5 * 34_200.0) * 500.0);
+    // With 20 kN in the bars both count whole, with 10 kN only 15 of the stirrups.
+    let t = w.takes([200.0, 500.0], 85.5, 20_000.0);
+    near(t, (17_100.0 / 6.0 + 0.5 * 20_000.0) * 500.0);
+    let t = w.takes([200.0, 500.0], 85.5, 10_000.0);
+    near(t, (15_000.0 / 6.0 + 0.5 * 10_000.0) * 500.0);
+    // Without bars or without stirrups it holds nothing.
+    near(w.takes([200.0, 500.0], 85.5, 0.0), 0.0);
+    near(w.takes([200.0, 500.0], 0.0, 79_000.0), 0.0);
+}

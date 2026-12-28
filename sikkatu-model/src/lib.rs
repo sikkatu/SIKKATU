@@ -12,6 +12,7 @@
 //! Lengths and coordinates are whole millimetres within 10 km of the project origin;
 //! every product of coordinates is computed by `sikkatu-geom` in `i128`.
 
+pub mod brought;
 pub mod canonical;
 pub mod catalog;
 pub mod design;

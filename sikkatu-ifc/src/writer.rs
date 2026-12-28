@@ -17,8 +17,10 @@ use ifc::occurrence::table::{self, Occurrence};
 use ifc::occurrence::{create, OccurrenceDraft};
 use ifc::schema::Schema;
 use ifc::{Codec, EntityBuilder, EntityId, Model, StepCodec, Transaction, Value};
+use sikkatu_geom::ortho::Rect;
 use sikkatu_geom::{Location, Pt};
 use sikkatu_model::extent::Piece;
+use sikkatu_model::landing;
 use sikkatu_model::rafters::{bodies, Brace, Made, Member, PartKind, RafterKind, RoofFrame, Way};
 use sikkatu_model::solid::{normal, scale, unit, Solid};
 use sikkatu_model::things::Placed;
@@ -1569,14 +1571,14 @@ impl<'p> Writer<'p> {
 
     /// A member between two grid nodes with its top at `top_z`: placed at the first
     /// node with local X along it, its section swept from node to node; with the flank of a
-    /// grade beam at its side.
+    /// grade beam at its side, and its ledges under the posts of landings.
     fn member(
         &mut self,
         (a, b): (&Node, &Node),
         top_z: i64,
         section: &SecId,
         storey: &str,
-        flank: Option<&Flank>,
+        (flank, ledges): (Option<&Flank>, &[Rect]),
     ) -> Option<(EntityId, EntityId)> {
         let [ax, ay] = self.node(a)?;
         let [bx, by] = self.node(b)?;
@@ -1606,6 +1608,18 @@ impl<'p> Writer<'p> {
             let position = self.axis([0.0, 0.0, -h / 2.0], None, None);
             solids.push(self.extrude(profile, h, Some(position)));
         }
+        for r in ledges {
+            // In the axes of the beam: along it and to its left.
+            let corners = [(r.x0, r.y0), (r.x1, r.y1)].map(|(x, y)| {
+                let (x, y) = (mm(x) - ax, mm(y) - ay);
+                [(x * dx + y * dy) / len, (y * dx - x * dy) / len]
+            });
+            let [[u0, v0], [u1, v1]] = corners;
+            let (u, v) = ((u0 + u1) / 2.0, (v0 + v1) / 2.0);
+            let profile = self.rect(u, v, (u1 - u0).abs(), (v1 - v0).abs(), None);
+            let position = self.axis([0.0, 0.0, -h / 2.0], None, None);
+            solids.push(self.extrude(profile, h, Some(position)));
+        }
         let body = self.body(&solids);
         Some((place, body))
     }
@@ -1616,7 +1630,8 @@ impl<'p> Writer<'p> {
             return;
         };
         let top = b.top(level).0;
-        let made = self.member((&b.a, &b.b), top, &b.section, b.level.as_str(), None);
+        let level = b.level.as_str();
+        let made = self.member((&b.a, &b.b), top, &b.section, level, (None, &[]));
         let Some((place, body)) = made else {
             return;
         };
@@ -1663,7 +1678,10 @@ impl<'p> Writer<'p> {
                         zero,
                     };
                 }
-                self.member((a, b), x.top_z_mm.0, sec, &storey, x.flank.as_ref())
+                let ledges = landing::ledges(self.p).into_iter();
+                let ledges: Vec<Rect> = ledges.filter(|l| l.0 == x.id).map(|l| l.1).collect();
+                let beside = (x.flank.as_ref(), ledges.as_slice());
+                self.member((a, b), x.top_z_mm.0, sec, &storey, beside)
             }
             FootingKind::Raft | FootingKind::PileCap => {
                 let (Some(contour), Some(thickness)) = (&x.contour, x.thickness_mm) else {
@@ -2011,14 +2029,16 @@ impl<'p> Writer<'p> {
             let faces = self.faces(&solids, a.map(mm));
             let rep = self.rep(self.body_ctx, "Body", "Tessellation", &[faces]);
             let body = self.shape(&[rep]);
-            let e = self.occ(
-                table::IFCMEMBER,
-                &self.gid(&[frame.roof.as_str(), what, &number.to_string()]),
-                map::member_type(part.kind),
-                mark,
-                place,
-                Some(body),
-            );
+            let profile = map::profile(&part.made);
+            let mut draft = OccurrenceDraft::new()
+                .name(mark)
+                .placement(place)
+                .representation(body);
+            if let Some(profile) = &profile {
+                draft = draft.object_type(profile);
+            }
+            let id = self.gid(&[frame.roof.as_str(), what, &number.to_string()]);
+            let e = self.occurrence(table::IFCMEMBER, &id, map::member_type(part.kind), draft);
             // Straps are of steel under timber too.
             let (name, category) = if strap.is_some() {
                 ("Steel", "steel")
@@ -2262,9 +2282,18 @@ impl<'p> Writer<'p> {
                 solids.push(self.flight(at(0.0, b1, 0.0), run, toward1, width, up, ends));
                 // The landing: from the end of the first flight into the wall at the far end that
                 // bears it, across the whole rectangle.
-                let far = sikkatu_model::landing::edge(self.p, s).map_or(0, |e| e.bearing_mm());
+                let far = landing::edge(self.p, s).map_or(0, |e| e.bearing_mm());
                 let far = len + mm(far);
                 solids.push(plate(self, [run1, far], 0.0, side, [landing_z, waist]));
+                // The posts under its far edge, down to what they stand on (PR 5.4).
+                for q in landing::posts(self.p, s).into_iter().flatten() {
+                    let [x, y] = q.middle();
+                    let low = q.z[0] - mm(from.elevation_mm.0);
+                    let pos = self.axis([mm(x), mm(y), low], None, None);
+                    let sides = [mm(q.rect.width()), mm(q.rect.height())];
+                    let profile = self.rect(0.0, 0.0, sides[0], sides[1], None);
+                    solids.push(self.extrude(profile, q.high(), Some(pos)));
+                }
                 // The second flight comes back on the other side of the rectangle.
                 let back = [-run[0], -run[1], -run[2]];
                 let (up, ends) = ((second, [rise, tread]), [waist, above]);

@@ -3,7 +3,7 @@
 //! by hand (PR 5.2). Whole houses are in `xtask/tests/design_golden.rs`.
 
 use sikkatu_design::acts::{Act, Place, Run};
-use sikkatu_design::beam::{Asked, Face, Judge, Line, Posts, Row, Span, Support};
+use sikkatu_design::beam::{Asked, Face, Judge, Line, Posts, Row, Span, Support, Ties};
 use sikkatu_design::practice::{Shop, TieBar};
 use sikkatu_norms::package;
 
@@ -48,8 +48,10 @@ fn line(run: &Run, b: f64, h: f64) -> Line<'_> {
     let support = Support {
         crossed: None,
         busy: false,
+        bare: false,
         width: 300.0,
         posts: None,
+        studs: Default::default(),
     };
     Line {
         spans: vec![Span {
@@ -59,12 +61,14 @@ fn line(run: &Run, b: f64, h: f64) -> Line<'_> {
             length: 3000.0,
             concrete: "B25",
             hung: Vec::new(),
+            flight: None,
         }],
         supports: vec![support; 2],
         under: 40.0,
         over: 25.0,
         beside: 25.0,
         row: 50.0,
+        lap: None,
     }
 }
 
@@ -90,7 +94,7 @@ fn rows_of_a_face() {
         more: Row {
             n,
             d: 20,
-            posts: [middle.then_some(column), None],
+            posts: [middle.then_some(column), None, None, None, None],
         },
     };
     let rows = |n: u32, middle: bool| judge.rows(&line, 300.0, face(n, middle), true);
@@ -147,6 +151,8 @@ fn one_step_where_the_zones_meet() {
         let ready = line.ready();
         let ask = Asked {
             a: 60.0,
+            corners: [12; 2],
+            beside: 50.0,
             hold: 240.0,
             times: 1.0,
         };
@@ -169,4 +175,81 @@ fn one_step_where_the_zones_meet() {
     // More than that: at most half the depth, 170 mm, apart, and so all along the span.
     assert_eq!(of(60.0), [Some((100, 100, 0.0)), None, None]);
     assert_eq!(of(400.0), [None, None, None]);
+}
+
+/// A beam bent by `knm` in all its places, and what holds one of its faces with corners of 12 mm.
+fn bent(knm: f64) -> Run {
+    let mut out = run(10.0);
+    for p in &mut out.places {
+        let acts = p.strength.iter_mut().chain(&mut p.long).chain(&mut p.full);
+        acts.for_each(|a| (a.m, a.m_long) = ([knm * 1e6; 2], [knm * 1e6; 2]));
+    }
+    out
+}
+
+const TIES: Ties = Ties {
+    dense: 100,
+    step: 100,
+    zone: 0.0,
+    used: 0.5,
+};
+
+/// A flight ends in a beam 400 mm deep and its bars come up through it where those along its
+/// bottom lie: going 1.33 mm aside for each millimetre up, a bar 12 mm thick with its ribs keeps
+/// (6.6 + 6.6) x sqrt(1 + 1.33 x 1.33) = 22 mm off another one, measured level (PR 5.4).
+#[test]
+fn bars_of_a_flight_come_up_through_a_beam() {
+    let (norms, shop, tie) = (package("sp-ru").unwrap(), shop(), tie());
+    let judge = Judge {
+        norms,
+        rebar: CLASS,
+        tie: &tie,
+        shop: &shop,
+    };
+    let run = bent(28.0);
+    let places = |flight: Option<[f64; 2]>| {
+        let mut line = line(&run, 250.0, 400.0);
+        line.spans[0].flight = flight;
+        let found = judge.bottom(&line, &line.ready(), &[TIES], 12, &[12]);
+        let more = found.unwrap().more[0][&12].row;
+        let face = Face { corner: 12, more };
+        judge.places(&line, 250.0, face, false).unwrap()[0].clone()
+    };
+    assert_eq!(places(None), [0.0]);
+    // The first row lies 40 + 9 + 6.6 mm up and a little more, in the corners of the stirrups: a
+    // flight that comes through the underside 78 mm beside the axis is at the axis there.
+    let one = places(Some([-78.0, 1.33]))[0].abs();
+    assert!((18.0..=30.0).contains(&one), "{one}");
+    // One that is not yet in the beam at the height of its two rows is in nobody's way.
+    assert_eq!(places(Some([-250.0, 1.33])), [0.0]);
+}
+
+/// Studs of the roof all along a beam 200 mm wide, 40 mm on both sides of its axis: a piece of a
+/// long bar in its corner goes on under the next one where there is room for two of them, 26.4 mm
+/// with their ribs, for beside it is a stud (PR 5.4).
+#[test]
+fn a_lapped_bar_among_studs() {
+    let (norms, shop, tie) = (package("sp-ru").unwrap(), shop(), tie());
+    let judge = Judge {
+        norms,
+        rebar: CLASS,
+        tie: &tie,
+        shop: &shop,
+    };
+    let run = bent(-20.0);
+    let holds = |lap: Option<f64>, studs: f64| {
+        let mut line = line(&run, 200.0, 400.0);
+        line.lap = lap;
+        for s in &mut line.supports {
+            s.studs[0] = Some(Posts::new(2, [studs, 6.0, 0.0]));
+        }
+        let found = judge.top(&line, &line.ready(), &[TIES], 12, &[12]);
+        found.is_some()
+    };
+    // The bar is no longer than those of the shops.
+    assert!(holds(None, 40.0));
+    assert!(!holds(Some(20.0), 40.0));
+    assert!(holds(Some(30.0), 40.0));
+    // Studs at the axis leave a way beside the first piece.
+    assert!(holds(Some(20.0), 0.0));
 }

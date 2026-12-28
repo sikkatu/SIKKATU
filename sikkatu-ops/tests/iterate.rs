@@ -145,6 +145,15 @@ fn iterate_leaves_a_house_that_holds() {
         let a = ok("design.iterate", json!({}), root);
         holds(root, &a);
         assert_eq!(a["iterations"], 1);
+        // The rafters of house-a are worked out with it (PR 5.4), those of an L are not yet.
+        let roof = ok("project.status", json!({}), root)["roof"].clone();
+        if name == "house-a" {
+            assert_eq!(roof, json!({"run": a["roof"], "fresh": true}));
+            assert_eq!(a.get("note"), None);
+        } else {
+            assert_eq!((roof, a.get("roof")), (Value::Null, None));
+            assert!(a["note"].as_str().unwrap().contains("roof.run"));
+        }
         let slabs: Vec<String> = model(root)
             .structure
             .slabs

@@ -1,0 +1,4 @@
+[
+  {"op": "test", "path": "/struct/footings/0/id", "value": "ftg-1"},
+  {"op": "replace", "path": "/struct/footings/0/piles", "value": ["pil-1"]}
+]

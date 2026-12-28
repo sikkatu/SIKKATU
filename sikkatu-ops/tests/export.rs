@@ -146,6 +146,10 @@ fn export_writes_the_release() {
             "lateral",
             "continuity",
             "piles",
+            "floating",
+            "bearing",
+            "overlap",
+            "relations",
             "export"
         ])
     );
@@ -375,6 +379,10 @@ fn export_mesh_checks_the_release_through_cadtool() {
             "lateral",
             "continuity",
             "piles",
+            "floating",
+            "bearing",
+            "overlap",
+            "relations",
             "export",
             "mesh"
         ])

@@ -128,14 +128,19 @@ type Shift = [f64; 2];
 struct Places(Vec<([f64; 2], [f64; 2])>);
 
 impl Places {
-    /// Those beside a bar, no farther than `step` as they were meant to be: how far the nearest
-    /// is to its lower side and to its higher one.
-    fn beside(&self, t: &Thread, step: f64) -> [Option<f64>; 2] {
+    /// Those beside a bar, no farther than two of a net with this `step` may be as they were meant
+    /// to be: how far the nearest is to its lower side and to its higher one. Those at `beams`,
+    /// the axes of the beams that go the same way there, are the bars of these.
+    fn beside(&self, t: &Thread, step: f64, beams: &[f64]) -> [Option<f64>; 2] {
         let mut out = [None; 2];
         for ([meant, at], u) in &self.0 {
             let common = u[1].min(t.u[1]) - u[0].max(t.u[0]);
             let by = meant - t.at;
-            if common < step || by.abs() > step + WRITTEN || by.abs() < 1.0 {
+            let across = |b: &f64| (b - t.at) * (b - meant) < 0.0;
+            if common < step || by.abs() > WIDEST * step || by.abs() < 1.0 {
+                continue;
+            }
+            if beams.iter().any(across) {
                 continue;
             }
             let far = (at - t.at).abs();
@@ -150,8 +155,9 @@ impl Places {
 const MORE: f64 = 75.0;
 /// Places are the same to this, mm.
 const WRITTEN: f64 = 1e-6;
-/// Two bars of a net are no farther apart than so many steps of it.
+/// Two bars of a net are no farther apart than so many steps of it, and never than so many.
 const WIDEST: f64 = 1.45;
+const NEVER_WIDER: f64 = 1.5;
 
 /// The height of the middle of the bars `d` thick that lie near the top of a plate, or near its
 /// bottom, along X or along Y.
@@ -206,10 +212,10 @@ impl<'m> Mat<'m, '_> {
         pairs.iter().map(of).filter(slab).collect()
     }
 
-    /// A bar as it is to be laid.
-    fn wanted(&self, l: Layer, t: Thread<'m>) -> Vec<Thread<'m>> {
+    /// A bar as it is to be laid; `more` of one that lies between those of the net.
+    fn wanted(&self, l: Layer, t: Thread<'m>, more: bool) -> Vec<Thread<'m>> {
         let parts = self.cut(l.along_x, t).into_iter();
-        parts.flat_map(|t| self.beside(l, t)).collect()
+        parts.flat_map(|t| self.beside(l, t, more)).collect()
     }
 
     /// In parts where the concrete ends right beside it, or an edge there has bars of its own. One
@@ -260,10 +266,11 @@ impl<'m> Mat<'m, '_> {
         parts
     }
 
-    /// None within a beam that goes the same way under all of it: the beam has bars of its own.
-    /// Another one lies beside the stirrups of a beam: well inside of them, or outside, in as
-    /// many parts as there is concrete.
-    fn beside(&self, l: Layer, mut t: Thread<'m>) -> Vec<Thread<'m>> {
+    /// None within a beam that goes the same way under all of it: the beam has bars of its own,
+    /// but none to spare for what one `more` of a slab is for, and that lies among them. Another
+    /// one lies beside the stirrups of a beam: well inside of them, or outside, in as many parts
+    /// as there is concrete.
+    fn beside(&self, l: Layer, mut t: Thread<'m>, more: bool) -> Vec<Thread<'m>> {
         let along_x = l.along_x;
         let beside = practice().bars.over_mm;
         let along = self.beams.iter().filter(|b| {
@@ -277,7 +284,8 @@ impl<'m> Mat<'m, '_> {
         let half = along.iter().map(|b| b.half).fold(0.0, f64::max);
         let all = covered.sum::<f64>() >= t.u[1] - t.u[0] - 2.0 * half - SAME;
         let within = |b: &&Rib| (t.at - b.axis.at).abs() < b.half;
-        if all && along.iter().all(within) {
+        let among = all && along.iter().all(within);
+        if among && !more {
             return Vec::new();
         }
         let Some(rib) = along.first() else {
@@ -288,6 +296,10 @@ impl<'m> Mat<'m, '_> {
         let thick = practice().spacer_mm.ribs * self.d() as f64;
         let inside = rib.inside(thick, self.height(l));
         let outside = rib.half + beside;
+        if among && by.abs() - inside <= outside - by.abs() {
+            t.at = rib.axis.at + by.clamp(-inside, inside);
+            return vec![t];
+        }
         if by.abs() - inside <= outside - by.abs() {
             t.at = rib.axis.at + by.clamp(-inside, inside);
             return self.beyond(along_x, t, &along);
@@ -415,53 +427,61 @@ impl<'m> Mat<'m, '_> {
             }
         }
         let all = at.iter().flat_map(|v| self.inside(l.along_x, *v));
-        all.flat_map(|t| self.wanted(l, t)).collect()
+        all.flat_map(|t| self.wanted(l, t, false)).collect()
     }
 
     /// The bars of a rectangle with more of them, between those of the net; the two along the
     /// edge of an opening, `edged`, are there in place of one beside them.
     fn between(&self, m: &More, edged: &[Axis]) -> Vec<Thread<'m>> {
         let step = self.net.net.step as f64;
-        let mut at = (m.across[0] / step).floor() * step + step / 2.0;
+        let l = Layer {
+            top: m.top,
+            along_x: m.along_x,
+        };
         let mut out = Vec::new();
-        while at < m.across[1] {
-            if at > m.across[0] {
-                for mut t in self.inside(m.along_x, at) {
-                    for end in [0, 1] {
-                        let edge = t.edges[end].map(|e| {
-                            let sign = if end == 0 { -1.0 } else { 1.0 };
-                            e.line.at + sign * e.past
-                        });
-                        let own = m.along[end];
-                        // One that ends near an edge goes on to it.
-                        let short = match (end, edge) {
-                            (0, Some(e)) => own > e + 2.0 * MORE,
-                            (_, Some(e)) => own < e - 2.0 * MORE,
-                            _ => false,
-                        };
-                        if short {
-                            (t.u[end], t.edges[end]) = (own, None);
-                        }
-                    }
-                    let there = edged.iter().any(|e| {
-                        let common = e.to.min(t.u[1]) - e.from.max(t.u[0]);
-                        let near = 5.0 * practice().bars.over_mm;
-                        e.along_x == m.along_x
-                            && (e.at - at).abs() < near
-                            && common > 0.5 * (t.u[1] - t.u[0])
+        for at in halves(m.across, step) {
+            for mut t in self.inside(m.along_x, at) {
+                for end in [0, 1] {
+                    let edge = t.edges[end].map(|e| {
+                        let sign = if end == 0 { -1.0 } else { 1.0 };
+                        e.line.at + sign * e.past
                     });
-                    if t.u[1] - t.u[0] > step && !there {
-                        let l = Layer {
-                            top: m.top,
-                            along_x: m.along_x,
-                        };
-                        out.extend(self.wanted(l, t));
+                    let own = m.along[end];
+                    // One that ends near an edge goes on to it.
+                    let short = match (end, edge) {
+                        (0, Some(e)) => own > e + 2.0 * MORE,
+                        (_, Some(e)) => own < e - 2.0 * MORE,
+                        _ => false,
+                    };
+                    if short {
+                        (t.u[end], t.edges[end]) = (own, None);
                     }
                 }
+                let there = edged.iter().any(|e| {
+                    let common = e.to.min(t.u[1]) - e.from.max(t.u[0]);
+                    let near = 5.0 * practice().bars.over_mm;
+                    e.along_x == m.along_x
+                        && (e.at - at).abs() < near
+                        && common > 0.5 * (t.u[1] - t.u[0])
+                });
+                if t.u[1] - t.u[0] > step && !there {
+                    out.extend(self.wanted(l, t, true));
+                }
             }
-            at += step;
         }
         out
+    }
+}
+
+/// The middles between the bars of a net at whole steps that lie within a strip, or its own
+/// middle where it is too narrow for any.
+fn halves([a, b]: [f64; 2], step: f64) -> Vec<f64> {
+    let first = (a / step).floor();
+    let all = (0..=((b - a) / step) as u32 + 1).map(|k| (first + f64::from(k) + 0.5) * step);
+    let out: Vec<f64> = all.filter(|v| a < *v && *v < b).collect();
+    match out.is_empty() {
+        true => vec![(a + b) / 2.0],
+        false => out,
     }
 }
 
@@ -713,20 +733,22 @@ impl<'m> Mat<'m, '_> {
             // First to the side where the way to the next bar is the wider, and no farther from
             // it than there may be between two of them.
             let step = self.net.net.step as f64;
-            let next = places.beside(t, step);
+            let beams = self.beams.iter().map(|b| &b.axis);
+            let beams = beams.filter(|a| a.along_x == l.along_x && a.meets(t.u));
+            let next = places.beside(t, step, &beams.map(|a| a.at).collect::<Vec<f64>>());
             let sign = match next.map(|far| far.unwrap_or(step)) {
                 [low, high] if low > high + WRITTEN => -1.0,
                 _ => 1.0,
             };
-            let even = |by: f64| {
-                let low = next[0].is_none_or(|far| far + by <= WIDEST * step);
-                low && next[1].is_none_or(|far| far - by <= WIDEST * step)
+            let even = |by: f64, most: f64| {
+                let low = next[0].is_none_or(|far| far + by <= most * step);
+                low && next[1].is_none_or(|far| far - by <= most * step)
             };
             let near = |most: f64, [wide, room, either, ends]: [bool; 4]| {
                 let may = |by: f64| {
                     let by = sign * by;
                     let clear = self.clear(l, t, by, r, [either, ends]);
-                    clear && (wide || even(by)) && (!room || roomy(by))
+                    clear && (wide || even(by, WIDEST)) && (!room || roomy(by))
                 };
                 let way = times(f.beside(), sign);
                 yard.finds_where(&bodies, way, [-most, most], &may)
@@ -753,7 +775,8 @@ impl<'m> Mat<'m, '_> {
                 .filter_map(|(k, how)| Some((near(k * aside, *how)?, how[1])));
             let (by, room) = found.next().unwrap_or((0.0, false));
             let by = sign * by;
-            yard.tight += usize::from(!room);
+            // Between two bars more there is one of the net, wherever they are.
+            yard.tight += usize::from(!room || !(more || even(by, NEVER_WIDER)));
             for b in &bodies {
                 yard.space.put(moved(b, times(f.beside(), by)));
             }
@@ -1068,6 +1091,36 @@ mod tests {
             hook: 60.0,
             z: [100.0, 529.0],
         }
+    }
+
+    /// A bar of a net of 150 mm that was moved into the stirrups of a beam is 187 mm from the
+    /// next one: that is its neighbour all the same, but for one on the other side of the beam.
+    #[test]
+    fn the_neighbours_of_a_bar_that_was_moved() {
+        let bar = |at: f64| Thread {
+            at,
+            u: [0.0, 2000.0],
+            edges: [None, None],
+        };
+        let places = Places(vec![([1350.0, 1355.0], [0.0, 2000.0])]);
+        let of = |at: f64, beams: &[f64]| places.beside(&bar(at), 150.0, beams);
+        assert_eq!(of(1500.0, &[]), [Some(145.0), None]);
+        assert_eq!(of(1537.0, &[1600.0]), [Some(182.0), None]);
+        assert_eq!(of(1537.0, &[1450.0]), [None, None]);
+        // No two bars of a net are to be as far apart as that.
+        assert_eq!(of(1600.0, &[]), [None, None]);
+        assert_eq!(of(1200.0, &[]), [None, Some(155.0)]);
+    }
+
+    /// More bars lie in the middles between those of a net of 200 mm: two in a strip from 24.41
+    /// to 24.8 m, and one in the middle of a strip of 190 mm that has none of them, as at the
+    /// edge of a slab beside an opening (PR 5.4).
+    #[test]
+    fn a_narrow_strip_has_its_bar_too() {
+        assert_eq!(halves([24_410.0, 24_800.0], 200.0), [24_500.0, 24_700.0]);
+        assert_eq!(halves([24_510.0, 24_700.0], 200.0), [24_605.0]);
+        assert_eq!(halves([12_700.0, 12_890.0], 200.0), [12_795.0]);
+        assert_eq!(halves([0.0, 200.0], 200.0), [100.0]);
     }
 
     /// By hand: a bar 10 mm thick keeps 5 + 4 = 9 mm off the middle of the side of a stirrup, so

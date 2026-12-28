@@ -7,6 +7,7 @@ use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sikkatu_model::brought::Brought;
 use sikkatu_model::design::Design;
 use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::rebar::Rebar;
@@ -83,6 +84,10 @@ pub struct Beside<'a> {
     /// The forces of the analysis the bars were chosen for; without them only what needs none
     /// is judged.
     pub forces: Option<&'a Forces>,
+    /// What the roof does to the frame beside them (PR 5.4), and the hash of the frame of the roof
+    /// as it stands: with `design_rules` the bars have to be those for this one.
+    pub brought: Option<&'a Brought>,
+    pub roof_now: Option<&'a Sha256Hex>,
     /// The frame of the roof (`roof.run`, PR 5.7), and the hash of the numbers it would be
     /// chosen by now.
     pub rafters: Option<&'a RoofFrame>,
@@ -107,6 +112,8 @@ pub struct CheckCtx<'a> {
     pub design_rules: Option<&'a Sha256Hex>,
     pub rebar: Option<&'a Rebar>,
     pub forces: Option<&'a Forces>,
+    pub brought: Option<&'a Brought>,
+    pub roof_now: Option<&'a Sha256Hex>,
     pub rafters: Option<&'a RoofFrame>,
     pub rafters_rules: Option<&'a Sha256Hex>,
     pub cad: Option<&'a dyn CadView>,
@@ -125,6 +132,8 @@ impl<'a> CheckCtx<'a> {
             design_rules: beside.design_rules,
             rebar: beside.rebar,
             forces: beside.forces,
+            brought: beside.brought,
+            roof_now: beside.roof_now,
             rafters: beside.rafters,
             rafters_rules: beside.rafters_rules,
             cad: beside.cad,

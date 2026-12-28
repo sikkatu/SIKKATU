@@ -10,7 +10,7 @@ use sikkatu_model::RoofKind;
 
 use super::data::{rules, Profile};
 use super::joints::{across, edge, steel_edge, AtRidge};
-use super::shape::{Face, Shape};
+use super::shape::{bars_of, Face, Shape, Under};
 use super::size::Sections;
 
 /// How long the seat of a hip on its shoe is.
@@ -72,6 +72,15 @@ pub struct Lay {
     by_ridge: Option<[f64; 2]>,
     /// How wide the concrete beams under the walls are.
     pub concrete: f64,
+    /// Where the bars in the corners of these are, and of those farther in the slopes lie on
+    /// ([`super::shape::bars_of`]).
+    pub bars: [[f64; 2]; 2],
+    /// How wide the narrowest of both are.
+    pub narrow: [f64; 2],
+    /// How thick the thickest rafters are: those of a gable may be of two channels.
+    pub thick: f64,
+    /// Where the bars in the corners of the beams are that go the same way as the rafters.
+    pub across: [f64; 2],
     timber: bool,
     /// How long the level cuts of the rafters over the purlins are, at the most.
     on_purlin: f64,
@@ -84,20 +93,41 @@ impl Lay {
     pub fn of(s: &Shape, sections: &Sections, on_purlin: f64, kind: RafterKind, plate: f64) -> Lay {
         let f = &s.faces[0];
         let tan = f.tan_at(-1.0);
-        let on_wall = |f: &Face, t: f64| {
-            let pos = f.foot + f.inwards * t;
-            let here = s.under.iter().filter(move |u| u.along_x == f.along_x);
-            let here = here.filter(move |u| (u.pos - pos).abs() < 1.0);
-            here.map(|u| u.wide).fold(0.0, f64::max)
+        let on = |a: f64, b: f64| (a - b).abs() < 1.0;
+        // Those of a shed roof stand on the wall under its high side as they do on the low one.
+        let on_wall = |u: &&Under| {
+            let mut faces = s.faces.iter().filter(|f| f.along_x == u.along_x);
+            let high =
+                |f: &Face| s.kind == RoofKind::Shed && on(u.pos, f.foot + f.inwards * f.deep);
+            faces.any(|f| on(u.pos, f.foot) || high(f))
         };
-        let walls = s.faces.iter().map(|f| on_wall(f, 0.0));
-        let concrete = walls.fold(0.0, f64::max);
+        let borne = |u: &&Under| s.faces.iter().any(|f| f.along_x == u.along_x);
+        let same = |u: &&Under| s.faces.iter().any(|f| f.along_x != u.along_x);
+        let across: Vec<&Under> = s.under.iter().filter(same).collect();
+        let under = s.under.iter().filter(borne);
+        let (walls, inner): (Vec<&Under>, Vec<&Under>) = under.partition(on_wall);
+        let concrete = walls.iter().map(|u| u.wide).fold(0.0, f64::max);
+        let concrete = if concrete > 0.0 { concrete } else { 200.0 };
+        let bars = |of: &[&Under]| {
+            let all = of.iter().map(|u| u.bars);
+            let all = all.reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])]);
+            all.unwrap_or_else(|| bars_of(concrete, None))
+        };
+        let narrow = |of: &[&Under]| of.iter().map(|u| u.wide).fold(concrete, f64::min);
         let mut out = Lay {
             lift: 0.0,
             plate: 0.0,
             on_ridge: None,
             by_ridge: None,
-            concrete: if concrete > 0.0 { concrete } else { 200.0 },
+            concrete,
+            bars: [bars(&walls), bars(&inner)],
+            narrow: [narrow(&walls), narrow(&inner)],
+            across: bars(&across),
+            thick: [PartKind::Rafter, PartKind::Edge]
+                .iter()
+                .filter_map(|k| sections.get(k))
+                .map(|p| p.side)
+                .fold(0.0, f64::max),
             timber: kind == RafterKind::Timber,
             on_purlin,
             rafter: sections[&PartKind::Rafter].clone(),

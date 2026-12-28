@@ -8,8 +8,8 @@ use core::f64::consts::{FRAC_1_SQRT_2, SQRT_2};
 use std::collections::BTreeMap;
 
 use sikkatu_model::rafters::{
-    batten_places, outlines, turned, Bolted, Detail, End, Fix, Joint, JointKind, Made, Member,
-    PartKind, Pin, PinKind, Seam, Set, SetKind, Thing, Way, What,
+    batten_places, outlines, turned, Bolted, CastBar, Detail, End, Fix, Joint, JointKind, Made,
+    Member, PartKind, Pin, PinKind, Seam, Set, SetKind, Thing, Way, What,
 };
 use sikkatu_model::solid::{add, around, cross, scale, P3};
 use sikkatu_model::RoofKind;
@@ -17,13 +17,14 @@ use sikkatu_model::RoofKind;
 use super::batten::Batten;
 use super::data::{rules, Profile};
 use super::joints::{
-    across, along, cap_reach, edge, hip_shelf, hip_side, post_columns, post_plates, steel_edge,
-    upright, RIB_FROM_MM, RIB_FRONT_MM, RIDGE_COVER_MM, STUD_EDGE_MM, STUD_OUT_MM,
+    across, along, astride, cap_reach, corners, edge, hip_shelf, hip_side, hip_stud, past_corner,
+    post_columns, post_plates, steel_edge, upright, Beam, Row, HIP_ENDS_MM, RIB_FROM_MM,
+    RIB_FRONT_MM, RIDGE_COVER_MM, STUD_EDGE_MM, STUD_OUT_MM,
 };
 use super::lay::{along_hip, HIP_SEAT_MM};
 use super::net::{ridge, Stop};
 use super::place::{Cut, Place, HEAD_MM};
-use super::shape::Under;
+use super::shape::{Stood, Under};
 use super::size::own_kind;
 
 const X: P3 = [1.0, 0.0, 0.0];
@@ -713,17 +714,123 @@ impl Details<'_> {
         }
     }
 
+    /// Whether a stud `d` thick goes down between the bars in the corners of the concrete beams
+    /// there: at a crossing those of both beams are in its way.
+    fn past_corners(&self, p: P3, d: f64) -> bool {
+        /// How far past its axes a beam goes at its ends.
+        const BEYOND_MM: f64 = 100.0;
+        self.place.s.under.iter().all(|u| {
+            let (across, along) = if u.along_x {
+                (p[1] - u.pos, p[0])
+            } else {
+                (p[0] - u.pos, p[1])
+            };
+            let here = across.abs() < u.wide / 2.0
+                && (u.lo - BEYOND_MM..=u.hi + BEYOND_MM).contains(&along)
+                && (u.top - p[2]).abs() < 61.0;
+            !here || past_corner(across, u.bars, d)
+        })
+    }
+
+    /// Where the studs of a shoe stand, in its axes, the middle of its plate at `at`: where one
+    /// would come upon a bar in the corner of a beam, those side by side with it are a little
+    /// farther from what the shoe bears, as far as the plate goes, or a little nearer.
+    fn studs_of(&self, s: &Shoe, axes: Axes, at: P3, of: PartKind, half: f64) -> Vec<P3> {
+        /// The nut keeps clear of the seam of the plate upright beside it.
+        const NEARER_MM: f64 = 8.0;
+        /// No stud goes farther than this.
+        const FAR_MM: f64 = 35.0;
+        /// From the middle of a stud to the edge of the plate, in its thicknesses.
+        const EDGE: f64 = 1.8;
+        let from = axes.at.map(|v| v as f64);
+        let way = |v: P3| {
+            let to = axes.world(v);
+            [to[0] - from[0], to[1] - from[1], 0.0]
+        };
+        let all = s.stud_places().into_iter();
+        let all: Vec<P3> = all.map(|[x, y]| add(at, [x, y, 0.0])).collect();
+        if of == PartKind::Hip {
+            let one = |p: &P3| {
+                let lay = self.place.lay;
+                let to = hip_stud([p[0], p[1]], lay.concrete, lay.bars[0], s.d);
+                to.map_or(*p, |[x, y]| [x, y, p[2]])
+            };
+            return all.iter().map(one).collect();
+        }
+        // Away from the member: a post stands in the middle of its plate, and a rafter too, or all
+        // of it lies on one side of that.
+        let (k, wide) = match of {
+            PartKind::Post => (0, s.long / 2.0),
+            _ => (1, s.wide / 2.0),
+        };
+        let out = |p: &P3| {
+            let on = p[k] - at[k];
+            if of == PartKind::Post || s.astride.is_some() {
+                on.signum()
+            } else {
+                at[k].signum()
+            }
+        };
+        let one = |p: &P3| {
+            let (away, on) = (out(p), p[k] - at[k]);
+            let room = wide - away * on - EDGE * s.d;
+            // Those on both sides of a rafter may have more of it on the other side.
+            let free = s.astride.map_or(0.0, |_| {
+                let back = p[k].signum() == at[k].signum();
+                let taken = half + STUD_OUT_MM + if back { s.side } else { 0.0 };
+                (p[k].abs() - taken).max(0.0)
+            });
+            let ends = [-(NEARER_MM + free).min(FAR_MM), room.clamp(0.0, FAR_MM)].map(|v| v as i64);
+            let mut to = [0.0; 3];
+            to[k] = away;
+            let line = all.iter().filter(|q| (q[k] - p[k]).abs() < 1.0);
+            let line: Vec<P3> = line.map(|q| axes.world(*q)).collect();
+            add(*p, scale(to, self.moved(&line, s.d, way(to), ends)))
+        };
+        all.iter().map(one).collect()
+    }
+
+    /// How far studs `d` thick have to be moved along `way` to go down between those bars, from
+    /// `ends[0]` to `ends[1]` and the nearest place first; nought where there is no such place.
+    fn moved(&self, at: &[P3], d: f64, way: P3, ends: [i64; 2]) -> f64 {
+        let far = ends[0].abs().max(ends[1].abs());
+        let tried = || {
+            let all = (0..=far).flat_map(|v| [v, -v]);
+            all.filter(|v| (ends[0]..=ends[1]).contains(v))
+        };
+        // Past the bars of the columns too, as far as that may be.
+        let past = |p: P3, columns: Option<bool>| {
+            let column = |middle: bool| {
+                let own = |c: &&Stood| (p[2] - c.top).abs() < 61.0;
+                let mut all = self.place.s.columns.iter().filter(own);
+                all.all(|c| c.passed([p[0], p[1]], d, middle))
+            };
+            self.past_corners(p, d) && columns.is_none_or(column)
+        };
+        let found = [Some(true), Some(false), None].iter().find_map(|columns| {
+            let to = |v: i64| at.iter().map(move |p| add(*p, scale(way, v as f64)));
+            tried().find(|v| to(*v).all(|p| past(p, *columns)))
+        });
+        found.unwrap_or(0) as f64
+    }
+
     /// Where the studs of the plates stand, and how high each plate is: in the bays between the
     /// rafters.
     fn plate_studs(&self) -> Vec<(P3, f64)> {
+        /// A little to one side or to the other, out of the way of the bars of the concrete.
+        const ASIDE_MM: i64 = 35;
         let studs = self.place.held(JointKind::Anchor, None).iter();
         let studs = studs.filter_map(|f| match f {
             Fix::Studs {
-                step_mm, washer_mm, ..
-            } => Some((*step_mm as f64, *washer_mm)),
+                d_mm,
+                step_mm,
+                washer_mm,
+                ..
+            } => Some((*d_mm, *step_mm as f64, *washer_mm)),
             _ => None,
         });
-        let Some((step, washer)) = studs.fold(None, |a, s| Some(a.unwrap_or(s))) else {
+        let first = studs.fold(None, |a, s| Some(a.unwrap_or(s)));
+        let Some((d_mm, step, washer)) = first else {
             return Vec::new();
         };
         let net = self.place.net;
@@ -776,7 +883,12 @@ impl Details<'_> {
             on.sort_by(|a, b| a.0.total_cmp(&b.0));
             on.dedup_by(|a, b| (a.0 - b.0).abs() < 1.0);
             let high = c.made.h_mm;
-            let mut put = |s: f64| out.push((w.at(s, 0.0, 0.0), high));
+            let way = [w.along[0], w.along[1], 0.0];
+            let mut put = |s: f64| {
+                let p = w.at(s, 0.0, 0.0);
+                let by = self.moved(&[p], d_mm, way, [-ASIDE_MM, ASIDE_MM]);
+                out.push((add(p, scale(way, by)), high));
+            };
             // The bays, and where in each a stud stands clear of the angles with its washer.
             let clear = washer / 2.0 + 5.0;
             let bays: Vec<[f64; 4]> = on
@@ -842,7 +954,7 @@ impl Details<'_> {
         let k = back_of(&c.member);
         let half = c.made.b_mm * f64::from(c.made.n) / 2.0;
         let back = k * half;
-        self.base(j, &s, [0.0, back + k * s.behind(), 0.0], -k);
+        self.base(j, &s, [0.0, k * s.aside(half), 0.0], -k);
         let wide = half;
         let half: f64 = 50.0;
         // Beside the ridge it ends before the side of that.
@@ -884,8 +996,15 @@ impl Details<'_> {
     }
 
     fn shoe(&self, kind: JointKind, of: Option<PartKind>) -> Option<Shoe> {
-        let rafter = !self.timber() && matches!(kind, JointKind::Eaves | JointKind::Beam);
-        Shoe::of(self.place.held(kind, of), rafter)
+        let lay = self.place.lay;
+        let on = |i: usize| Stands::Rafter((lay.narrow[i], lay.bars[i]), (lay.thick, lay.across));
+        let what = match kind {
+            JointKind::Eaves => on(0),
+            JointKind::Beam => on(1),
+            JointKind::HipFoot => Stands::Hip,
+            _ => Stands::Post,
+        };
+        Shoe::of(self.place.held(kind, of), what)
     }
 
     /// The plate of a shoe on the concrete, its middle at `at`, with its studs on both sides:
@@ -934,16 +1053,9 @@ impl Details<'_> {
         self.concrete(&mut j, axes, reach);
         let shift = self.place.hip_shift();
         self.base(&mut j, &s, [shift, 0.0, 0.0], 1.0);
-        if let Some((n, d, long)) = s.bars {
-            // Half of the bars along each of the two beams.
-            for i in 0..n {
-                let side = if i % 2 == 0 { 1.0 } else { -1.0 };
-                let step = 30.0 + 45.0 * f64::from(i / 2);
-                let from = [shift - step, side * step, -s.t];
-                let bend = add(from, [0.0, 0.0, -60.0]);
-                let way = [FRAC_1_SQRT_2, side * FRAC_1_SQRT_2, 0.0];
-                j.pin(PinKind::Bar, d, from, bend);
-                j.pin(PinKind::Bar, d, bend, add(bend, scale(way, long)));
+        for bar in s.cast(self.place.lay.bars[0]) {
+            for w in bar.line.windows(2) {
+                j.pin(PinKind::Bar, bar.d_mm, w[0], w[1]);
             }
         }
         let side = self.side(PartKind::Hip);
@@ -1027,7 +1139,7 @@ impl Details<'_> {
             at: [p[0], p[1], z].map(|v| v.round() as i64),
             turn: if u.along_x { 0 } else { 90 },
         };
-        let s = Shoe::of(self.place.foot(askew), false)?;
+        let s = Shoe::of(self.place.foot(askew), Stands::Post)?;
         let reach = [330, 330, 260, DOWN_MM];
         let mut j = Joint3::new();
         self.concrete(&mut j, axes, reach);
@@ -2247,28 +2359,39 @@ impl Details<'_> {
         let mut out: Vec<Set> = Vec::new();
         let studs = self.place.held(JointKind::Anchor, None).iter();
         let d = studs.filter_map(|f| match f {
-            Fix::Studs { d_mm, .. } => Some(*d_mm),
+            Fix::Studs { d_mm, deep_mm, .. } => Some((*d_mm, *deep_mm)),
             _ => None,
         });
-        let d = d.fold(12.0, |_, d| d);
-        let mut put = |at: P3, kind: SetKind, size: f64| {
-            out.push(Set {
-                at: at.map(|v| v.round() as i64),
-                kind,
-                size_mm: size,
-            });
+        let (d, deep) = d.fold((12.0, 200.0), |_, d| d);
+        let whole = |at: P3| at.map(|v| v.round() as i64);
+        let stud = |at: P3, d: f64, deep: f64| Set {
+            at: whole(at),
+            kind: SetKind::Stud,
+            size_mm: d,
+            deep_mm: Some(deep),
+            bars: Vec::new(),
         };
-        for (at, _) in self.plate_studs() {
-            put(at, SetKind::Stud, d);
-        }
+        out.extend(self.plate_studs().iter().map(|q| stud(q.0, d, deep)));
         let net = self.place.net;
-        let mut on = |axes: Axes, s: &Shoe, middle: P3| {
-            if s.bars.is_some() {
-                put(axes.world(middle), SetKind::Plate, s.long.max(s.wide));
+        let mut on = |axes: Axes, s: &Shoe, middle: P3, c: &Cut| {
+            let bars = s.cast(self.place.lay.bars[0]);
+            if !bars.is_empty() {
+                let world = |b: CastBar| CastBar {
+                    line: b.line.iter().map(|p| tenth(axes.world(*p))).collect(),
+                    ..b
+                };
+                out.push(Set {
+                    at: whole(axes.world(middle)),
+                    kind: SetKind::Plate,
+                    size_mm: s.long.max(s.wide),
+                    deep_mm: None,
+                    bars: bars.into_iter().map(world).collect(),
+                });
             }
-            for [x, y] in s.stud_places() {
-                put(axes.world(add(middle, [x, y, 0.0])), SetKind::Stud, s.d);
-            }
+            let deep = rules().steel.studs.deep_mm;
+            let half = c.made.b_mm * f64::from(c.made.n) / 2.0;
+            let studs = self.studs_of(s, axes, middle, c.kind, half).into_iter();
+            out.extend(studs.map(|p| stud(axes.world(p), s.d, deep)));
         };
         for c in self.cuts {
             let Some(n) = c.stick else { continue };
@@ -2280,18 +2403,19 @@ impl Details<'_> {
                     let k = x.stops.iter().position(|s| *s == Stop::Plate).unwrap_or(0);
                     let at = net.joints[x.nodes[k]].map(|v| v.round() as i64);
                     if let Some(s) = self.shoe(JointKind::HipFoot, None) {
-                        on(Axes { at, turn }, &s, [self.place.hip_shift(), 0.0, 0.0]);
+                        let middle = [self.place.hip_shift(), 0.0, 0.0];
+                        on(Axes { at, turn }, &s, middle, c);
                     }
                 }
                 PartKind::Post => {
                     let at = net.joints[x.nodes[0]];
                     let along = self.beam_at(at).is_none_or(|u| u.along_x);
-                    if let Some(s) = Shoe::of(self.place.foot(c.askew()), false) {
+                    if let Some(s) = Shoe::of(self.place.foot(c.askew()), Stands::Post) {
                         let axes = Axes {
                             at: at.map(|v| v.round() as i64),
                             turn: if along { 0 } else { 90 },
                         };
-                        on(axes, &s, [0.0; 3]);
+                        on(axes, &s, [0.0; 3], c);
                     }
                 }
                 PartKind::Rafter | PartKind::Jack | PartKind::Edge if !self.timber() => {
@@ -2305,9 +2429,10 @@ impl Details<'_> {
                         let Some(s) = self.shoe(kind, None) else {
                             continue;
                         };
-                        let out = c.made.b_mm * f64::from(c.made.n) / 2.0 + s.behind();
+                        let out = s.aside(c.made.b_mm * f64::from(c.made.n) / 2.0);
                         let at = net.joints[x.nodes[k]].map(|v| v.round() as i64);
-                        on(Axes { at, turn }, &s, [0.0, back_of(&c.member) * out, 0.0]);
+                        let middle = [0.0, back_of(&c.member) * out, 0.0];
+                        on(Axes { at, turn }, &s, middle, c);
                     }
                 }
                 _ => {}
@@ -2332,8 +2457,23 @@ fn as_low(z: f64) -> i64 {
     (30 - z.floor() as i64).clamp(DOWN_MM, MOST_MM)
 }
 
+/// What stands on a shoe.
+#[derive(Clone, Copy)]
+enum Stands {
+    /// A rafter of steel on such a beam; how thick the thickest of them is, and where the bars in
+    /// the corners of the beams are that go their way.
+    Rafter(Beam, (f64, [f64; 2])),
+    Post,
+    Hip,
+}
+
 /// A steel shoe by its numbers.
 struct Shoe {
+    /// Its studs are in two rows beside a hip, else at the ends of its plate.
+    beside: bool,
+    /// Those of a rafter are on both sides of it, not all behind it, and these so much farther
+    /// from it than they have to be.
+    astride: Option<f64>,
     n: u32,
     d: f64,
     long: f64,
@@ -2345,18 +2485,29 @@ struct Shoe {
     bolts: u32,
     bolt: f64,
     high: f64,
+    /// Between its studs along the plate: at its ends, one behind another, or, under a rafter, as
+    /// far apart as the bars of the beam leave them room.
+    apart: f64,
     bars: Option<(u32, f64, f64)>,
 }
 
 impl Shoe {
-    /// As it is told; `rafter`: under one of steel.
-    fn of(held: &[Fix], rafter: bool) -> Option<Shoe> {
-        let front = |high: f64| {
-            if rafter && high > RIB_FROM_MM {
-                RIB_FRONT_MM
-            } else {
-                0.0
+    /// As it is told, under `what`.
+    fn of(held: &[Fix], what: Stands) -> Option<Shoe> {
+        let beside = matches!(what, Stands::Hip);
+        let row = |n: u32, d: f64| match what {
+            Stands::Rafter(beam, _) => Row::of(n, d, beam),
+            _ => None,
+        };
+        let both = |n: u32, d: f64, wide: f64| match what {
+            Stands::Rafter(_, (thick, across)) if row(n, d).is_some_and(|r| r.astride) => {
+                Some(wide - astride(thick, d, across))
             }
+            _ => None,
+        };
+        let front = |n: u32, d: f64, high: f64| match row(n, d) {
+            Some(r) if high > RIB_FROM_MM && !r.astride => RIB_FRONT_MM,
+            _ => 0.0,
         };
         held.iter().find_map(|f| match *f {
             Fix::Shoe {
@@ -2370,16 +2521,23 @@ impl Shoe {
                 bolt_mm,
                 high_mm,
             } => Some(Shoe {
+                beside,
+                astride: both(n, d_mm, wide_mm),
                 n,
                 d: d_mm,
                 long: long_mm,
-                wide: wide_mm - front(high_mm),
-                front: front(high_mm),
+                wide: wide_mm - front(n, d_mm, high_mm),
+                front: front(n, d_mm, high_mm),
                 t: t_mm,
                 side: side_mm,
                 bolts,
                 bolt: bolt_mm,
                 high: high_mm,
+                apart: match what {
+                    Stands::Rafter(..) => 2.0 * row(n, d_mm).map_or(0.0, |r| r.off),
+                    Stands::Post => long_mm - 2.0 * STUD_EDGE_MM,
+                    Stands::Hip => (long_mm - HIP_ENDS_MM) / f64::from((n / 2).max(2) - 1),
+                },
                 bars: None,
             }),
             Fix::Embedded {
@@ -2394,6 +2552,8 @@ impl Shoe {
                 bolt_mm,
                 high_mm,
             } => Some(Shoe {
+                beside,
+                astride: None,
                 n: 0,
                 d: 0.0,
                 long: long_mm,
@@ -2404,54 +2564,121 @@ impl Shoe {
                 bolts,
                 bolt: bolt_mm,
                 high: high_mm,
+                apart: 0.0,
                 bars: Some((n, d_mm, bar_mm)),
             }),
             _ => None,
         })
     }
 
-    /// How far behind a steel rafter the middle of its plate is: its nearer studs have room for
-    /// their nuts beside the plate the rafter is welded to.
-    fn behind(&self) -> f64 {
-        let rows = if self.n > 2 {
-            self.wide / 2.0 - STUD_EDGE_MM
-        } else {
-            0.0
+    /// How far from the axis of a steel rafter the middle of its plate is, on the side of its back:
+    /// the studs behind it have room for their nuts beside the plate the rafter is welded to, and
+    /// those on both sides of it are as far from that as from the rafter, half of which is `half`.
+    fn aside(&self, half: f64) -> f64 {
+        match self.astride {
+            Some(wider) => (self.side + wider) / 2.0,
+            None => half + self.side + STUD_OUT_MM,
+        }
+    }
+
+    /// The bars welded to its plate from below, from the corner of the walls and with X along the
+    /// hip: half of them along each of the two beams that meet there, with their own at `bars`. They go down past
+    /// the bars in the corners of both, and along the one between those, under the ends of its
+    /// stirrups.
+    fn cast(&self, bars: [f64; 2]) -> Vec<CastBar> {
+        const UNDER_HOOKS_MM: f64 = 100.0;
+        const APART: f64 = 1.4;
+        /// Where thick stirrups hold the bars in the corners farther in, those lapped with them
+        /// are so much nearer.
+        const CLEAR_MM: f64 = 5.0;
+        let Some((n, d_mm, long)) = self.bars else {
+            return Vec::new();
         };
-        self.side + STUD_OUT_MM + rows
+        let [near, far] = corners(bars, d_mm);
+        let bar = |i: u32| {
+            let side = if i.is_multiple_of(2) { 1.0 } else { -1.0 };
+            // How far along its beam it goes down, and beside the axis of that.
+            let beside = (near - CLEAR_MM).min(APART * d_mm).floor();
+            let along = far.ceil() + 1.0;
+            let beside = if i / 2 == 0 { beside } else { -beside };
+            let [x, y] = [along + beside, along - beside].map(|v| v * FRAC_1_SQRT_2);
+            let from = [x, side * y, -self.t];
+            let bend = add(from, [0.0, 0.0, -UNDER_HOOKS_MM]);
+            let way = [FRAC_1_SQRT_2, side * FRAC_1_SQRT_2, 0.0];
+            let line = vec![from, bend, add(bend, scale(way, long))];
+            CastBar { d_mm, line }
+        };
+        (0..n).map(bar).collect()
     }
 
     /// Where its studs stand from the middle of its plate: at both of its ends, or on both of
     /// its sides one behind another.
     fn stud_places(&self) -> Vec<[f64; 2]> {
-        if self.n == 0 {
-            return Vec::new();
+        let (side, rows) = (self.wide / 2.0 - STUD_EDGE_MM, self.n / 2);
+        let along = |rows: u32, i: u32| {
+            (f64::from(i) - f64::from(rows.saturating_sub(1)) / 2.0) * self.apart
+        };
+        if self.beside {
+            let two = |i: u32| [[along(rows, i), -side], [along(rows, i), side]];
+            return (0..rows).flat_map(two).collect();
         }
-        // The plate of a post is longer along its beam than wide, that of a hip the other way.
-        if self.long > self.wide {
-            let x = self.long / 2.0 - STUD_EDGE_MM;
-            let y = if self.n > 2 {
-                self.wide / 2.0 - STUD_EDGE_MM
-            } else {
-                0.0
-            };
-            let mut out = vec![[-x, -y], [x, y]];
-            if self.n > 2 {
-                out.extend([[-x, y], [x, -y]]);
+        match self.n {
+            0 => Vec::new(),
+            2 if self.astride.is_some() => vec![[0.0, -side], [0.0, side]],
+            2 => vec![[along(2, 0), 0.0], [along(2, 1), 0.0]],
+            _ => {
+                let [x, y] = [along(2, 1), side];
+                vec![[-x, -y], [x, y], [-x, y], [x, -y]]
             }
-            return out;
         }
-        let y = self.wide / 2.0 - STUD_EDGE_MM;
-        let step = 5.0 * self.d + 20.0;
-        let each = self.n / 2;
-        let of = |i: u32| (f64::from(i) - f64::from(each - 1) / 2.0) * step;
-        (0..each).flat_map(|i| [[of(i), -y], [of(i), y]]).collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The studs of a shoe with a plate of 260 x 140 mm: two or four of a post at its ends, and
+    /// all of a hip in two rows beside it, six as well (PR 5.4).
+    #[test]
+    fn every_stud_of_a_shoe_has_its_place() {
+        let of = |n: u32, what: Stands| {
+            let held = [Fix::Shoe {
+                n,
+                d_mm: 12.0,
+                long_mm: 260.0,
+                wide_mm: 140.0,
+                t_mm: 8.0,
+                side_mm: 6.0,
+                bolts: 2,
+                bolt_mm: 12.0,
+                high_mm: 100.0,
+            }];
+            let mut all = Shoe::of(&held, what).unwrap().stud_places();
+            all.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+            all
+        };
+        assert_eq!(of(2, Stands::Post), [[-100.0, 0.0], [100.0, 0.0]]);
+        let four = [
+            [-100.0, -40.0],
+            [-100.0, 40.0],
+            [100.0, -40.0],
+            [100.0, 40.0],
+        ];
+        assert_eq!(of(4, Stands::Post), four);
+        // Between the bars of its beam, 40 mm from the axis.
+        let own = (50.0, [38.0, 66.5]);
+        let rafter = of(2, Stands::Rafter((300.0, [57.0, 92.0]), own));
+        assert_eq!(rafter, [[-40.0, 0.0], [40.0, 0.0]]);
+        // 260 mm are 80 for its ends and 180 for the rows.
+        for (n, rows) in [(4u32, vec![-90.0, 90.0]), (6, vec![-90.0, 0.0, 90.0])] {
+            let want: Vec<[f64; 2]> = rows
+                .iter()
+                .flat_map(|x| [[*x, -40.0], [*x, 40.0]])
+                .collect();
+            assert_eq!(of(n, Stands::Hip), want);
+        }
+    }
 
     #[test]
     fn the_nails_of_an_angle_keep_their_distances() {

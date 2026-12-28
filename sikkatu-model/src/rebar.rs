@@ -141,6 +141,11 @@ pub enum Role {
     FlankRing,
     Flank,
     FlankHook,
+    /// Of a post under the landing of a stair (PR 5.4), and the stirrups round these.
+    Post,
+    PostTie,
+    /// Round such a post in the ledge of a grade beam, and into the beam.
+    Ledge,
 }
 
 impl Role {
@@ -150,12 +155,13 @@ impl Role {
         let (kind, numbers) = match self {
             Role::Column | Role::Top | Role::Basket | Role::Flight => (0, 1000),
             Role::ColumnTie | Role::Bottom | Role::BasketRing | Role::FlightAcross => (1, 1000),
-            Role::OverSupport => (2, 1000),
-            Role::InSpan => (3, 1000),
+            Role::OverSupport | Role::Post => (2, 1000),
+            Role::InSpan | Role::PostTie => (3, 1000),
             Role::Tie => (4, 1000),
             Role::FlankRing => (5, 1000),
             Role::Flank => (6, 1000),
             Role::FlankHook => (7, 1000),
+            Role::Ledge => (8, 1000),
             Role::NetBottom => (0, 10_000),
             Role::NetTop => (1, 10_000),
             Role::MoreBottom => (2, 10_000),

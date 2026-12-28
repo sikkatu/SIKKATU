@@ -20,7 +20,7 @@ use sikkatu_norms::ends::Ends;
 use sikkatu_norms::weights::{weights, G};
 
 use crate::cages::Laid;
-use crate::design::{area, broken, over, places, texts, Judge, APART};
+use crate::design::{area, broken, over, places, texts, Judge, Loads, APART};
 
 /// A slab or a raft of the project.
 struct Slab<'a> {
@@ -512,7 +512,7 @@ fn punched(p: &Pushes, h0: f64, rbt: f64, edges: [[f64; 2]; 2]) -> f64 {
     worst
 }
 
-fn pushes(j: &Judge, forces: &Forces, ends: &Ends, raft: &str) -> Vec<Pushes> {
+fn pushes(j: &Judge, (forces, ends, roof): Loads, raft: &str) -> Vec<Pushes> {
     let mut out = Vec::new();
     let frame = &j.model.structure;
     let Some(r) = frame.footings.iter().find(|f| f.id.as_str() == raft) else {
@@ -536,7 +536,7 @@ fn pushes(j: &Judge, forces: &Forces, ends: &Ends, raft: &str) -> Vec<Pushes> {
         let Some(bar) = bar.filter(|_| c.bottom_z_mm.0 <= r.top_z_mm.0) else {
             continue;
         };
-        let foot = places(bar, ends);
+        let foot = places(bar, ends, roof);
         let Some(acts) = foot.strength.first() else {
             continue;
         };
@@ -673,7 +673,7 @@ pub(crate) fn laid(
 }
 
 /// The nets of a floor, a flat roof or a raft against the rules for bars and the forces.
-fn plate(j: &Judge, p: &PlateBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
+fn plate(j: &Judge, p: &PlateBars, loads: Option<Loads>) -> Vec<Issue> {
     let t = texts();
     let mut out = Vec::new();
     let frame = &j.model.structure;
@@ -728,12 +728,14 @@ fn plate(j: &Judge, p: &PlateBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issu
                 out.push(broken(id, "cover", &t.cover, has, needs));
             }
         }
-        let Some((f, ends)) = forces else { continue };
+        let Some((f, ends, roof)) = loads else {
+            continue;
+        };
         let Some(s) = f.slabs.iter().find(|s| s.id == id) else {
             continue;
         };
         let presses = match p.raft {
-            true => pushes(j, f, ends, id),
+            true => pushes(j, (f, ends, roof), id),
             false => Vec::new(),
         };
         let worst = bending(&nets, s, ends, &presses);
@@ -863,12 +865,12 @@ fn flight(j: &Judge, f: &FlightBars, ends: &Ends) -> Vec<Issue> {
 }
 
 /// All the slabs, the raft and the flights of a house.
-pub(crate) fn slabs(j: &Judge, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
+pub(crate) fn slabs(j: &Judge, loads: Option<Loads>) -> Vec<Issue> {
     let mut out = Vec::new();
     for p in &j.design.plates {
-        out.extend(plate(j, p, forces));
+        out.extend(plate(j, p, loads));
     }
-    if let Some((_, ends)) = forces {
+    if let Some((_, ends, _)) = loads {
         for f in &j.design.flights {
             out.extend(flight(j, f, ends));
         }

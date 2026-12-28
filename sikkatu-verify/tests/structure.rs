@@ -146,7 +146,8 @@ fn a_beam_may_hang_from_its_column() {
     assert_eq!(named(&p, Code::LoadPathBroken), ["bem-9", "bem-17"]);
 }
 
-/// Beams that lie only on one another lie on nothing.
+/// Beams that lie only on one another lie on nothing: all of them hang in the air with what is on
+/// them (PR 5.4), and that is told once.
 #[test]
 fn a_ring_of_beams_lies_on_nothing() {
     let mut p = house_a();
@@ -156,8 +157,10 @@ fn a_ring_of_beams_lies_on_nothing() {
     let keep = ["bem-1", "bem-4", "bem-10", "bem-12"];
     p.structure.beams.retain(|b| keep.contains(&b.id.as_str()));
     p.structure.slabs.retain(|s| s.id.as_str() == "slb-1");
-    let ids = named(&p, Code::LoadPathBroken);
-    assert_eq!(ids, keep);
+    assert_eq!(named(&p, Code::LoadPathBroken), Vec::<String>::new());
+    let ids = named(&p, Code::ElementFloating);
+    // The stair has lost the floor it goes up to.
+    assert_eq!(ids, [keep.as_slice(), &["slb-1", "str-1"]].concat());
 }
 
 /// A slab lies on beams along two of its sides, or on three columns; a narrow strip may
@@ -189,7 +192,8 @@ fn the_heights_count() {
     let mut p = house_a();
     // The roof beam bem-18 raised to 6700 over the heads of its columns at 6200.
     beam(&mut p, "bem-18").top_z_mm = Some(Mm(6700));
-    assert_eq!(named(&p, Code::LoadPathBroken), ["bem-18"]);
+    assert_eq!(named(&p, Code::LoadPathBroken), Vec::<String>::new());
+    assert_eq!(named(&p, Code::ElementFloating), ["bem-18"]);
     for c in &mut p.structure.columns[..2] {
         c.top_z_mm = Mm(6700);
     }

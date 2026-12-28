@@ -11,7 +11,7 @@
 //! planes of a roof) and the spatial structure get keys of their own words.
 
 use sikkatu_model::facade::{skins, Skin};
-use sikkatu_model::rafters::{PartKind, RoofFrame};
+use sikkatu_model::rafters::{Made, PartKind, RoofFrame};
 use sikkatu_model::things::{places, Placed};
 use sikkatu_model::walls::LayerOf;
 use sikkatu_model::{
@@ -337,6 +337,21 @@ pub fn member_type(kind: PartKind) -> &'static str {
         PartKind::Brace => "BRACE",
         PartKind::Plate => "PLATE",
     }
+}
+
+/// What a member of steel is made of, by its name in the shops: channels of one size may have
+/// walls of another thickness, which the body of the member does not tell. `C100x50x20x2.3`, two
+/// of them toe to toe `2 x C100x50x20x2.3`, a strap `40x3`. None of timber: its sides say it all.
+pub fn profile(made: &Made) -> Option<String> {
+    let own = match made.name.as_deref()? {
+        "glued" => return None,
+        "flat" | "strap" => format!("{}x{}", made.b_mm, made.h_mm),
+        name => name.to_string(),
+    };
+    Some(match made.n {
+        1 => own,
+        n => format!("{n} x {own}"),
+    })
 }
 
 /// The class of a footing: a raft is the floor of the lowest storey on the ground and

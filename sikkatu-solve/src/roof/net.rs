@@ -405,13 +405,14 @@ pub fn under_ridge(s: &Shape, step: f64, plan: &Plan) -> Vec<(f64, f64)> {
         let at = |i: usize| lo + (hi - lo) * i as f64 / bays.max(1) as f64;
         all.extend((0..=bays).map(|i| (at(i), u.top)));
     }
-    // No post goes up from a beam that crosses under a higher one along the ridge.
-    let under_other = |u: &Under| {
-        let mut along = beams_under(s, r, true, direct);
-        along.any(|a| a.top > u.top + 1.0 && a.lo <= u.pos && u.pos <= a.hi)
-    };
-    let across = beams_under(s, r, false, plan.direct).filter(|u| !under_other(u));
+    let across = beams_under(s, r, false, plan.direct);
     all.extend(across.map(|u| (u.pos, u.top)));
+    // No post goes up from a beam where a higher one lies along the ridge.
+    let under_other = |(at, top): &(f64, f64)| {
+        let mut along = beams_under(s, r, true, direct);
+        along.any(|a| a.top > top + 1.0 && a.lo <= *at && *at <= a.hi)
+    };
+    all.retain(|p| !under_other(p));
     let mut out: Vec<(f64, f64)> = Vec::new();
     for (at, top) in all {
         match out.iter_mut().find(|o| (o.0 - at).abs() < NEAR_MM) {
@@ -1657,6 +1658,7 @@ impl Net {
 
 #[cfg(test)]
 mod tests {
+    use super::super::shape::Keep;
     use super::*;
 
     #[test]
@@ -1672,5 +1674,69 @@ mod tests {
         let at = [0.0, 5_000.0, 10_000.0];
         assert!(cut_on_posts(&at, &[Stop::Post; 3], 4_000.0).is_empty());
         assert_eq!(cut_on_posts(&at, &[Stop::Post; 3], 5_600.0), [1]);
+    }
+
+    /// A gable of steel over a house 9.6 m long, with a concrete beam right under its ridge all
+    /// along and a lower one below half of it, between the columns at 4.8 and 9.6 m: posts go up
+    /// from the higher one alone, and none through it (PR 5.4).
+    #[test]
+    fn posts_of_a_ridge_stand_on_the_higher_beam() {
+        let slope = |foot: f64, inwards: f64| Face {
+            along_x: true,
+            foot,
+            inwards,
+            from: 0.0,
+            to: 9_600.0,
+            deep: 4_500.0,
+            hips: false,
+            eaves: 500.0,
+            rake: 500.0,
+            z: 6_400.0,
+            tan: 0.466,
+            band: None,
+            deg: 25.0,
+            band_deg: 25.0,
+            planes: [0, 0],
+            keep: Keep::default(),
+        };
+        let beam = |lo: f64, top: f64| Under {
+            along_x: true,
+            pos: 4_500.0,
+            lo,
+            hi: 9_600.0,
+            top,
+            wide: 200.0,
+            high: 400.0,
+            bars: [38.0, 66.5],
+        };
+        let mut s = Shape {
+            faces: vec![slope(0.0, 1.0), slope(9_000.0, -1.0)],
+            kind: RoofKind::Gable,
+            around: [0.0, 0.0, 9_600.0, 9_000.0],
+            under: vec![beam(4_800.0, 6_400.0), beam(0.0, 8_420.0)],
+            columns: Vec::new(),
+            floor: 0.0,
+            at_ridge: UnderRidge::default(),
+        };
+        let plan = Plan {
+            lines: Vec::new(),
+            hips: Vec::new(),
+            direct: 200.0,
+            ridge_posts: Vec::new(),
+            hip_clear: 0.0,
+            whole: None,
+            spacing: 1_000.0,
+            least_jack: 0.0,
+            post_step: 2_400.0,
+            gives: rules().gives(RafterKind::Steel),
+        };
+        let high: Vec<(f64, f64)> = [150.0, 2_475.0, 4_800.0, 7_125.0, 9_450.0]
+            .map(|at| (at, 8_420.0))
+            .into();
+        assert_eq!(under_ridge(&s, 2_400.0, &plan), high);
+        // Without the higher one they stand on the lower.
+        s.under.pop();
+        let low = [4_950.0, 7_200.0, 9_450.0].map(|at| (at, 6_400.0));
+        assert_eq!(under_ridge(&s, 2_400.0, &plan), low);
     }
 }

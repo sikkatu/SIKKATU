@@ -1,0 +1,4 @@
+[
+  {"op": "add", "path": "/struct/slabs/-", "value": {"id": "slb-7", "level": "lvl-2", "kind": "roof", "contour": [[3500, 4500], [5500, 4500], [5500, 7100], [3500, 7100]], "thickness_mm": 120, "span_type": "two_way", "holes": [], "material": "mat-1", "origin": {"op": 1, "rule": "external"}}},
+  {"op": "replace", "path": "/meta/next_id/slb", "value": 8}
+]

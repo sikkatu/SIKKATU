@@ -331,6 +331,203 @@ fn a_narrow_strip_beside_a_stair_has_its_bars() {
     }
 }
 
+/// The outside walls of `house-a` are panels of a factory: the landing of its stair stands on two
+/// posts on ledges of the grade beam (PR 5.4). The check that shares no code with what chose and
+/// laid their bars finds nothing, and finds every one of the ways to spoil them.
+#[test]
+fn a_landing_stands_on_posts_with_their_bars() {
+    let root = xtask::workspace_root();
+    let panels = |p: &mut Project| {
+        let of = p
+            .lib
+            .materials
+            .iter_mut()
+            .find(|m| m.id.as_str() == "mat-3");
+        of.unwrap().kind = sikkatu_model::MaterialKind::Panel;
+    };
+    let p = xtask::solve::loaded_as(&root, "house-a", panels).unwrap();
+    let all = designed_of(p, "house-a").unwrap();
+    let of = all.design.flights[0].posts.as_ref().unwrap();
+    assert_eq!((of.side_mm, of.ledges), (200, 2));
+    // 10.2 kN of people come to the edge of the landing and 27 of concrete, half of it to a post,
+    // and 1.5 the post weighs itself; with 1.2 and 1.1 to them.
+    assert!((22.0..26.0).contains(&of.kn.0), "{of:?}");
+    assert!(
+        of.used.0 < 0.5 && of.edge_used.0 < 1.0 && of.ledge_used.0 < 0.5,
+        "{of:?}"
+    );
+    let own = (&all.p, &all.design, &all.forces);
+    type Whole<'a> = (&'a Project, &'a Design, &'a sikkatu_model::results::Forces);
+    let found = |(p, design, forces): Whole, r: &Rebar| -> Vec<(String, String)> {
+        let beside = Beside {
+            design: Some(design),
+            rebar: Some(r),
+            forces: Some(forces),
+            ..Beside::default()
+        };
+        let found = verify_in(p, Some(Scope::Design), beside).unwrap().issues;
+        let one = |i: &sikkatu_model::Issue| {
+            let data = i.data.as_ref().unwrap();
+            let word = data.get("check").or(data.get("rule"));
+            (
+                i.ids[0].to_string(),
+                word.unwrap().as_str().unwrap().to_string(),
+            )
+        };
+        found.iter().map(one).collect()
+    };
+    let r = &all.rebar;
+    assert_eq!(found(own, r), []);
+    let has = |of: Whole, r: &Rebar, id: &str, word: &str| {
+        let all = found(of, r);
+        let is = all.iter().any(|(i, w)| i == id && w == word);
+        assert!(is, "{id} {word} is not in {all:?}");
+    };
+    let sets = |role: Role| {
+        let all = r.sets.iter().enumerate();
+        all.filter(move |(_, s)| s.role == role).map(|(i, _)| i)
+    };
+    let with = |role: Role, change: &dyn Fn(&mut BarSet)| {
+        let mut out = r.clone();
+        change(&mut out.sets[sets(role).next().unwrap()]);
+        out
+    };
+    // One of the two bars of a post is left out, and all of them end under the landing.
+    let less = with(Role::Post, &|s| s.places_mm.truncate(1));
+    has(own, &less, "str-1", "missing");
+    let mut low = r.clone();
+    for i in sets(Role::Post) {
+        low.sets[i].at_mm[2].0 -= 250.0;
+    }
+    has(own, &low, "str-1", "missing");
+    // Two of three stirrups are left out.
+    let fewer = |s: &mut BarSet| {
+        let every = s.places_mm.iter().step_by(3);
+        s.places_mm = every.copied().collect();
+    };
+    has(own, &with(Role::PostTie, &fewer), "str-1", "step");
+    // The bars along the edge of the landing: those across all of it are too few there. And those
+    // round a post in its ledge.
+    let none = |s: &mut BarSet| s.places_mm.clear();
+    let mut bare = r.clone();
+    for i in sets(Role::Edge) {
+        if r.sets[i].part() == "str-1" {
+            none(&mut bare.sets[i]);
+        }
+    }
+    has(own, &bare, "str-1", "strength");
+    has(own, &with(Role::Ledge, &none), "ftg-28", "missing");
+    // Thin bars in the posts and along the edge; and twenty times as many people on the stair.
+    let mut thin = r.clone();
+    for role in [Role::Post, Role::Edge] {
+        for i in sets(role) {
+            let pos = thin.sets[i].pos as usize;
+            thin.positions[pos - 1].d_mm = 6;
+        }
+    }
+    has(own, &thin, "str-1", "thin");
+    let mut heavy = all.p.clone();
+    for l in heavy.loads.cases.iter_mut().flat_map(|c| &mut c.loads) {
+        if let sikkatu_model::Load::Point { from, kn, .. } = l {
+            if from.as_deref() == Some("str-1") {
+                kn.0 *= 20.0;
+            }
+        }
+    }
+    let norms = sikkatu_norms::package(heavy.meta.norm_package.as_str()).unwrap();
+    let forces = sikkatu_solve::analyse(&heavy, norms).unwrap().forces;
+    let mut design = all.design.clone();
+    design.scheme_hash = sikkatu_model::results::scheme_hash(&heavy, norms.hash()).unwrap();
+    let mut bars = r.clone();
+    bars.design = sikkatu_model::content_hash(&design).unwrap();
+    let heavy = (&heavy, &design, &forces);
+    has(heavy, &bars, "str-1", "strength");
+    has(heavy, &bars, "str-1", "shear");
+    has(heavy, &bars, "ftg-28", "strength");
+}
+
+/// The bars of `house-a` under the frame of its roof (PR 5.4), whose feet on the outer walls push
+/// out with 8 kN each as those of rafters that lean do: those that were chosen for it are enough
+/// and no stud meets a bar. Those chosen without the roof are not enough for it, and stirrups moved
+/// into a stud are found.
+#[test]
+fn bars_hold_what_the_roof_brings() {
+    let root = xtask::workspace_root();
+    let (p, mut frame) = xtask::rafters::framed(&root, "steel").unwrap();
+    let p = xtask::solve::with_loads(p, "house-a").unwrap();
+    // Its weight does it, so it is there with every other load.
+    for (foot, f) in frame.feet.iter().zip(&mut frame.brings.cases[0]) {
+        f[1] += match foot.at[1] {
+            4000 => -8.0,
+            11_200 => 8.0,
+            _ => 0.0,
+        };
+    }
+    let norms = sikkatu_norms::package(p.meta.norm_package.as_str()).unwrap();
+    let forces = sikkatu_solve::analyse(&p, norms).unwrap().forces;
+    let brought = sikkatu_solve::brought(&p, norms, &frame, &forces);
+    let brought = brought.unwrap().unwrap();
+    let hash = sikkatu_model::results::scheme_hash(&p, norms.hash()).unwrap();
+    let made = |roof: Option<sikkatu_design::Over>| {
+        let asks = sikkatu_design::Asks {
+            forces: &forces,
+            analysis: "solve-1",
+            scheme_hash: &hash,
+            roof,
+        };
+        sikkatu_design::reinforce(&p, asks, norms, None).unwrap()
+    };
+    let over = sikkatu_design::Over {
+        frame: &frame,
+        brought: &brought,
+    };
+    let ((plain, _), (held, bars)) = (made(None), made(Some(over)));
+    let found = |d: &Design, r: Option<&Rebar>| -> Vec<(String, String)> {
+        let beside = Beside {
+            design: Some(d),
+            rebar: r,
+            forces: Some(&forces),
+            brought: Some(&brought),
+            rafters: Some(&frame),
+            ..Beside::default()
+        };
+        let found = verify_in(&p, Some(Scope::Design), beside).unwrap().issues;
+        let one = |i: &sikkatu_model::Issue| {
+            let data = i.data.as_ref();
+            let word = data.and_then(|d| d.get("check").or(d.get("rule")));
+            let word = word.and_then(|w| w.as_str()).unwrap_or(i.code.as_str());
+            let id = i.ids.first().map(|i| i.to_string());
+            (id.unwrap_or_default(), word.to_string())
+        };
+        found.iter().map(one).collect()
+    };
+    assert_eq!(found(&held, Some(&bars)), []);
+    // It says which roof it is for: the one without it is for another house.
+    let stale = [(String::new(), "stale-design".to_string())];
+    assert_eq!(found(&plain, None), stale);
+    let mut without = plain;
+    without.roof.clone_from(&held.roof);
+    let weak = found(&without, None);
+    assert!(weak.iter().any(|(_, w)| w == "strength"), "{weak:?}");
+    // The bars at the top of the beams, and their stirrups, are moved aside until one meets a stud.
+    for (role, along) in [(Role::Top, false), (Role::Tie, true)] {
+        let mut meets = Vec::new();
+        for by in [10.0, 20.0, 30.0, 40.0, 50.0, 60.0] {
+            let mut moved = bars.clone();
+            for s in moved.sets.iter_mut().filter(|s| s.role == role) {
+                let way = match along {
+                    true => [s.along[0].0, s.along[1].0],
+                    false => [s.x[1].0, s.x[0].0],
+                };
+                (0..2).for_each(|k| s.at_mm[k].0 += by * way[k]);
+            }
+            meets.extend(found(&held, Some(&moved)));
+        }
+        let studs = meets.iter().filter(|(_, w)| w == "stud").count();
+        assert!(studs > 0, "{role:?}: {meets:?}");
+    }
+}
+
 /// What the piles of a cap bring to the frame when they stand aside: the foot of its column is
 /// turned by no more than the load by its distance, the beams beside it take a part of that, and
 /// all the piles gone one way bring as many roots more as there are of them.
@@ -339,7 +536,7 @@ fn a_cap_turns_the_frame() {
     let all = designed(&xtask::workspace_root(), "house-a").unwrap();
     let (p, forces) = (all.p, all.forces);
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str()).unwrap();
-    let acts = Acts::new(&p, &forces, norms).unwrap();
+    let acts = Acts::new(&p, &forces, norms, None).unwrap();
     let caps = caps(&p, &forces, &acts.ends, |_| Ok("B25")).unwrap();
     assert_eq!(caps.len(), 12);
     // The most a place of a part gets, in the plane along X and along Y.
@@ -454,6 +651,20 @@ fn the_rules_of_the_bars_hold() {
             used.extend([l.top_d_mm, l.bottom_d_mm]);
             used.extend(more.iter().map(|m| m.d_mm));
             assert_eq!(l.supports.len(), l.spans.len() + 1);
+            // Two bars go on over every column, at the bottom and at the top: no less of the steel
+            // of a span than a quarter and of that over a support than a sixth, by which a beam
+            // hangs on when what is under it is lost (ACI 318, 9.7.7; PR 5.4).
+            let steel = |n: u32, d: i64| f64::from(n) * (d * d) as f64;
+            let part = |d: i64, more: Option<sikkatu_model::design::MoreBars>| {
+                let two = steel(2, d);
+                two / (two + more.map_or(0.0, |m| steel(m.n, m.d_mm)))
+            };
+            for s in &l.spans {
+                assert!(part(l.bottom_d_mm, s.more) >= 0.25, "{name}: {}", s.id);
+            }
+            for s in &l.supports {
+                assert!(part(l.top_d_mm, s.more) >= 1.0 / 6.0, "{name}: {s:?}");
+            }
             for s in &l.spans {
                 let faces = s.top.iter().chain([&s.bottom]).flatten();
                 let fits =

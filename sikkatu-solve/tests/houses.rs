@@ -237,3 +237,52 @@ fn a_house_that_does_not_fit_says_why() {
     });
     assert!(matches!(soft, Some(Unfit::Loose(_))), "{soft:?}");
 }
+
+/// What stands beside the axis of a beam turns it (PR 5.4): a post of 30 kN with its middle 200 mm
+/// beside a grade beam along X, and one 150 mm beside a beam along Y, twist them by 6 and by
+/// 4.5 kNm, and do all else that they would do on the axis.
+#[test]
+fn a_post_beside_the_axis_of_a_beam_turns_it() {
+    let norms = package("sp-ru").unwrap();
+    let with = |on: &str, at: [i64; 2]| {
+        let p = house_a(|p| {
+            p.loads.cases[0].loads.push(sikkatu_model::Load::Point {
+                on: on.to_string(),
+                what: sikkatu_model::LoadWhat::Stair,
+                from: None,
+                at: sikkatu_model::Xy(Mm(at[0]), Mm(at[1])),
+                kn: Real(30.0),
+            });
+        });
+        let forces = analyse(&p, norms).unwrap().forces;
+        let case = &p.loads.cases[0].id;
+        let row = forces.rows.iter().position(|r| &r.case == case).unwrap();
+        let bar = forces.bars.into_iter().find(|b| b.id == on).unwrap();
+        (bar, row)
+    };
+    for (on, axis, beside, turns, k) in [
+        ("ftg-28", [7500, 11_200], [7500, 11_000], 6.0, 0),
+        ("ftg-17", [9600, 5800], [9750, 5800], 4.5, 1),
+    ] {
+        let ((a, row), (b, _)) = (with(on, axis), with(on, beside));
+        let apart = |x: &Vec<Vec<Real>>, y: &Vec<Vec<Real>>| -> Vec<f64> {
+            x[row].iter().zip(&y[row]).map(|(x, y)| y.0 - x.0).collect()
+        };
+        let t = apart(&a.t, &b.t);
+        let last = t.len() - 1;
+        let jump = (t[last] - t[0]).abs();
+        assert!((jump - turns).abs() < 0.02, "{on}: {t:?}");
+        // Both ends hold a part of it, and it jumps only next to the post.
+        assert!(t[0] * t[last] < 0.0, "{on}: {t:?}");
+        let post = (axis[k] - [6000, 4000][k]) as f64;
+        for (v, x) in t.iter().zip(&a.at_mm) {
+            let end = if x.0 < post { t[0] } else { t[last] };
+            let far = (x.0 - post).abs() > 600.0;
+            assert!(!far || (v - end).abs() < 0.02, "{on}: {t:?}");
+        }
+        let bent = apart(&a.my, &b.my)
+            .iter()
+            .fold(0.0f64, |m, v| m.max(v.abs()));
+        assert!(bent < 0.1 * turns, "{on}: {bent}");
+    }
+}

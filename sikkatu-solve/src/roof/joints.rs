@@ -20,7 +20,7 @@ use crate::statics::Shift;
 /// The forces at a joint under one combination, N and N mm: what presses its members together
 /// or on what is under them, what pulls them apart, what moves one along the other; `up` is what
 /// holds the member up, below zero where it is held down. With the share of the strength of
-/// timber that is left then.
+/// timber that is left then, and, of a steel rafter, how far from its axis its back is.
 #[derive(Clone, Copy, Debug, Default)]
 struct Load {
     press: f64,
@@ -29,6 +29,7 @@ struct Load {
     up: f64,
     m: f64,
     share: f64,
+    back: f64,
 }
 
 impl Load {
@@ -205,6 +206,83 @@ pub fn cap_reach(d: f64, two: bool) -> f64 {
     let apart = if two { along(d) } else { along(d) / 2.0 };
     apart + CAP_END_MM
 }
+/// How far from the axis of a concrete beam what stands `d` thick in it goes down past the bars
+/// `bars` in its corners ([`super::shape::bars_of`]): nearer than the first of these or farther than
+/// the second.
+pub fn corners([near, far]: [f64; 2], d: f64) -> [f64; 2] {
+    [near - d / 2.0, far + d / 2.0]
+}
+
+/// Whether a stud `d` thick goes down past those bars `off` from the axis of the beam.
+pub fn past_corner(off: f64, bars: [f64; 2], d: f64) -> bool {
+    let [near, far] = corners(bars, d);
+    off.abs() <= near || off.abs() >= far
+}
+
+/// How far from the axis of a beam the two studs `d` thick of a rafter stand, one on each side: no
+/// farther than they have to be from each other, about five of their thicknesses, between the bars
+/// in its corners, or outside of them where these are close to each other.
+pub fn rafter_studs(d: f64, bars: [f64; 2]) -> f64 {
+    const APART: f64 = 4.7;
+    let [near, far] = corners(bars, d);
+    match near >= APART / 2.0 * d {
+        true => near.min(2.5 * d + 10.0),
+        false => far.ceil(),
+    }
+}
+
+/// A concrete beam under the rafters: how wide it is, and where the bars in its corners are.
+pub type Beam = (f64, [f64; 2]);
+
+/// Where the studs of a steel rafter stand on the plate of its shoe.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Row {
+    /// How far from the axis of the beam, on both sides of it.
+    pub off: f64,
+    /// On both sides of the rafter, else all of them behind its back.
+    pub astride: bool,
+}
+
+impl Row {
+    /// How `n` of them `d` thick stand on such a beam: two behind the rafter, on both sides of the
+    /// axis of the beam where they are well inside the concrete there, else one on each side of
+    /// the rafter, both on that axis; four on both sides of both. There may be no room for them.
+    pub fn of(n: u32, d: f64, (wide, bars): Beam) -> Option<Row> {
+        let off = rafter_studs(d, bars);
+        let inside = off <= wide / 2.0 - COVER_MM;
+        match (n, inside) {
+            (2, _) => Some(Row {
+                off: if inside { off } else { 0.0 },
+                astride: !inside,
+            }),
+            (4, true) => Some(Row { off, astride: true }),
+            _ => None,
+        }
+    }
+}
+
+/// How wide the plate of a steel rafter so `thick` is with studs `d` thick on both its sides:
+/// behind it they have room for their nuts beside the plate the rafter is welded to, and on both
+/// sides they go down past the bars of a beam that lies right under it, the same way, with those in
+/// its corners at `across`.
+pub fn astride(thick: f64, d: f64, across: [f64; 2]) -> f64 {
+    let side = rules().steel.foot.side_mm;
+    let [_, far] = corners(across, d);
+    let from = (thick / 2.0 + STUD_OUT_MM).max(far);
+    up(2.0 * (from + side / 2.0 + STUD_EDGE_MM), 10.0)
+}
+
+/// From the middle of a stud to the side of the concrete, at the least.
+const COVER_MM: f64 = 45.0;
+
+/// How long the plate under a hip is with `n` studs beside it, `step` apart along it.
+fn hip_long(n: u32, step: f64) -> f64 {
+    let rows = f64::from(n / 2 - 1) * step;
+    up((rows + HIP_ENDS_MM).max(160.0), 10.0)
+}
+
+/// How much longer the plate under a hip is than the row of its studs.
+pub const HIP_ENDS_MM: f64 = 2.0 * STUD_EDGE_MM + 20.0;
 /// Between the side of a shoe and the middle of a stud, and from there to the edge of its plate.
 pub const STUD_OUT_MM: f64 = 28.0;
 pub const STUD_EDGE_MM: f64 = 30.0;
@@ -212,6 +290,8 @@ pub const STUD_EDGE_MM: f64 = 30.0;
 /// under the rafter, and its shoe is so much wider there.
 pub const RIB_FROM_MM: f64 = 100.0;
 pub const RIB_FRONT_MM: f64 = 40.0;
+/// The plate on which the studs stand in one line behind a steel rafter.
+const BEHIND_MM: f64 = 130.0;
 
 /// How far covers may reach from the middle of a joint: beside what the member rests on, if they
 /// are clear of the cut it lies on a purlin with, and clear of the purlin itself.
@@ -1101,6 +1181,41 @@ impl Joints<'_> {
         one(fix, used.max(crush(long)))
     }
 
+    /// The concrete beams that cross each other under these posts.
+    fn crossed(&self, posts: &[usize]) -> Vec<Crossed> {
+        /// As far from a post as its studs may come to be, and half of the widest beam.
+        const NEAR_MM: f64 = 350.0;
+        let net = self.z.net;
+        let mut out: Vec<Crossed> = Vec::new();
+        for n in posts {
+            let p = net.joints[net.sticks[*n].nodes[0]];
+            // The beams along X, or those along Y, whose axes are so near to it.
+            let here = |x: bool, near: f64| {
+                let all = self.z.shape.under.iter().filter(move |u| u.along_x == x);
+                all.filter_map(move |u| {
+                    let (across, along) = if x { (p[1], p[0]) } else { (p[0], p[1]) };
+                    let on = along >= u.lo - 1.0 && along <= u.hi + 1.0;
+                    let off = u.pos - across;
+                    (on && off.abs() <= near).then_some(Crossed { off, bars: u.bars })
+                })
+            };
+            for x in [true, false] {
+                if here(x, 1.0).next().is_some() {
+                    out.extend(here(!x, NEAR_MM));
+                }
+            }
+        }
+        let key = |c: &Crossed| [c.off, c.bars[0], c.bars[1]];
+        out.sort_by(|a, b| {
+            let pairs = key(a).into_iter().zip(key(b));
+            pairs.fold(std::cmp::Ordering::Equal, |o, (a, b)| {
+                o.then(a.total_cmp(&b))
+            })
+        });
+        out.dedup();
+        out
+    }
+
     /// How wide the narrowest concrete beam under these posts is.
     fn beam_under(&self, posts: &[usize]) -> f64 {
         let net = self.z.net;
@@ -1213,10 +1328,16 @@ impl Joints<'_> {
             let all = f64::from(n) * area;
             let long = s.long(n, d);
             let arm = long / 2.0;
-            let turns = (l.shear * s.seat(long) - l.press * arm * 0.8).max(0.0);
-            // Half of the studs are on the side that comes up.
-            let pull = l.pull + 2.0 * turns / (1.6 * arm);
-            pull / (all * a.pull_mpa) + l.shear / (all * a.cut_mpa)
+            let turns = (l.shear * s.seat([long, s.wide(n, d)]) - l.press * arm * 0.8).max(0.0);
+            // Half of the studs are on the side that comes up; the plate is pressed at the other.
+            let up = match s.row(n, d) {
+                Some(r) if r.off > 0.0 => 2.0 * turns / (0.8 * arm + r.off),
+                // All of them are in the middle.
+                Some(_) => turns / (0.8 * arm),
+                None => 2.0 * turns / (1.6 * arm),
+            };
+            let [cut, pull] = s.uneven(n, d, l.back);
+            (l.pull * pull + up) / (all * a.pull_mpa) + l.shear * cut / (all * a.cut_mpa)
         };
         let ((n, k), used) = first(&options, loads, used)?;
         Some(((n, a.made[k][0]), used))
@@ -1226,11 +1347,10 @@ impl Joints<'_> {
     fn shoe(&self, loads: &[Load], counts: &[u32], s: Stand) -> Done {
         let foot = &rules().steel.foot;
         let ((n, d_mm), used) = self.studs(loads, counts, &s)?;
-        let long = s.long(n, d_mm);
+        let base = [s.long(n, d_mm), s.wide(n, d_mm)];
         let mut used = used;
         let (mut bolts, mut bolt_mm) = (0, 0.0);
         if self.timber() {
-            let base = [long, s.wide(n)];
             let room = |n: u32, d: f64| s.room_for(n, d, base);
             let ((n, d), u) = self.bolts(loads, s.size, &room, &|l| s.grain(l))?;
             (bolts, bolt_mm) = (n, d);
@@ -1239,13 +1359,13 @@ impl Joints<'_> {
         let fix = Fix::Shoe {
             n,
             d_mm,
-            long_mm: long,
-            wide_mm: s.wide(n),
+            long_mm: base[0],
+            wide_mm: base[1],
             t_mm: foot.thick_mm,
             side_mm: foot.side_mm,
             bolts,
             bolt_mm,
-            high_mm: s.seat(long).round(),
+            high_mm: s.seat(base).round(),
         };
         one(fix, used)
     }
@@ -1255,17 +1375,18 @@ impl Joints<'_> {
     fn embedded(&self, loads: &[Load], s: Stand) -> Done {
         let (e, foot) = (&rules().steel.embedded, &rules().steel.foot);
         let one_way = f64::from(e.bars) / 2.0;
-        let long = s.long(4, 16.0);
+        // Without studs it is no wider than what stands on it.
+        let base = [s.long(4, 16.0), s.across()];
         let used = |d: f64, l: &Load| {
             let bars = one_way * d * d * core::f64::consts::FRAC_PI_4 * e.mpa;
-            let arm = long / 2.0;
-            let turns = (l.shear * s.seat(long) - l.press * arm * 0.8).max(0.0);
+            let arm = base[0] / 2.0;
+            let turns = (l.shear * s.seat(base) - l.press * arm * 0.8).max(0.0);
             (l.shear / 2f64.sqrt() + l.pull + 2.0 * turns / (1.6 * arm)) / bars
         };
         let (d, mut used) = first(&e.bars_mm, loads, used)?;
         let (mut bolts, mut bolt_mm) = (0, 0.0);
         if self.timber() {
-            let room = |n: u32, d: f64| s.room_for(n, d, [long, s.wide(4)]);
+            let room = |n: u32, d: f64| s.room_for(n, d, base);
             let ((n, d), u) = self.bolts(loads, s.size, &room, &|l| s.grain(l))?;
             (bolts, bolt_mm) = (n, d);
             used = used.max(u);
@@ -1274,13 +1395,13 @@ impl Joints<'_> {
             n: e.bars,
             d_mm: d,
             bar_mm: up(e.long_d * d, 50.0),
-            long_mm: long,
-            wide_mm: s.wide(4),
+            long_mm: base[0],
+            wide_mm: base[1],
             t_mm: foot.thick_mm,
             side_mm: foot.side_mm,
             bolts,
             bolt_mm,
-            high_mm: s.seat(long).round(),
+            high_mm: s.seat(base).round(),
         };
         one(fix, used)
     }
@@ -1776,11 +1897,19 @@ impl Joints<'_> {
             if feet.is_empty() {
                 continue;
             }
-            let loads = self.all(feet.len(), |i, of| of.foot(feet[i].0, feet[i].1));
+            let side = |n: usize| self.z.of(self.s, n).side;
+            let loads = self.all(feet.len(), |i, of| Load {
+                back: side(feet[i].0) / 2.0,
+                ..of.foot(feet[i].0, feet[i].1)
+            });
             if !self.timber() {
-                let rafter = &self.s.sections[&PartKind::Rafter];
-                let stand = Stand::rafter(rafter.side, self.lay.lift);
-                let done = self.shoe(&loads, &[2, 4], stand);
+                let on = usize::from(kind == JointKind::Beam);
+                let beam = (self.lay.narrow[on], self.lay.bars[on]);
+                // A wider plate, where that is not enough.
+                let done = [0.0, 30.0, 60.0].iter().find_map(|wider| {
+                    let stand = Stand::rafter(self.lay, beam, *wider);
+                    self.shoe(&loads, &[2, 4], stand)
+                });
                 put(&mut out, kind, None, &loads, feet.len(), done)?;
                 continue;
             }
@@ -1910,7 +2039,8 @@ impl Joints<'_> {
             let post = self.s.sections.get(&PartKind::Post);
             let done = post.filter(|_| !own.is_empty()).and_then(|p| {
                 let beam = askew.then(|| self.beam_under(&own));
-                self.shoe(&loads, &[2, 4], Stand::post(p, beam))
+                let crossed = self.crossed(&own);
+                self.shoe(&loads, &[2, 4], Stand::post(p, beam, &crossed))
             });
             let of = askew.then_some((PartKind::Hip, None));
             put(&mut out, JointKind::PostFoot, of, &loads, own.len(), done)?;
@@ -2110,6 +2240,13 @@ pub struct Stand<'a> {
     size: f64,
     /// Of a post: how wide the plate under it is.
     wide: f64,
+    /// Of a rafter: the beam it stands on, and how much wider than it has to be the plate is with
+    /// studs on both its sides, those behind it so much farther from it: the middle of them is
+    /// nearer to its upright plate then.
+    beam: Option<Beam>,
+    wider: f64,
+    /// Of a rafter: where the bars in the corners of the beams are that go its way.
+    across: [f64; 2],
     under: Under,
     room: f64,
     high: f64,
@@ -2117,6 +2254,16 @@ pub struct Stand<'a> {
     hip: Option<(&'a Lay, f64)>,
     /// So far from the corner along it the plates on its sides may go.
     clear: f64,
+    /// Of a post: the beams that cross the one it stands on there.
+    crossed: &'a [Crossed],
+}
+
+/// A concrete beam that crosses the one a post stands on: how far from the post its axis is, and
+/// where from that the bars in its corners are.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Crossed {
+    off: f64,
+    bars: [f64; 2],
 }
 
 /// What stands on a shoe.
@@ -2126,7 +2273,7 @@ enum Under {
     Hip,
     /// In one line with it, on both sides along the beam.
     Post,
-    /// Behind it, one farther up it than the other.
+    /// Behind it, one farther up it than the other, or on both sides of it ([`Row`]).
     Rafter,
 }
 
@@ -2136,29 +2283,37 @@ impl<'a> Stand<'a> {
             clear,
             size: side,
             wide: 0.0,
+            beam: None,
+            wider: 0.0,
+            across: [0.0; 2],
             under: Under::Hip,
             room: side + 2.0 * rules().steel.foot.side_mm,
             high: 0.0,
             hip: Some((lay, tan)),
+            crossed: &[],
         }
     }
 
     /// Of steel: on one upright plate.
-    fn rafter(side: f64, high: f64) -> Stand<'a> {
+    fn rafter(lay: &Lay, beam: Beam, wider: f64) -> Stand<'a> {
         Stand {
-            size: side,
+            size: lay.thick,
             wide: 0.0,
+            beam: Some(beam),
+            wider,
+            across: lay.across,
             under: Under::Rafter,
             room: 0.0,
-            high,
+            high: lay.lift,
             hip: None,
             clear: f64::MAX,
+            crossed: &[],
         }
     }
 
     /// A post square to its beam, or, under a hip, turned by half of a right angle to it: that
     /// beam is so wide.
-    fn post(p: &Profile, askew: Option<f64>) -> Stand<'a> {
+    fn post(p: &Profile, askew: Option<f64>, crossed: &'a [Crossed]) -> Stand<'a> {
         let long = p.high + 2.0 * rules().steel.foot.side_mm;
         let slanted = (long + p.side) / SQRT_2;
         let least = p.side.max(150.0);
@@ -2166,6 +2321,9 @@ impl<'a> Stand<'a> {
             size: p.side,
             // All that stands on it has room there both ways, as far as the beam goes.
             wide: askew.map_or(least, |beam| slanted.min(beam).max(least)),
+            beam: None,
+            wider: 0.0,
+            across: [0.0; 2],
             under: Under::Post,
             room: if askew.is_some() {
                 long.max(slanted)
@@ -2175,6 +2333,7 @@ impl<'a> Stand<'a> {
             high: rules().steel.foot.thick_mm,
             hip: None,
             clear: f64::MAX,
+            crossed,
         }
     }
 
@@ -2203,10 +2362,10 @@ impl<'a> Stand<'a> {
         }
     }
 
-    /// The seat over the concrete, on a plate so long.
-    fn seat(&self, long: f64) -> f64 {
+    /// The seat over the concrete, on a plate so long and so wide.
+    fn seat(&self, [long, wide]: [f64; 2]) -> f64 {
         match self.hip {
-            Some((lay, tan)) => lay.hip_seat(tan, lay.hip_shift(long, self.wide(2))),
+            Some((lay, tan)) => lay.hip_seat(tan, lay.hip_shift(long, wide)),
             None => self.high,
         }
     }
@@ -2219,50 +2378,147 @@ impl<'a> Stand<'a> {
     fn long(&self, n: u32, d: f64) -> f64 {
         let step = 5.0 * d + 20.0;
         match self.under {
-            Under::Hip => {
-                let rows = f64::from(n / 2 - 1) * step;
-                up((rows + 2.0 * STUD_EDGE_MM + 20.0).max(160.0), 10.0)
+            Under::Hip => hip_long(n, self.hip_plate(n, d)[0]),
+            Under::Post => {
+                // Its studs go down past the bars of the beams that cross under it.
+                let clear = |long: &f64| {
+                    let at = long / 2.0 - STUD_EDGE_MM;
+                    self.crossed.iter().all(|c| {
+                        let past = |v: f64| past_corner(v - c.off, c.bars, d);
+                        past(at) && past(-at)
+                    })
+                };
+                let mut longer = (0..10).map(|i| self.across() + 10.0 * f64::from(i));
+                longer.find(clear).unwrap_or(self.across())
             }
-            Under::Post => self.across(),
-            Under::Rafter => up((step + 2.0 * STUD_EDGE_MM).max(160.0), 10.0),
+            Under::Rafter => {
+                let apart = self.row(n, d).map_or(0.0, |r| 2.0 * r.off);
+                up((step.max(apart) + 2.0 * STUD_EDGE_MM).max(160.0), 10.0)
+            }
         }
     }
 
-    fn wide(&self, n: u32) -> f64 {
+    /// The plate across the line of `n` studs, or across the hip they are beside of.
+    fn wide(&self, n: u32, d: f64) -> f64 {
         match self.under {
-            Under::Hip => self.across(),
+            Under::Hip => self.hip_plate(n, d)[1],
             Under::Post => up(self.wide, 10.0),
+            Under::Rafter if self.row(n, d).is_some_and(|r| r.astride) => {
+                astride(self.size, d, self.across) + self.wider
+            }
             Under::Rafter => {
                 let front = if self.high > RIB_FROM_MM {
                     RIB_FRONT_MM
                 } else {
                     0.0
                 };
-                // Two lines of studs behind it, or one.
-                front + if n > 2 { 190.0 } else { 130.0 }
+                front + BEHIND_MM
             }
         }
+    }
+
+    /// Where the studs of a rafter stand.
+    fn row(&self, n: u32, d: f64) -> Option<Row> {
+        self.beam.and_then(|b| Row::of(n, d, b))
+    }
+
+    /// How much more than its own part of what shears the shoe and of what pulls it up the stud
+    /// takes that takes the most: the upright plate of a rafter is beside the middle of its studs,
+    /// so that what pushes it outwards turns the shoe about them, and what pulls it up tips the
+    /// shoe over the edge behind them. `back` is how far from the axis of the rafter that plate is.
+    fn uneven(&self, n: u32, d: f64, back: f64) -> [f64; 2] {
+        let Some(r) = self.row(n, d) else {
+            return [1.0, 1.0];
+        };
+        if !r.astride {
+            let e = rules().steel.foot.side_mm / 2.0 + STUD_OUT_MM;
+            return [
+                (1.0 + (e / r.off) * (e / r.off)).sqrt(),
+                1.0 + e / (0.8 * BEHIND_MM / 2.0),
+            ];
+        }
+        let y = self.wide(n, d) / 2.0 - STUD_EDGE_MM;
+        let e = (back - self.wider / 2.0).abs();
+        let all = r.off * r.off + y * y;
+        let (along, across) = (1.0 + e * y / all, e * r.off / all);
+        [(along * along + across * across).sqrt(), 1.0 + e / y]
     }
 
     /// Whether every one of so many studs is well inside the concrete: those of a hip stand over
     /// two beams that meet at a corner.
     fn studs_fit(&self, n: u32, d: f64) -> bool {
-        const COVER_MM: f64 = 45.0;
         let Some((lay, _)) = self.hip else {
-            return true;
+            return self.beam.is_none() || self.row(n, d).is_some();
         };
-        let (long, wide) = (self.long(n, d), self.wide(n));
-        let shift = lay.hip_shift(long, wide);
-        let step = 5.0 * d + 20.0;
-        let y = wide / 2.0 - STUD_EDGE_MM;
-        (0..n / 2).all(|i| {
-            let x = shift + (f64::from(i) - f64::from(n / 2 - 1) / 2.0) * step;
-            // From the corner along both beams: on one of them it is beside its axis.
-            let k = core::f64::consts::FRAC_1_SQRT_2;
-            let off = ((x - y) * k).abs().min(((x + y) * k).abs());
-            off <= lay.concrete / 2.0 - COVER_MM
+        let mut all = self.hip_studs(n, self.hip_plate(n, d));
+        // On one of the two beams it is beside its axis.
+        all.all(|p| {
+            let [a, b] = on_beams(p);
+            a.min(b) <= lay.concrete / 2.0 - COVER_MM
         })
     }
+
+    /// How far apart along a hip the studs beside it are, and how wide its plate is: so that they
+    /// go down past the bars of the two beams that meet there ([`hip_stud`]).
+    fn hip_plate(&self, n: u32, d: f64) -> [f64; 2] {
+        let step = 5.0 * d + 20.0;
+        let usual = [step, self.across()];
+        let Some((lay, _)) = self.hip else {
+            return usual;
+        };
+        let clear = |plate: &[f64; 2]| {
+            let mut all = self.hip_studs(n, *plate);
+            all.all(|p| hip_stud(p, lay.concrete, lay.bars[0], d).is_some())
+        };
+        let wider = (0..6).map(|i| usual[1] + 10.0 * f64::from(i));
+        let mut all = wider.flat_map(|w| [0.0, 10.0, 20.0].map(|by| [step - by, w]));
+        all.find(clear).unwrap_or(usual)
+    }
+
+    /// The studs at one side of a hip, so far apart along it and on a plate so wide: from the
+    /// corner of the walls along the hip, and across it.
+    fn hip_studs(&self, n: u32, [step, wide]: [f64; 2]) -> impl Iterator<Item = [f64; 2]> {
+        let shift = |lay: &Lay| lay.hip_shift(hip_long(n, step), wide);
+        let shift = self.hip.map_or(0.0, |(lay, _)| shift(lay));
+        let y = wide / 2.0 - STUD_EDGE_MM;
+        (0..n / 2).map(move |i| {
+            let x = shift + (f64::from(i) - f64::from(n / 2 - 1) / 2.0) * step;
+            [x, y]
+        })
+    }
+}
+
+/// How far a place beside a hip is from the axes of the two beams that meet under it.
+fn on_beams([x, y]: [f64; 2]) -> [f64; 2] {
+    let k = core::f64::consts::FRAC_1_SQRT_2;
+    [((x - y) * k).abs(), ((x + y) * k).abs()]
+}
+
+/// The nearest place to that of a stud `d` thick beside a hip where it goes down past the bars in
+/// the corners of the two beams that meet there, so `wide` and with those at `bars`; none where its
+/// plate does not let it go so far. Places are from the corner of the walls along the hip, and
+/// across it.
+pub fn hip_stud([x, y]: [f64; 2], wide: f64, bars: [f64; 2], d: f64) -> Option<[f64; 2]> {
+    /// How far along the hip it may go, nearer to it, beside whose plate it needs room for its nut,
+    /// and farther from it, towards the edge of its own plate.
+    const ALONG_MM: i32 = 15;
+    const NEARER_MM: i32 = 10;
+    const FARTHER_MM: i32 = 6;
+    let [near, far] = corners(bars, d);
+    // Beyond the side of a beam there are none of its bars.
+    let past = |v: f64| v <= near || v >= far.min(wide / 2.0);
+    let mut best: Option<(i32, [f64; 2])> = None;
+    for u in -ALONG_MM..=ALONG_MM {
+        for v in -FARTHER_MM..=NEARER_MM {
+            let to = [x + f64::from(u), y - y.signum() * f64::from(v)];
+            let by = u * u + v * v;
+            let nearer = best.is_none_or(|b| by < b.0);
+            if nearer && on_beams(to).into_iter().all(past) {
+                best = Some((by, to));
+            }
+        }
+    }
+    best.map(|b| b.1)
 }
 
 /// One combination, one way of holding.
@@ -2388,5 +2644,117 @@ mod tests {
         // Along the grain the wood takes 4.4 kN.
         let b = bolt(16.0, 50.0, Wood::of(1.0, [0.0, 1.0]));
         assert!((b - 4_400.0).abs() < 1.0, "{b}");
+    }
+
+    /// The bars in the corners of a beam of 200 mm are 38 to 66.5 mm from its axis: a stud of 12
+    /// mm goes down nearer than 32 or farther than 72.5 (PR 5.4).
+    #[test]
+    fn studs_go_down_beside_the_bars_in_corners() {
+        let bars = [38.0, 66.5];
+        assert_eq!(corners(bars, 12.0), [32.0, 72.5]);
+        for (off, free) in [
+            (0.0, true),
+            (-32.0, true),
+            (33.0, false),
+            (-72.0, false),
+            (73.0, true),
+        ] {
+            assert_eq!(past_corner(off, bars, 12.0), free, "{off}");
+        }
+        // Two studs of a rafter: between the bars, no farther than 40 mm from the axis; where the
+        // bars leave them no room there, outside of them.
+        assert_eq!(rafter_studs(12.0, bars), 32.0);
+        assert_eq!(rafter_studs(12.0, [57.0, 92.0]), 40.0);
+        assert_eq!(rafter_studs(12.0, [20.0, 40.4]), 47.0);
+    }
+
+    /// Two studs of a rafter stand behind it, on both sides of the axis of the beam, where that
+    /// leaves them 45 mm to its sides, else one on each side of the rafter on that axis; four on
+    /// both sides of both (PR 5.4).
+    #[test]
+    fn where_the_studs_of_a_rafter_stand() {
+        let (narrow, wide) = ((200.0, [38.0, 66.5]), (300.0, [57.0, 92.0]));
+        let row = |off: f64, astride: bool| Some(Row { off, astride });
+        assert_eq!(Row::of(2, 12.0, narrow), row(32.0, false));
+        assert_eq!(Row::of(4, 12.0, narrow), row(32.0, true));
+        // 77 mm from the axis a stud of 20 mm would be in the concrete over the stirrups.
+        assert_eq!(Row::of(2, 20.0, narrow), row(0.0, true));
+        assert_eq!(Row::of(4, 20.0, narrow), None);
+        assert_eq!(Row::of(2, 20.0, wide), row(47.0, false));
+        assert_eq!(Row::of(2, 20.0, (300.0, [50.0, 92.0])), row(102.0, false));
+        assert_eq!(Row::of(6, 12.0, narrow), None);
+        // A channel of 50 mm: 25 + 28 mm beside it there are the bars of a beam that goes its way.
+        assert_eq!(astride(50.0, 12.0, [38.0, 66.5]), 220.0);
+        assert_eq!(astride(50.0, 12.0, [20.0, 40.0]), 180.0);
+        assert_eq!(astride(100.0, 12.0, [38.0, 66.5]), 230.0);
+    }
+
+    /// The plate a rafter is welded to is beside the middle of its studs. Two of them 31 mm behind
+    /// it and 64 mm apart: what pushes the rafter turns the shoe about their middle, so that each
+    /// takes sqrt(0.5 x 0.5 + (31 / 64) x (31 / 64)) of it, and what pulls it up tips the shoe
+    /// over the edge of its plate. Four of them 32 and 80 mm from their middle, with the plate 25
+    /// mm from that: the farthest takes a quarter and 25 x 80 / (4 x 7424) of the push along it.
+    #[test]
+    fn a_rafter_beside_the_middle_of_its_studs() {
+        let stand = Stand {
+            size: 50.0,
+            wide: 0.0,
+            beam: Some((200.0, [38.0, 66.5])),
+            wider: 0.0,
+            across: [38.0, 66.5],
+            under: Under::Rafter,
+            room: 0.0,
+            high: 35.0,
+            hip: None,
+            clear: f64::MAX,
+            crossed: &[],
+        };
+        let near = |a: [f64; 2], b: [f64; 2]| {
+            let ok = a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-3);
+            assert!(ok, "{a:?} {b:?}");
+        };
+        near(stand.uneven(2, 12.0, 25.0), [1.392, 1.596]);
+        near(stand.uneven(4, 12.0, 25.0), [1.274, 1.313]);
+        // With a plate wider by 50 mm, all of that behind the rafter, it is over their middle.
+        let wider = Stand {
+            wider: 50.0,
+            ..stand
+        };
+        near(wider.uneven(4, 12.0, 25.0), [1.0, 1.0]);
+    }
+
+    /// A stud beside a hip is over both beams that meet there: along the hip and across it at once
+    /// it comes between the bars of the one and of the other, or beyond the side of a beam.
+    #[test]
+    fn studs_of_a_hip_pass_the_bars_of_two_beams() {
+        let (wide, bars) = (200.0, [38.0, 66.5]);
+        let free = |p: [f64; 2]| {
+            let k = core::f64::consts::FRAC_1_SQRT_2;
+            let of = [((p[0] - p[1]) * k).abs(), ((p[0] + p[1]) * k).abs()];
+            let past = |v: &f64| *v <= 32.0 || *v >= 72.5;
+            of.iter().all(past)
+        };
+        // Where one is free it stays: 42 mm across the hip and none along it are 30 mm from both.
+        assert_eq!(hip_stud([0.0, 42.0], wide, bars, 12.0), Some([0.0, 42.0]));
+        // 50 mm are 35 mm from both: it comes 5 mm nearer.
+        assert_eq!(hip_stud([0.0, 50.0], wide, bars, 12.0), Some([0.0, 45.0]));
+        assert_eq!(hip_stud([0.0, -50.0], wide, bars, 12.0), Some([0.0, -45.0]));
+        // Anywhere beside a hip: no farther than it may be moved, and free there; or there is
+        // no place near it.
+        let mut found = 0;
+        for x in -60..=60 {
+            for y in 45..=90 {
+                let at = [f64::from(x), f64::from(y)];
+                let to = hip_stud(at, wide, bars, 12.0);
+                if let Some(to) = to {
+                    found += 1;
+                    assert!(free(to), "{at:?} {to:?}");
+                    assert!((to[0] - at[0]).abs() <= 15.0);
+                    assert!((-6.0..=10.0).contains(&(at[1] - to[1])), "{at:?} {to:?}");
+                }
+                assert!(to.is_some() || !free(at), "{at:?}");
+            }
+        }
+        assert!(found > 1000, "{found}");
     }
 }

@@ -406,7 +406,7 @@
         "los pilotes: se revisó su concreto dentro del terreno; sus varillas, el izaje y el hincado son cosa del fabricante",
         "los nudos de vigas y columnas: se revisó que las varillas pasen unas junto a otras y que el concreto sujete sus extremos; el cortante en el concreto del nudo mismo no se calcula",
         "dos errores en la obra al mismo tiempo en una columna o viga",
-        "el empuje de los cabrios: las vigas superiores de la casa se eligen sin él"
+        "el empuje de los cabrios, si el techo (roof.run) no se calculó antes de elegir el acero"
       ],
       "struct": [
         "el efecto de grupo y el asentamiento de un grupo de pilotes",
@@ -421,7 +421,7 @@
         "la losa como diafragma: fuerzas en su plano por viento y sismo",
         "los coeficientes de forma de viento para una planta en L: se toma el rectángulo circunscrito",
         "la succión del viento en la cubierta misma: lo que sujeta sus láminas o tejas a los listones se toma del fabricante",
-        "la torsión de los elementos",
+        "la torsión de las columnas",
         "las revisiones tridimensionales de nudos, dados de pilotes y la losa",
         "viento y sismo: las cargas todavía no tienen esos casos",
         "la nieve acumulada según los esquemas del anexo B de SP 20: junto al muro de una parte más alta de la casa la nieve se toma con margen",
@@ -605,6 +605,15 @@
     "cap": "D",
     "pile": "P"
   },
+  "contact_check": {
+    "length": "{has} mm; se necesitan al menos {needs} mm",
+    "pile_place": "el pilote no está bajo su dado {cap}",
+    "pile_list": "el dado {cap} y el pilote no se nombran entre sí",
+    "pile_column": "la columna para la que se hincó el pilote no está sobre {cap}",
+    "stair_through": "la escalera {stair} atraviesa la losa y la losa no tiene hueco para ella",
+    "stair_beside": "la losa tiene un hueco para la escalera {stair} y la escalera no pasa por él",
+    "opening": "el vano se sale de los extremos de su muro {wall}"
+  },
   "design_check": {
     "strength": "la flexión y la compresión usan el {pct} % de su resistencia",
     "shear": "la fuerza cortante usa el {pct} % de su resistencia",
@@ -625,6 +634,7 @@
     "list": "la lista de varillas no cuadra: {has} en lugar de {needs}",
     "bend": "una varilla está doblada alrededor de {has} mm y se necesitan {needs} mm",
     "through": "una varilla entra {has} mm en la varilla {other}",
+    "stud": "una varilla entra {has} mm en un perno o un ancla del techo en {at}",
     "short": "sus varillas, hasta donde el concreto las ancla, toman el {has} % de lo que se les pide",
     "lap": "dos varillas se traslapan {has} mm y se necesitan {needs} mm",
     "missing": "hay {has} varillas colocadas y se necesitan {needs}",
@@ -817,7 +827,7 @@
       "straps": "Contraventeos: {strap} en cruz sobre los cabios, bajo los listones, del muro a la cumbrera. Tensarlos. Doblar los extremos sobre el costado del cabio y clavarlos: clavos {nail}, {ends} en cada extremo y {each} más en cada cabio bajo el fleje. Abajo clavar el fleje también al durmiente.",
       "flats": "Contraventeos: {strap} en cruz sobre los cabios, bajo los listones, del muro a la cumbrera. Soldarlos a cada cabio por ambos lados; en los extremos, soldadura de {long}, cateto {ends}.",
       "sets": "Colocar los espárragos y las placas ahogadas según la planta {sheet} antes de colar el concreto y fijarlos a la cimbra: después ya no se pueden mover.",
-      "missing": "En el cálculo del techo aún no entran los sismos ni la tensión de las trabes por el empuje de los cabrios. Construir con estos planos cuando ya estén incluidos.",
+      "missing": "En el cálculo del techo aún no entran los sismos. Construir con estos planos cuando ya estén incluidos.",
       "open": "En las limatesas, ángulos de 135° sin nervio. Si no se venden, abrir ángulos rectos sin nervio del mismo espesor."
     },
     "told": {

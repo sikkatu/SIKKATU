@@ -18,6 +18,7 @@ use acadrust::entities::{
 };
 use acadrust::tables::{AppId, BlockRecord, DimStyle, Layer, LineType, LineTypeElement, TextStyle};
 use acadrust::types::{Color, DxfVersion, LineWeight, Vector2, Vector3};
+use acadrust::xdata::{ExtendedDataRecord, XDataValue};
 use acadrust::Handle;
 use serde::Deserialize;
 
@@ -257,6 +258,8 @@ pub struct Title {
     pub units: String,
 }
 
+/// The application of what the texts of a drawing say to programs.
+const APP: &str = "SKT";
 const LT_AXIS: &str = "SKT_DASHDOT";
 const LT_DASHED: &str = "SKT_DASHED";
 /// `$INSUNITS` of millimetres.
@@ -649,7 +652,7 @@ impl Paper {
             layer.handle = doc.allocate_handle();
             doc.layers.add(layer).map_err(|e| said(&e))?;
         }
-        let mut app = AppId::new("SKT");
+        let mut app = AppId::new(APP);
         app.handle = doc.allocate_handle();
         doc.app_ids.add(app).map_err(|e| said(&e))?;
         Ok(Paper {
@@ -776,6 +779,29 @@ impl Paper {
         if value.is_empty() {
             return;
         }
+        let t = self.letters(value, at, high, stand, turn, owner);
+        self.put(EntityType::Text(t), layer, Ink::Thin, owner);
+    }
+
+    /// The name of another sheet: with `sheet:<name>` in its XDATA of `SKT`, so that a program that
+    /// numbers the sheets of a set anew puts the number it gives to that one there.
+    pub fn sheet(&mut self, name: &str, at: P2, high: f64, stand: Stand) {
+        let mut t = self.letters(name, at, high, stand, 0.0, None);
+        let mut says = ExtendedDataRecord::new(APP);
+        says.add_value(XDataValue::String(format!("sheet:{name}")));
+        t.common.extended_data.add_record(says);
+        self.put(EntityType::Text(t), "TEXT", Ink::Thin, None);
+    }
+
+    fn letters(
+        &self,
+        value: &str,
+        at: P2,
+        high: f64,
+        stand: Stand,
+        turn: f64,
+        owner: Option<Handle>,
+    ) -> Text {
         let mut t = Text::with_value(value, v3(at)).with_height(r2(high * self.scale));
         t.style = style().font.style.clone();
         t.rotation = turn;
@@ -790,7 +816,7 @@ impl Paper {
             }
             t.alignment_point = Some(v3(at));
         }
-        self.put(EntityType::Text(t), layer, Ink::Thin, owner);
+        t
     }
 
     /// One line of text along the way `way`, its foot on it at `at`; read from below or from
@@ -1051,7 +1077,7 @@ impl Paper {
             "TEXT",
         );
         let under = shelf[1] - self.mm(high + 0.8);
-        self.text(sheet, [mid, under], high, Stand::Middle, "TEXT");
+        self.sheet(sheet, [mid, under], high, Stand::Middle);
     }
 
     /// One end of the line a cut goes along: a short thick line at `at` that goes on along

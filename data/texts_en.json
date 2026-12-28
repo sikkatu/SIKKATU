@@ -406,7 +406,7 @@
         "the piles: their concrete is checked in the ground; their bars, their lifting and driving are for the maker",
         "the joints of beams and columns: bars are checked to pass each other and to be held by the concrete at their ends; the shear in the concrete of a joint itself is not reckoned",
         "two mistakes on the site at once in one column or beam",
-        "the thrust of the rafters: the top beams of the house are chosen without it"
+        "the thrust of the rafters, where the roof (roof.run) was not worked out before the bars were chosen"
       ],
       "struct": [
         "the group effect and the settlement of a pile group",
@@ -421,7 +421,7 @@
         "the slab as a diaphragm: forces in its plane under wind and earthquake",
         "wind shape factors for an L-shaped plan: the circumscribed rectangle is taken",
         "the suction of the wind on the covering itself: what holds its sheets or tiles on the battens is taken from their manufacturer",
-        "torsion of members",
+        "torsion of columns",
         "three-dimensional checks of joints, pile caps and the slab",
         "wind and earthquake: the loads have no such cases yet",
         "snow drifts by the schemes of annex B of SP 20: at the wall of a higher part of the house the snow is taken with a margin",
@@ -605,6 +605,15 @@
     "cap": "PC",
     "pile": "P"
   },
+  "contact_check": {
+    "length": "{has} mm, and at least {needs} mm are needed",
+    "pile_place": "the pile is not under its cap {cap}",
+    "pile_list": "the cap {cap} and the pile do not name each other",
+    "pile_column": "the column the pile is driven for does not stand on {cap}",
+    "stair_through": "the stair {stair} goes through the slab, and the slab has no opening for it",
+    "stair_beside": "the slab has an opening for the stair {stair}, and the stair does not go through it",
+    "opening": "the opening goes past the ends of its wall {wall}"
+  },
   "design_check": {
     "strength": "bending and compression take {pct} % of its strength",
     "shear": "the shear force takes {pct} % of its strength",
@@ -625,6 +634,7 @@
     "list": "the list of bars does not add up: {has} instead of {needs}",
     "bend": "a bar is bent round {has} mm, and {needs} mm is needed",
     "through": "a bar goes {has} mm into the bar {other}",
+    "stud": "a bar goes {has} mm into a stud or an anchor of the roof at {at}",
     "short": "its bars, each as far as concrete holds it, take {has} % of what is asked for",
     "lap": "two bars are lapped for {has} mm, and {needs} mm is needed",
     "missing": "{has} bars are laid, and {needs} are needed",
@@ -817,7 +827,7 @@
       "straps": "Braces: {strap}, crosswise over the tops of the rafters, under the battens, from the wall to the ridge. Pull them tight. Lay the ends down the side of the rafter and nail them: {ends} nails {nail} at each end, {each} more into every rafter under the strap. At the bottom nail it to the plate too.",
       "flats": "Braces: {strap}, crosswise over the tops of the rafters, under the battens, from the wall to the ridge. Weld them to every rafter on both sides; at the ends a weld of {long}, leg {ends}.",
       "sets": "Set the studs and the cast-in plates by the plan {sheet} before the concrete is poured and fix them to the formwork: afterwards they cannot be moved.",
-      "missing": "Earthquakes and the pull of the rafters on the beams under them are not reckoned for the roof yet. Build by these sheets once they are.",
+      "missing": "Earthquakes are not reckoned for the roof yet. Build by these sheets once they are.",
       "open": "The angles at the hips are open to 135° and have no rib. Where nobody sells them, bend open plain ones without a rib, as thick as those."
     },
     "told": {

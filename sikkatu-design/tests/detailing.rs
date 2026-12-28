@@ -110,12 +110,15 @@ impl Beam {
             length: self.free + Beam::WIDTH,
             concrete: "B25",
             hung: Vec::new(),
+            flight: None,
         };
         let support = Support {
             crossed: None,
             busy: false,
+            bare: false,
             width: Beam::WIDTH,
             posts: None,
+            studs: Default::default(),
         };
         Line {
             spans: self.runs.iter().map(span).collect(),
@@ -124,6 +127,7 @@ impl Beam {
             over: self.over,
             beside: self.over,
             row: 50.0,
+            lap: None,
         }
     }
 }
@@ -200,6 +204,8 @@ fn detailing_hand_cases() {
         let beam = Beam::new(sides, 3000.0, over, |_| kn * 1e3, |_| 0.0);
         let line = beam.line();
         let ask = Asked {
+            corners: [12; 2],
+            beside: 50.0,
             a: over + tie.d + d as f64 / 2.0,
             hold: f64::INFINITY,
             times: 1.0,
@@ -261,6 +267,14 @@ fn detailing_hand_cases() {
     // shear force before the place counts: longer than by hand, by no more than these.
     let long = more.reach - of("/expected/x_cut_mm");
     assert!((0.0..=220.0).contains(&long), "{} mm: {set}", more.reach);
+    // Where a line that ends over the same support has no way down among them there are to be
+    // none, and only thicker ones in the corners are enough (PR 5.4).
+    let mut bare = beam.line();
+    bare.supports[1].bare = true;
+    let top = |d: i64| judge.top(&bare, &bare.ready(), &[ties; 2], d, &[d]);
+    assert!(top(d).is_none());
+    let thick = [20, 25, 32].into_iter().find_map(top).unwrap();
+    assert!(thick.more[1].keys().eq([&0]), "{:?}", thick.more[1]);
 
     // Lengths along the middle of a bar with its corners round, and the sides of the list of
     // bent bars: between the bars of a stirrup, over the faces of the others.

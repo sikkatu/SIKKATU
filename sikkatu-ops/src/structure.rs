@@ -34,7 +34,9 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sikkatu_model::{Code, FootingKind, FoundationKind, Issue, Masonry, Node, Project, Sha256Hex};
+use sikkatu_model::{
+    landing, Code, FootingKind, FoundationKind, Issue, Masonry, Node, Project, Sha256Hex,
+};
 use sikkatu_norms::country::Country;
 use sikkatu_struct::{
     build_walls, derive, masonry_of, place_of, snow_of, walls_unsaid, FoundBy, Place, Refused,
@@ -285,6 +287,17 @@ pub(crate) fn snow_answer(model: &Project) -> Value {
     }
 }
 
+/// The stairs whose landings stand on posts where no wall holds them (PR 5.4): how many of them
+/// there are under each, and their side.
+fn landings_answer(p: &Project) -> Option<Value> {
+    let of = |s: &sikkatu_model::Stair| {
+        let posts = landing::posts(p, s)?;
+        Some(json!({"id": s.id, "posts": posts.len(), "side_mm": landing::POST_MM}))
+    };
+    let all: Vec<Value> = p.arch.stairs.iter().filter_map(of).collect();
+    (!all.is_empty()).then(|| json!(all))
+}
+
 /// `struct.derive`.
 fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: StructDeriveArgs = typed(args)?;
@@ -357,6 +370,9 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     }
     if let Some(facing) = crate::walls::facing_answer(&next) {
         answer["facing"] = facing;
+    }
+    if let Some(landings) = landings_answer(&next) {
+        answer["landings"] = landings;
     }
     if had_loads {
         answer["loads_removed"] = json!(true);

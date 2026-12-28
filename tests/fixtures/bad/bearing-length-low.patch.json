@@ -1,0 +1,4 @@
+[
+  {"op": "test", "path": "/struct/slabs/0/id", "value": "slb-1"},
+  {"op": "replace", "path": "/struct/slabs/0/contour", "value": [[3080, 4000], [6000, 4000], [6000, 7600], [3080, 7600]]}
+]

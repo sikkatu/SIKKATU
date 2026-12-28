@@ -139,7 +139,10 @@ fn turn(
     if all <= 0.0 || e <= 0.0 {
         return;
     }
-    let up = |c: usize| cap.piles.iter().map(|q| q.up[c]).sum::<f64>().max(0.0);
+    let up = |c: usize| {
+        let of = cap.piles.iter().filter_map(|q| q.up.get(c));
+        of.sum::<f64>().max(0.0)
+    };
     for t in &parts {
         let (Some(was), Some(run)) = (acts.of(t.id), runs.iter_mut().find(|r| r.id == t.id)) else {
             continue;
@@ -173,7 +176,8 @@ fn turn(
 }
 
 /// Widens the moments of a place by `part` of what the cap brings and its shear forces by
-/// `sheared`, under each combination for strength.
+/// `sheared`, under each combination for strength. When the wind lifts the roof the piles have
+/// less to bear than under any of them, and what they bring then is not asked for.
 fn widen(
     q: &mut Place,
     was: &Place,

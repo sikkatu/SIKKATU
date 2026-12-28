@@ -29,7 +29,7 @@ pub const DESIGN_FORMAT: &str = "sikkatu-design";
 pub const DESIGN_VERSION: u32 = 1;
 /// The version of the choice itself: raised when the program begins to choose other bars for
 /// the same forces.
-pub const CHOOSER: u32 = 5;
+pub const CHOOSER: u32 = 6;
 
 /// `design.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -44,6 +44,10 @@ pub struct Design {
     /// Of the numbers the bars are chosen by: those of the norm package, our own and what is
     /// sold in the country.
     pub rules_hash: Sha256Hex,
+    /// The roof whose feet push the frame of the house (`roof.run`, PR 5.4). None for a house
+    /// whose roof is flat or has not been worked out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof: Option<RoofOf>,
     pub steel: Steel,
     pub summary: DesignSummary,
     pub columns: Vec<ColumnBars>,
@@ -62,6 +66,14 @@ pub struct Design {
     pub caps: Vec<CapBars>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub piles: Vec<PileStands>,
+}
+
+/// The roof a design was made under: the hash of its frame, and that of what it does to the frame
+/// of the house, `brought.json` beside the design ([`crate::brought`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct RoofOf {
+    pub frame: Sha256Hex,
+    pub brought: Sha256Hex,
 }
 
 /// The steel of the house.
@@ -253,7 +265,9 @@ pub struct MoreBars {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Acting {
     pub at_mm: Real,
-    pub combination: CmbId,
+    /// None is that of the wind that lifts the roof.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combination: Option<CmbId>,
     pub kn: Real,
     /// Along X and along Y of the plan.
     pub x_knm: Real,
@@ -319,10 +333,12 @@ pub struct FaceUsed {
     /// Of the strength, and of the width of a crack the norms allow.
     pub used: Real,
     pub crack: Real,
-    /// The largest moment that pulls it, where, and under which combination.
+    /// The largest moment that pulls it, where, and under which combination: none is that of the
+    /// wind that lifts the roof.
     pub knm: Real,
     pub at_mm: Real,
-    pub combination: CmbId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combination: Option<CmbId>,
 }
 
 /// A beam of a line.
@@ -469,7 +485,31 @@ pub struct FlightBars {
     pub used: Real,
     pub crack: Real,
     pub left: Left,
+    /// What holds its landing where no wall does (PR 5.4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posts: Option<LandingBars>,
     pub kg: Real,
+}
+
+/// The two posts under the far edge of a landing, that edge as a beam hidden in it, and the ledges
+/// of a grade beam the posts stand on. A post has four bars that are two: each goes down, turns
+/// along its foot and comes up again.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct LandingBars {
+    pub side_mm: i64,
+    /// What presses the more loaded of the two.
+    pub kn: Real,
+    pub d_mm: i64,
+    /// Between the stirrups of a post.
+    pub step_mm: i64,
+    pub used: Real,
+    /// How many bars of the same thickness go along the edge at the bottom, and what bends it.
+    pub edge: u32,
+    pub edge_knm: Real,
+    pub edge_used: Real,
+    /// How many of the posts stand on a ledge, and how much of what holds that is used.
+    pub ledges: u32,
+    pub ledge_used: Real,
 }
 
 /// Bars of one diameter at one step.

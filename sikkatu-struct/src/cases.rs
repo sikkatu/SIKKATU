@@ -37,6 +37,7 @@ use serde::{Deserialize, Serialize};
 use sikkatu_geom::{intersection, without, Poly, Pt};
 use sikkatu_model::catalog::{flights, STAIR_WAIST_MM};
 use sikkatu_model::extent::{line_inside, slab_parts, wall_pieces, Piece};
+use sikkatu_model::landing::{self, Foot, POST_MM};
 use sikkatu_model::lang::{current, num, num2, object, ByLang, TextFile};
 use sikkatu_model::roof::EdgeKind;
 use sikkatu_model::things::{over_roofs, Nowhere};
@@ -505,6 +506,15 @@ impl<'a> Builder<'a> {
             };
             let (id, a, z) = (b.id.clone(), at(l.ends[0]), at(l.ends[1]));
             self.line(&id, &own, a, z, [q, q]);
+        }
+        // And the ledges under the posts of landings (PR 5.4).
+        for (id, r) in landing::ledges(self.f.p) {
+            let beam = self.f.bars.iter().find(|b| b.id == id.as_str());
+            let Some(b) = beam else { continue };
+            let all = (r.area() * i128::from(b.h)) as f64;
+            mm3 += all;
+            let (at, kn) = (((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2), b.kn_mm3 * all);
+            self.point(id.as_str(), &own, at, kn);
         }
         for i in 0..self.f.posts.len() {
             let c = &self.f.posts[i];
@@ -1048,10 +1058,52 @@ impl<'a> Builder<'a> {
                 self.edge(high_z, line, out, second / 2.0, t, false);
                 let rest = (first + second) / 2.0 + body.landings.iter().map(kn).sum::<f64>();
                 let across = body.landings[0].across;
-                let (line, out) = side(true, across);
-                self.edge(low_z, line, out, rest, t, ground);
+                let far = side(true, across);
+                match landing::posts(self.f.p, s) {
+                    None => self.edge(low_z, far.0, far.1, rest, t, ground),
+                    Some(posts) => {
+                        let own = match t.what {
+                            LoadWhat::Stair => {
+                                kn_mm3(struct_rules().concrete.density_kg_m3)
+                                    * (POST_MM * POST_MM) as f64
+                            }
+                            _ => 0.0,
+                        };
+                        for q in &posts {
+                            self.on_post(q, rest / 2.0 + own * q.high(), far, t);
+                        }
+                    }
+                }
             }
         }
+    }
+
+    /// What a post under a landing brings to what it stands on; `far` is the edge of the landing,
+    /// and the way out of the stair there. On a landing it goes on straight down to what holds that.
+    fn on_post(&mut self, post: &landing::Post, kn: f64, far: (Seg, i64), t: &Tag) {
+        let p = self.f.p;
+        let [x, y] = post.middle();
+        let under = match &post.on {
+            Foot::Plate(id) => return self.point(id, t, (x, y), kn),
+            Foot::Grade(id, _) => return self.point(id.as_str(), t, (x, y), kn),
+            Foot::Landing(id) => p.arch.stairs.iter().find(|s| &s.id == id),
+        };
+        let Some(lower) = under else { return };
+        let same = |q: &landing::Post| q.rect == post.rect;
+        let next = landing::posts(p, lower).and_then(|two| two.into_iter().find(same));
+        if let Some(next) = next {
+            return self.on_post(&next, kn, far, t);
+        }
+        // On the wall under it.
+        let from = self.f.levels.iter().position(|l| l.id == lower.from);
+        let Some(from) = from else { return };
+        let (line, out) = far;
+        let (lo, hi) = match line.along_x {
+            true => (post.rect.x0, post.rect.x1),
+            false => (post.rect.y0, post.rect.y1),
+        };
+        let z = self.f.levels[from].elevation_mm.0;
+        self.edge(z, Seg { lo, hi, ..line }, out, kn, t, from == 0);
     }
 
     /// The heavy things of the user where they stand.

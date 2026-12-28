@@ -24,7 +24,7 @@ use sikkatu_norms::details::Anchor;
 use sikkatu_norms::ends::Ends;
 
 use crate::bars::{dot, on, sub, Solid, P3, RIBS};
-use crate::design::{area, bent, broken, places, texts, Judge, Places, Rod, APART};
+use crate::design::{area, bent, broken, places, texts, Judge, Lifted, Places, Rod, APART};
 use crate::slabs;
 
 /// By how much a stirrup may stand aside of its place to pass a bar, mm.
@@ -979,12 +979,17 @@ impl Laid {
 }
 
 /// All the cages against what the design says there is and what the analysis asks for.
-pub(crate) fn cages(j: &Judge, all: &[Solid], forces: Option<&Forces>) -> Vec<Issue> {
+pub(crate) fn cages(
+    j: &Judge,
+    all: &[Solid],
+    forces: Option<&Forces>,
+    roof: Option<&Lifted>,
+) -> Vec<Issue> {
     let by = Parts::new(all);
     let ends = forces.and_then(|f| Ends::new(&j.model.loads.cases, &f.rows, j.norms));
     let of = |id: &str| -> Option<Places> {
         let bar = forces?.bars.iter().find(|b| b.id == id)?;
-        Some(places(bar, ends.as_ref()?))
+        Some(places(bar, ends.as_ref()?, roof))
     };
     let mut out = columns(j, &by, &of);
     let all = lines(j);

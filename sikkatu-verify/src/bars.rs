@@ -10,6 +10,8 @@
 //! * `bend`: a bar is bent tighter than the code lets it, or has no room for its bend;
 //! * `outside`: there is too little concrete over a bar ([`crate::concrete`]);
 //! * `through`: a bar goes through another one;
+//! * `stud`: a bar goes through a stud the roof stands on, or through a bar of a plate that is cast
+//!   in for it (PR 5.4);
 //! * `gap`: two bars go side by side with less concrete between them than there has to be;
 //! * `short`: the bars of a section, each as far as concrete holds it on both sides of the
 //!   section, take less than the analysis asks for there ([`crate::cages`]);
@@ -25,6 +27,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use sikkatu_model::canonical::content_hash;
 use sikkatu_model::design::Design;
+use sikkatu_model::rafters::{RoofFrame, SetKind};
 use sikkatu_model::rebar::{BarSet, BarShape, Position, Rebar, Role};
 use sikkatu_model::{Code, Issue};
 use sikkatu_norms::details::Gap;
@@ -32,8 +35,9 @@ use sikkatu_norms::details::Gap;
 use crate::cages;
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::concrete::Concrete;
-use crate::design::{broken, judge, texts, Judge, NO_DESIGN};
+use crate::design::{broken, judge, texts, Judge, Lifted, NO_DESIGN};
 use crate::flanks;
+use crate::posts;
 use crate::structure::NO_FRAME;
 
 pub(crate) type P3 = [f64; 3];
@@ -306,7 +310,8 @@ pub fn tight(gap: &Gap, all: &[Solid]) -> Vec<(usize, usize, f64, f64)> {
                 let top = of_top(a.set.role) && of_top(b.set.role) && !over;
                 // Concrete falls down between the bars of what stands; past the side of a stirrup
                 // or the turned end of a bar of a beam it goes along the beam.
-                let stands = |s: &Solid| matches!(s.set.role, Role::Column | Role::Basket);
+                let stands =
+                    |s: &Solid| matches!(s.set.role, Role::Column | Role::Basket | Role::Post);
                 let least = match (way[2].abs() > 0.7, top) {
                     (true, _) if stands(a) && stands(b) => gap.upright,
                     (_, true) => gap.top,
@@ -540,6 +545,50 @@ fn clashes(all: &[Solid]) -> Vec<Issue> {
     out.into_values().map(of).collect()
 }
 
+/// The bars that go through what the roof has in the concrete: its studs, and the bars of the plates
+/// cast in for it. Once for a part of the house, where they go the deepest.
+fn studs(f: &RoofFrame, all: &[Solid]) -> Vec<Issue> {
+    let around = |line: &[P3], half: f64| -> [P3; 2] {
+        let of = |k: usize| line.iter().map(move |p| p[k]);
+        let low = [0, 1, 2].map(|k| of(k).fold(f64::INFINITY, f64::min) - half);
+        let high = [0, 1, 2].map(|k| of(k).fold(f64::NEG_INFINITY, f64::max) + half);
+        [low, high]
+    };
+    let boxes: Vec<[P3; 2]> = all.iter().map(|s| around(&s.line, s.half)).collect();
+    let mut out: BTreeMap<String, (f64, String, P3)> = BTreeMap::new();
+    for set in &f.sets {
+        let ribs = if set.kind == SetKind::Plate {
+            RIBS
+        } else {
+            1.0
+        };
+        for cast in set.in_concrete() {
+            let half = cast.d_mm / 2.0 * ribs;
+            let own = around(&cast.line, half);
+            for (s, of) in all.iter().zip(&boxes) {
+                if (0..3).any(|k| own[1][k] < of[0][k] || of[1][k] < own[0][k]) {
+                    continue;
+                }
+                let near = cast.line.windows(2).flat_map(|p| {
+                    let bar = s.line.windows(2);
+                    bar.map(move |q| between([p[0], p[1]], [q[0], q[1]]))
+                });
+                let deep = half + s.half - near.fold(f64::INFINITY, f64::min);
+                let had = out.get(s.set.part()).map_or(BY_HAND, |h| h.0);
+                if deep > had {
+                    out.insert(s.set.part().to_string(), (deep, s.id(), cast.line[0]));
+                }
+            }
+        }
+    }
+    let of = |(deep, id, at): (f64, String, P3)| {
+        let [x, y] = [at[0], at[1]].map(f64::round);
+        let text = texts().stud.replace("{at}", &format!("{x}; {y}"));
+        broken(&id, "stud", &text, deep, 0.0).with_data("at_mm", serde_json::json!([x, y]))
+    };
+    out.into_values().map(of).collect()
+}
+
 /// The bars that go too near to others, once for two parts of the house.
 fn beside(j: &Judge, all: &[Solid]) -> Vec<Issue> {
     let mut out: BTreeMap<(String, String), (f64, Issue)> = BTreeMap::new();
@@ -573,9 +622,12 @@ fn issues(ctx: &CheckCtx, d: &Design, r: &Rebar) -> Vec<Issue> {
     out.extend(bends(&j, r));
     out.extend(outside(&j, &all));
     out.extend(clashes(&all));
+    out.extend(ctx.rafters.iter().flat_map(|f| studs(f, &all)));
     out.extend(beside(&j, &all));
-    out.extend(cages::cages(&j, &all, ctx.forces));
+    let roof = Lifted::of(ctx);
+    out.extend(cages::cages(&j, &all, ctx.forces, roof.as_ref()));
     out.extend(flanks::flanks(&j, &all));
+    out.extend(posts::posts(&j, &all));
     out
 }
 

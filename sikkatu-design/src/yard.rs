@@ -60,12 +60,15 @@ pub struct Yard<'h> {
     pub tie: &'h TieBar,
     pub rules: &'h Details,
     pub space: Space,
+    /// What the roof stands on, among the bodies there.
+    pub cast: Vec<u32>,
     pub lays: Vec<Lay>,
     /// How many times one bar goes on in place of another.
     pub laps: u64,
     /// Which of the [`ORDERS`] it is laid in.
     pub order: usize,
-    /// How many bars have less concrete beside them than there has to be: there was no room.
+    /// How many bars have less concrete beside them than there has to be, or are farther from the
+    /// next one than they may be: there was no room.
     pub tight: usize,
 }
 
@@ -76,6 +79,7 @@ impl<'h> Yard<'h> {
             tie,
             rules,
             space: Space::default(),
+            cast: Vec::new(),
             lays: Vec::new(),
             laps: 0,
             order,
@@ -270,35 +274,39 @@ impl Yard<'_> {
         // The first free place, or the one where the least is in the way; one where there is
         // concrete between it and what goes side by side with it is better than one where it only
         // does not go through anything.
-        let tried = self.steps(s.far);
-        let mut best = (0, 0.0, f64::NEG_INFINITY);
-        for (k, by) in tried.flat_map(|by| (0..order.len()).map(move |k| (k, by))) {
+        let look = |yard: &Self, k: usize, by: f64| {
             let way = times(s.along, by);
-            let clear = self.space.clear(&moved(&bodies[k], way), &[]);
-            if clear >= -TOUCH && self.roomy(&bodies[k..=k], way, false, &[]) {
-                best = (k, by, 0.0);
-                break;
-            }
+            let clear = yard.space.clear(&moved(&bodies[k], way), &[]);
+            let roomy = clear >= -IN_THE_WAY && yard.roomy(&bodies[k..=k], way, false, &[]);
             // Those that are free are as good as each other: the first of them is taken.
-            let clear = clear.min(-TOUCH);
-            if clear > best.2 + 1e-9 {
-                best = (k, by, clear);
+            (roomy, clear.min(-TOUCH))
+        };
+        let better =
+            |a: (bool, f64), b: (bool, f64)| (a.0 && !b.0) || (a.0 == b.0 && a.1 > b.1 + 1e-9);
+        let tried = self.steps(s.far);
+        let mut best = (0, 0.0, (false, f64::NEG_INFINITY));
+        for (k, by) in tried.flat_map(|by| (0..order.len()).map(move |k| (k, by))) {
+            let found = look(self, k, by);
+            if better(found, best.2) {
+                best = (k, by, found);
+            }
+            if found == (true, -TOUCH) {
+                break;
             }
         }
         // Where there is none a hand sets it more finely.
-        if best.2 < -TOUCH {
+        if best.2 .1 < -TOUCH {
             let (k, near, _) = best;
             for by in (-4..=4).map(|i| near + f64::from(i)) {
-                let clear = self
-                    .space
-                    .clear(&moved(&bodies[k], times(s.along, by)), &[]);
-                if clear > best.2 + 1e-9 {
-                    best = (k, by, clear);
+                let found = look(self, k, by);
+                if better(found, best.2) {
+                    best = (k, by, found);
                 }
             }
         }
-        let (k, by, clear) = best;
-        self.tight += usize::from(clear == -TOUCH);
+        // One that goes through another is counted there.
+        let (k, by, (roomy, clear)) = best;
+        self.tight += usize::from(!roomy && clear >= -IN_THE_WAY);
         self.space.put(moved(&bodies[k], times(s.along, by)));
         let place = u + by;
         let way = order[k];
@@ -359,6 +367,32 @@ impl Row<'_> {
             all = self.puts(yard, &longest, &even);
         }
         let found: Vec<f64> = all.iter().map(|q| q.0).collect();
+        self.told(yard, line, &found, (room, start));
+    }
+
+    /// Lays them among bars that go the same way, at the places `at` or near them, each with as
+    /// much concrete on both its sides as there has to be.
+    pub fn among(&self, yard: &mut Yard, line: &[P3], at: &[f64]) {
+        let (longest, room, start) = self.longest(line);
+        let mut found = Vec::new();
+        for v in at {
+            let drawn = longest.iter().map(|q| plus(*q, times(self.along, *v)));
+            let body = yard.body(self.d, false, &drawn.collect::<Vec<P3>>(), self.r);
+            let one = std::slice::from_ref(&body);
+            let ends = [-self.most, self.most];
+            let roomy = |by: f64| yard.roomy(one, times(self.along, by), false, &[]);
+            let good = yard.finds_where(one, self.along, ends, &roomy);
+            let by = good.or_else(|| yard.finds_all(one, self.along, ends));
+            let by = by.unwrap_or(0.0);
+            yard.tight += usize::from(good.is_none());
+            yard.space.put(moved(&body, times(self.along, by)));
+            found.push(v + by);
+        }
+        self.told(yard, line, &found, (room, start));
+    }
+
+    /// Tells the bars that have found their places.
+    fn told(&self, yard: &mut Yard, line: &[P3], found: &[f64], (room, start): (f64, f64)) {
         let Some(first) = found.first().copied() else {
             return;
         };

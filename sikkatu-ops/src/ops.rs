@@ -945,10 +945,15 @@ fn verify_all(
         (Some(d), Some(_)) => crate::design::rebar_of(ctx.root, &d.run),
         _ => None,
     };
+    let brought = match (designed, &forces) {
+        (Some(d), Some(_)) => crate::design::brought_of(ctx.root, &d.run, &d.design),
+        _ => None,
+    };
     let beside = Beside {
         release: Some(&out),
         rebar: rebar.as_ref(),
         forces: forces.as_ref(),
+        brought: brought.as_ref(),
         cad: cad.as_deref(),
         ..worked.beside()
     };

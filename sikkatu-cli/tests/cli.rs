@@ -1165,7 +1165,11 @@ fn verify_command() {
             "load-path",
             "lateral",
             "continuity",
-            "piles"
+            "piles",
+            "floating",
+            "bearing",
+            "overlap",
+            "relations"
         ])
     );
     assert_eq!(lines(&p).last().unwrap().args, json!({"scope": "struct"}));

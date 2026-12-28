@@ -293,7 +293,9 @@ impl<'a> Course<'_, 'a> {
     fn strands(&self, yard: &Yard, judge: &Judge) -> Vec<Strand> {
         /// A bar in a support may be shorter by this, mm, while enough of it is in there.
         const ROOM: f64 = 60.0;
-        let gap = practice().bars.over_mm / 2.0;
+        // Between the ends of two bars that meet: no less than they are thick.
+        let gap =
+            |d: i64| (practice().bars.over_mm / 2.0).max(practice().spacer_mm.ribs * d as f64);
         let (l, t) = (self.line, self.tied);
         let last = l.supports.len() - 1;
         let held = |d: i64| (15.0 * d as f64).max(200.0);
@@ -315,8 +317,11 @@ impl<'a> Course<'_, 'a> {
             true => l.beside.max(judge.norms.details().cover.ground),
             false => l.beside,
         };
+        // No less over the end of a bar than it is thick.
+        let end_over = |d: i64| l.beside.max(d as f64);
         let bottom = [0usize, 1].map(|end| {
             let sign = if end == 0 { 1.0 } else { -1.0 };
+            let over = over.max(end_over(t.bottom));
             let has = l.supports[end * last].width - over;
             let room = (has - held(t.bottom)).clamp(0.0, ROOM);
             Tip::straight(self.far(end) + sign * over, room)
@@ -364,6 +369,7 @@ impl<'a> Course<'_, 'a> {
                     0.0
                 };
                 let between = (self.axes[next] - self.axes[j]).abs() - far(j, end) - other;
+                let gap = gap(e.row.d.max(t.over[next].row.d));
                 let room = ((between - gap) / 2.0).clamp(-gap / 2.0, ROOM);
                 let u = self.axes[j] + sign * (far(j, end) + room);
                 Tip::straight(u, room.max(0.0))
@@ -400,12 +406,13 @@ impl<'a> Course<'_, 'a> {
                 let meets = next.and_then(|n| t.under.get(n));
                 let meets = meets.is_some_and(|o| o.row.n > 0);
                 let (wide, past) = (l.supports[j].width, held(e.row.d));
+                let gap = gap(e.row.d);
                 if meets && wide / 2.0 < past + gap {
                     return Tip::straight(self.axes[j] - sign * gap, 0.0);
                 }
                 let far = match meets {
                     true => (self.axes[j] - free[end]).abs() - gap,
-                    false => wide - l.beside,
+                    false => wide - end_over(e.row.d),
                 };
                 let has = (past + ROOM).min(far).max(0.0);
                 Tip::straight(free[end] + sign * has, (has - past).max(0.0))
@@ -463,15 +470,20 @@ pub fn lay(yard: &mut Yard, judge: &Judge, courses: &[Course]) {
             // For each end how far in it comes and how far down it goes there.
             let shifts = [0usize, 1].map(|end| {
                 let tip = all[alike[0]][n].tips[end];
-                let free = |by: f64, down: f64| {
-                    alike.iter().all(|i| {
+                // How much room it has there beside all but some.
+                let clear = |by: f64, down: f64, but: &[u32]| {
+                    let of = |i: &usize| {
                         let strand = &all[*i][n];
                         let r = judge.radius(strand.d as f64);
-                        strand.v.iter().all(|v| {
+                        let but = [&strand.bodies, but].concat();
+                        let of = |v: &f64| {
                             let half = strand.half(&courses[*i].frame, *v, end, by, down);
-                            yard.free(&yard.body(strand.d, false, &half, r), &strand.bodies)
-                        })
-                    })
+                            yard.space
+                                .clear(&yard.body(strand.d, false, &half, r), &but)
+                        };
+                        strand.v.iter().map(of).fold(f64::INFINITY, f64::min)
+                    };
+                    alike.iter().map(of).fold(f64::INFINITY, f64::min)
                 };
                 let (most, down) = match tip.down {
                     Some(d) => (80.0, d),
@@ -490,10 +502,25 @@ pub fn lay(yard: &mut Yard, judge: &Judge, courses: &[Course]) {
                     let shorter = steps((down[1] - least).max(0.0), 10.0);
                     shorter.flat_map(|less| steps(most, 5.0).map(move |by| (by, down[1] - less)))
                 };
-                let mut tried = down_to(least).chain(down_to(least - d));
-                tried
-                    .find(|(by, down)| free(*by, *down))
-                    .unwrap_or((0.0, down[1]))
+                // Where the studs of the roof leave it none, it is they that have to move; and
+                // where there is none at all, the place with the least in the way.
+                let look = |but: &[u32]| {
+                    let mut best = ((0.0, down[1]), f64::NEG_INFINITY);
+                    for (by, down) in down_to(least).chain(down_to(least - d)) {
+                        let room = clear(by, down, but).min(-TOUCH);
+                        if room > best.1 + 1e-9 {
+                            best = ((by, down), room);
+                        }
+                        if room == -TOUCH {
+                            break;
+                        }
+                    }
+                    best
+                };
+                match look(&[]) {
+                    (at, room) if room == -TOUCH => at,
+                    _ => look(&yard.cast).0,
+                }
             });
             for i in &alike {
                 let f = courses[*i].frame;
@@ -687,12 +714,18 @@ impl Course<'_, '_> {
                 let side = -v.signum() * by;
                 let z = if top { -down } else { down };
                 let own = |all: [f64; 2]| [0, 1].map(|k| if tips[k] { all[k] } else { 0.0 });
-                let (down, mut room) = (own(least), own(s.tips.map(|t| t.room())));
+                let (mut down, mut room) = (own(least), own(s.tips.map(|t| t.room())));
                 for k in (0..2).filter(|k| tips[*k]) {
                     match s.tips[k].down {
                         Some(_) => {
                             u[k] += [w.short[k], -w.short[k]][k];
-                            room[k] = (room[k] + z.min(0.0)).max(0.0);
+                            // The bars of the beam were chosen for an end that goes less far down
+                            // where a piece may have to lie under another.
+                            let deeper = -z.min(0.0);
+                            if self.line.lap.is_some() {
+                                down[k] -= (deeper - room[k]).max(0.0);
+                            }
+                            room[k] = (room[k] - deeper).max(0.0);
                         }
                         None => room[k] = (room[k] - w.short[k]).max(0.0),
                     }
@@ -1017,12 +1050,15 @@ mod tests {
             length,
             concrete: "B25",
             hung: Vec::new(),
+            flight: None,
         };
         let support = Support {
             crossed: None,
             busy: false,
+            bare: false,
             width: 300.0,
             posts: None,
+            studs: Default::default(),
         };
         let line = Line {
             spans: vec![span(1600.0), span(6000.0)],
@@ -1031,6 +1067,7 @@ mod tests {
             over: 25.0,
             beside: 25.0,
             row: 60.0,
+            lap: None,
         };
         let tied = Tied {
             top: 12,
@@ -1066,8 +1103,9 @@ mod tests {
         let over = all.iter().filter(|s| s.role == Role::OverSupport);
         let ends: Vec<[f64; 2]> = over.map(|s| s.tips.map(|t| t.u)).collect();
         assert_eq!(ends.len(), 3);
-        // The faces of the short span are at 150 and 1450, its middle is at 800.
-        let gap = practice().bars.over_mm / 2.0;
+        // The faces of the short span are at 150 and 1450, its middle is at 800. Between two bars
+        // of 20 mm there is as much as they are thick with their ribs.
+        let gap = practice().spacer_mm.ribs * 20.0;
         assert!((ends[0][1] - (650.0 + 60.0)).abs() < 1.0, "{ends:?}");
         assert!((ends[1][0] - (800.0 - 60.0)).abs() < 1.0, "{ends:?}");
         assert!(ends[1][0] - ends[0][1] >= gap, "{ends:?}");

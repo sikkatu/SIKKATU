@@ -82,6 +82,8 @@ pub const GATES: &[Gate] = &[
     },
     Gate {
         op: "solve.run",
+        // The forces in a frame whose parts do not lie on each other, or stand in one place, are
+        // those of another house (PR 5.4).
         needs: Needs::Checks(&[
             "schema",
             "input",
@@ -91,6 +93,9 @@ pub const GATES: &[Gate] = &[
             "continuity",
             "piles",
             "norm-data",
+            "floating",
+            "bearing",
+            "overlap",
         ]),
         but: &[],
         codes: &[],

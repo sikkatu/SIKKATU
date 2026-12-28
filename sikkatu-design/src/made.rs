@@ -5,8 +5,10 @@
 use std::collections::BTreeMap;
 
 use serde_json::json;
+use sikkatu_model::brought::Brought;
 use sikkatu_model::canonical::content_hash;
 use sikkatu_model::design::*;
+use sikkatu_model::rafters::{CastBar, RoofFrame, Set};
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::Forces;
 use sikkatu_model::{CmbId, MaterialKind, PilId, Project, Real, Sha256Hex, Xy};
@@ -101,7 +103,13 @@ struct Built {
 fn built(drawn: &House, caps: &[Cap], shop: &Shop) -> Result<Built, Refused> {
     let choose = |share: f64, one_way: &[bool]| -> Result<Built, Refused> {
         let acts = aside(drawn.p, drawn.acts, caps, drawn.norms, share, one_way);
-        let house = House::new(drawn.p, drawn.forces, &acts, drawn.norms, shop)?;
+        let house = House::new(
+            drawn.p,
+            (drawn.forces, &acts),
+            drawn.cast,
+            drawn.norms,
+            shop,
+        )?;
         let chosen = crate::flanks::chosen(&house)?;
         let held = held_caps(drawn, caps, &chosen, share)?;
         Ok(Built {
@@ -145,17 +153,38 @@ fn built(drawn: &House, caps: &[Cap], shop: &Shop) -> Result<Built, Refused> {
     Ok(best)
 }
 
-/// The bars of a house for the forces of its analysis, the run `analysis`: how many and how
-/// thick, and each of them as it is cut and laid. `country` is where they are bought.
+/// What the bars of a house are chosen for: the forces of its analysis, the run `analysis`, and
+/// its roof, where that has been worked out.
+#[derive(Clone, Copy)]
+pub struct Asks<'a> {
+    pub forces: &'a Forces,
+    pub analysis: &'a str,
+    pub scheme_hash: &'a Sha256Hex,
+    pub roof: Option<Over<'a>>,
+}
+
+/// The roof over a frame: what it does to that, and what of it stands in the concrete.
+#[derive(Clone, Copy)]
+pub struct Over<'a> {
+    pub frame: &'a RoofFrame,
+    pub brought: &'a Brought,
+}
+
+/// The bars of a house: how many and how thick, and each of them as it is cut and laid.
+/// `country` is where they are bought.
+///
+/// They are the cheapest that are enough. Where not all of these find a place where they are laid,
+/// the cheapest houses with other stirrups are looked at, and then those with bars of other
+/// thicknesses, one after another: a house that can be built is better than a cheaper one that
+/// cannot.
 pub fn reinforce(
     p: &Project,
-    forces: &Forces,
-    analysis: &str,
-    scheme_hash: &Sha256Hex,
+    asks: Asks,
     norms: &dyn NormPackage,
     country: Option<&Country>,
 ) -> Result<(Design, Rebar), Refused> {
-    let acts = Acts::new(p, forces, norms).ok_or(Refused::Stale)?;
+    /// How many other sets of diameters are looked at.
+    const SETS: usize = 4;
     let steel = p
         .lib
         .materials
@@ -163,23 +192,95 @@ pub fn reinforce(
         .find(|m| m.kind == MaterialKind::Rebar);
     let steel = steel.ok_or(Refused::NoSteel)?;
     let shop = Shop::of(country, norms, &steel.norm_class, &steel.grade).ok_or(Refused::NoSteel)?;
-    let drawn = House::new(p, forces, &acts, norms, &shop)?;
+    let of = |shop: &Shop| made(p, asks, norms, (country, shop));
+    let mut best = of(&shop)?;
+    let (mut from, mut tie) = (shop.clone(), best.tie);
+    let mut left = shop;
+    while best.wrong > 0 {
+        left.ties.retain(|t| t.d != tie);
+        let Some(next) = (!left.ties.is_empty()).then(|| of(&left).ok()).flatten() else {
+            break;
+        };
+        tie = next.tie;
+        if next.wrong < best.wrong {
+            (best, from) = (next, left.clone());
+        }
+    }
+    let mut set = best.set.clone();
+    for _ in 0..SETS {
+        if best.wrong == 0 {
+            break;
+        }
+        from.but.push(set);
+        let Ok(next) = of(&from) else {
+            break;
+        };
+        set = next.set.clone();
+        if next.wrong < best.wrong {
+            best = next;
+        }
+    }
+    Ok((best.design, best.rebar))
+}
+
+/// A house with its bars.
+struct Made {
+    design: Design,
+    rebar: Rebar,
+    /// How many of them go through each other or lie too near to each other.
+    wrong: usize,
+    /// How thick their stirrups are, and the set of their diameters.
+    tie: f64,
+    set: Vec<i64>,
+}
+
+/// The cheapest house of what the shops have.
+fn made(
+    p: &Project,
+    asks: Asks,
+    norms: &dyn NormPackage,
+    (country, shop): (Option<&Country>, &Shop),
+) -> Result<Made, Refused> {
+    let forces = asks.forces;
+    let brought = asks.roof.map(|r| r.brought);
+    let acts = Acts::new(p, forces, norms, brought).ok_or(Refused::Stale)?;
+    let sets = asks.roof.iter().flat_map(|r| &r.frame.sets);
+    let cast: Vec<CastBar> = sets.flat_map(Set::in_concrete).collect();
+    let steel = p
+        .lib
+        .materials
+        .iter()
+        .find(|m| m.kind == MaterialKind::Rebar);
+    let steel = steel.ok_or(Refused::NoSteel)?;
+    let drawn = House::new(p, (forces, &acts), &cast, norms, shop)?;
     let caps = drawn.caps()?;
     let Built {
         acts: strayed,
         chosen,
         held,
         ..
-    } = built(&drawn, &caps, &shop)?;
-    let house = House::new(p, forces, &strayed, norms, &shop)?;
+    } = built(&drawn, &caps, shop)?;
+    let house = House::new(p, (forces, &strayed), &cast, norms, shop)?;
     let rules = rules_hash(p, norms, country).ok_or(Refused::NoSteel)?;
+    let of = |r: &Brought| {
+        let brought = content_hash(r).map_err(|_| Refused::Stale)?;
+        let frame = r.roof.clone();
+        Ok(RoofOf { frame, brought })
+    };
+    let roof = brought.map(of).transpose()?;
     let ids = &acts.ends.ids;
     let mut columns = of_columns(&house, &chosen, ids);
     let mut lines = of_lines(&house, &chosen, ids);
     let slabs = house.slabs(&chosen.tie)?;
     let flanks = crate::flanks::held(&house, &chosen)?;
+    let landings = crate::posts::held(&house, &chosen, &slabs)?;
     let mut plates = of_plates(&house, &slabs, &chosen, ids);
     let mut flights = of_flights(&slabs, &chosen);
+    for l in &landings {
+        if let Some(f) = flights.iter_mut().find(|f| f.id == l.stair.id) {
+            f.posts = Some(l.told());
+        }
+    }
     let mut ground = of_ground(&slabs, &chosen);
     let site = Site {
         house: &house,
@@ -188,12 +289,14 @@ pub fn reinforce(
         caps: &caps,
         held: &held,
         flanks: &flanks,
+        landings: &landings,
         marks: lines
             .iter()
             .map(|l| (l.spans[0].id.starts_with("ftg"), l.mark))
             .collect(),
     };
-    let list = listed(&site.laid(), &shop.stock);
+    let (laid, wrong) = site.laid();
+    let list = listed(&laid, &shop.stock);
     let mut caps = of_caps(&drawn, &caps, &held);
     let piles = of_piles(p, forces, &acts, (&house, country));
     // What each part weighs, by the bars that are cut for it.
@@ -281,9 +384,10 @@ pub fn reinforce(
         format: DESIGN_FORMAT.to_string(),
         version: DESIGN_VERSION,
         chooser: CHOOSER,
-        analysis: analysis.to_string(),
-        scheme_hash: scheme_hash.clone(),
+        analysis: asks.analysis.to_string(),
+        scheme_hash: asks.scheme_hash.clone(),
         rules_hash: rules,
+        roof,
         steel: Steel {
             grade: steel.grade.clone(),
             class: steel.norm_class.clone(),
@@ -306,7 +410,13 @@ pub fn reinforce(
         piles,
     };
     let hash = content_hash(&design).map_err(|_| Refused::Stale)?;
-    Ok((design, list.file(hash)))
+    Ok(Made {
+        design,
+        rebar: list.file(hash),
+        wrong,
+        tie: chosen.tie.d,
+        set: chosen.set.clone(),
+    })
 }
 
 /// How many times each value comes, in the order of the values.
@@ -356,7 +466,7 @@ fn of_columns(house: &House, c: &Chosen, ids: &[CmbId]) -> Vec<ColumnBars> {
             shear: part(h.shear.used),
             acting: Acting {
                 at_mm: round(h.strength.at, 0),
-                combination: ids[h.strength.combination].clone(),
+                combination: ids.get(h.strength.combination).cloned(),
                 kn: round(f.n / 1e3, 1),
                 x_knm: round(f.my / 1e6, 1),
                 y_knm: round(f.mx / 1e6, 1),
@@ -379,7 +489,7 @@ fn of_lines(house: &House, c: &Chosen, ids: &[CmbId]) -> Vec<LineBars> {
             crack: part(u.crack),
             knm: round(u.m / 1e6, 1),
             at_mm: round(u.at, 0),
-            combination: ids[u.combination].clone(),
+            combination: ids.get(u.combination).cloned(),
         })
     };
     let mut out = Vec::new();
@@ -611,6 +721,7 @@ fn of_flights(slabs: &Slabs, c: &Chosen) -> Vec<FlightBars> {
                 used: part(h.used),
                 crack: part(h.crack),
                 left: left(h.left.iter().map(|(m, v)| (*m, *v)).collect()),
+                posts: None,
                 kg: Real(0.0),
             }
         })

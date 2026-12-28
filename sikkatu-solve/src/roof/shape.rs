@@ -4,7 +4,9 @@
 //! something.
 
 use sikkatu_model::roof::Slope;
-use sikkatu_model::{Beam, BeamKind, GridDir, Level, Node, Project, Roof, RoofKind, Wall, Xy, Xyz};
+use sikkatu_model::{
+    Beam, BeamKind, Column, GridDir, Level, Node, Project, Roof, RoofKind, Wall, Xy, Xyz,
+};
 
 use crate::scheme::V3;
 
@@ -340,6 +342,29 @@ pub struct Under {
     pub top: f64,
     pub wide: f64,
     pub high: f64,
+    /// Between which distances from its axis the bars in its corners are ([`bars_of`]).
+    pub bars: [f64; 2],
+}
+
+/// Between which distances from the axis of a concrete beam so `wide` the bars in its corners are,
+/// thick ones and thin ones, and those that are lapped with them, one beside each: near its sides,
+/// or, where it is nearly as wide as the columns it lies on, inside of the bars in the corners of
+/// these. `on` is how wide the narrowest of them is across it.
+pub fn bars_of(wide: f64, on: Option<f64>) -> [f64; 2] {
+    /// From the side of a beam to the middle of a usual bar in its corner, and from that of a
+    /// column.
+    const CORNER_MM: f64 = 42.5;
+    const IN_COLUMN_MM: f64 = 67.0;
+    /// From that inwards, and outwards: in a column thick bars are moved in the more.
+    const LAPPED_MM: f64 = 19.5;
+    const THICK_MM: f64 = 26.0;
+    const HALF_MM: f64 = 9.0;
+    let own = wide / 2.0 - CORNER_MM;
+    let on = on.map_or(f64::INFINITY, |c| c / 2.0 - IN_COLUMN_MM);
+    [
+        (own - LAPPED_MM).min(on - THICK_MM).max(0.0),
+        own.min(on) + HALF_MM,
+    ]
 }
 
 /// The slopes of a roof and the concrete under them.
@@ -350,10 +375,45 @@ pub struct Shape {
     /// The axes of the outside walls and of the open edges of a terrace: x0, y0, x1, y1.
     pub around: [f64; 4],
     pub under: Vec<Under>,
+    pub columns: Vec<Stood>,
     /// The ground under the house is taken half a metre below its floor.
     pub floor: f64,
     /// The concrete at the ridge of a gable, as its frame uses it.
     pub at_ridge: UnderRidge,
+}
+
+/// A concrete column, as the studs over it meet its bars.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stood {
+    pub at: [f64; 2],
+    /// Half of its sides along X and along Y.
+    pub half: [f64; 2],
+    pub top: f64,
+}
+
+impl Stood {
+    /// Whether what goes down `d` thick at a place of the plan passes its bars, those in its
+    /// corners and, when it may have them, those in the `middle` of its sides: how many there are
+    /// and how thick is not known yet.
+    pub fn passed(&self, at: [f64; 2], d: f64, middle: bool) -> bool {
+        /// From a side of a column to the middle of a bar there; half of a thick one, and how far
+        /// it may be from there.
+        const IN_MM: f64 = 50.0;
+        const HALF_MM: f64 = 14.0;
+        const PLAY_MM: f64 = 5.0;
+        let far = [0, 1].map(|k| (at[k] - self.at[k]).abs());
+        if far[0] > self.half[0] || far[1] > self.half[1] {
+            return true;
+        }
+        let [x, y] = self.half.map(|h| h - IN_MM);
+        let bars = [[x, y], [x, 0.0], [0.0, y]];
+        let of = if middle { &bars[..] } else { &bars[..1] };
+        let near = d / 2.0 + HALF_MM + PLAY_MM;
+        of.iter().all(|b| {
+            let by = [far[0] - b[0], far[1] - b[1]];
+            by[0] * by[0] + by[1] * by[1] >= near * near
+        })
+    }
 }
 
 /// What of the concrete is at the ridge of a gable; the first two of one of timber.
@@ -410,6 +470,15 @@ fn beams(p: &Project, top: &Level) -> Vec<Under> {
         } else {
             (a.0, a.1, c.1)
         };
+        // How wide the columns at its ends are across it.
+        let columns = p.structure.columns.iter();
+        let columns = columns.filter(|c| c.node == b.a || c.node == b.b);
+        let across = columns.filter_map(|c| {
+            let s = p.lib.sections.iter().find(|s| s.id == c.section)?;
+            let turned = c.rotation_deg == 90;
+            Some(if along_x == turned { s.b_mm } else { s.h_mm }.0 as f64)
+        });
+        let on = across.min_by(f64::total_cmp);
         Some(Under {
             along_x,
             pos,
@@ -418,6 +487,7 @@ fn beams(p: &Project, top: &Level) -> Vec<Under> {
             top: z as f64,
             wide,
             high,
+            bars: bars_of(wide, on),
         })
     };
     let mut all: Vec<Under> = p.structure.beams.iter().filter_map(of).collect();
@@ -438,11 +508,27 @@ fn beams(p: &Project, top: &Level) -> Vec<Under> {
                 if (o.along_x, o.pos, o.top) == (b.along_x, b.pos, b.top) && b.lo <= o.hi + 1.0 =>
             {
                 o.hi = o.hi.max(b.hi);
+                o.bars = [o.bars[0].min(b.bars[0]), o.bars[1].max(b.bars[1])];
             }
             _ => out.push(b),
         }
     }
     out
+}
+
+/// The concrete columns of a house.
+fn columns(p: &Project) -> Vec<Stood> {
+    let of = |c: &Column| {
+        let (x, y) = place(p, &c.node)?;
+        let s = p.lib.sections.iter().find(|s| s.id == c.section)?;
+        let (b, h) = (s.b_mm.0 as f64 / 2.0, s.h_mm.0 as f64 / 2.0);
+        Some(Stood {
+            at: [x, y],
+            half: if c.rotation_deg == 90 { [h, b] } else { [b, h] },
+            top: c.top_z_mm.0 as f64,
+        })
+    };
+    p.structure.columns.iter().filter_map(of).collect()
 }
 
 /// A roof over less than this needs no frame worked out.
@@ -577,6 +663,7 @@ pub fn shape_of(p: &Project, r: &Roof) -> Option<Shape> {
         kind: r.kind,
         around: [x0, y0, x1, y1],
         under: beams(p, top),
+        columns: columns(p),
         floor: first as f64,
         at_ridge: UnderRidge::default(),
     })
@@ -605,6 +692,34 @@ mod tests {
             planes: [0, 1],
             keep: Keep::default(),
         }
+    }
+
+    /// The bars in the corners of a beam are near its sides, 57.5 mm from the axis of one of 200;
+    /// of one as wide as the columns it lies on inside of theirs, 67 mm from the side of a column
+    /// (PR 5.4). Lapped ones are farther in, and thick ones farther out.
+    #[test]
+    fn where_the_bars_in_the_corners_are() {
+        assert_eq!(bars_of(200.0, None), [38.0, 66.5]);
+        assert_eq!(bars_of(200.0, Some(300.0)), [38.0, 66.5]);
+        assert_eq!(bars_of(300.0, None), [88.0, 116.5]);
+        assert_eq!(bars_of(300.0, Some(300.0)), [57.0, 92.0]);
+        assert_eq!(bars_of(250.0, Some(300.0)), [57.0, 91.5]);
+    }
+
+    /// The bars of a column 300 mm square are about 100 mm from its axes, in its corners and
+    /// maybe in the middle of its sides: a stud of 12 mm goes down no nearer than 25 mm to one.
+    #[test]
+    fn studs_go_down_beside_the_bars_of_a_column() {
+        let c = Stood {
+            at: [1000.0, 2000.0],
+            half: [150.0; 2],
+            top: 3000.0,
+        };
+        let of = |x: f64, y: f64, middle: bool| c.passed([1000.0 + x, 2000.0 + y], 12.0, middle);
+        assert!(!of(100.0, 100.0, false) && !of(-85.0, 110.0, false));
+        assert!(of(100.0, 75.0, false) && of(75.0, -100.0, true));
+        assert!(of(100.0, 0.0, false) && !of(100.0, 0.0, true) && !of(-5.0, 90.0, true));
+        assert!(of(60.0, 32.0, true) && of(151.0, 100.0, true));
     }
 
     #[test]
