@@ -334,6 +334,119 @@ fn vendor_two_documents_that_differ_wait_for_a_person() {
 }
 
 #[test]
+fn vendor_a_document_of_a_draft_is_read_anew_in_its_place() {
+    let d = project();
+    let p = d.path();
+    let first = reading("vi04", "doc1.pdf", "vrf-design", None, p);
+    let v = send(&first, Actor::Agent).result.unwrap();
+    let name = v["pack"].as_str().unwrap().to_string();
+    let second = reading("vi04", "doc2.pdf", "vrf-design", Some(&name), p);
+    send(&second, Actor::Agent);
+    let before = pack(p, &name);
+    // Both are read again, one by its name and one by its hash, and nothing is twice.
+    let v = send(&first, Actor::Agent).result.unwrap();
+    assert_eq!(
+        (&v["pack"], &v["review"]["open"]),
+        (&json!(name), &json!(1))
+    );
+    let mut by_hash = second.clone();
+    by_hash.args = json!({
+        "blob": before.sources[1].sha256,
+        "kind": "vrf-design",
+        "pack": name,
+    });
+    let v = send(&by_hash, Actor::Agent).result.unwrap();
+    assert_eq!(v["review"]["open"], 1);
+    assert_eq!(pack(p, &name), before);
+    // What a person has settled stands, whatever is read again.
+    let place = "charge_pipe/12.7/kg_m";
+    let args = json!({"pack": name, "path": place, "value": 0.11, "reason": "the manual"});
+    ok("vendor.set", args, p);
+    let v = send(&first, Actor::Agent).result.unwrap();
+    assert_eq!(v["review"]["open"], 0);
+    let now = pack(p, &name);
+    assert_eq!((now.sources, now.history.len()), (before.sources, 1));
+    assert_eq!(
+        ok("vendor.list", json!({}), p)["packs"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    // What he has confirmed nobody else opens again.
+    ok("vendor.confirm", json!({"pack": name}), p);
+    let r = send(&by_hash, Actor::Agent);
+    assert_eq!(refused(&r)[1], "vendor-same-document");
+}
+
+/// A file with rows nobody can tell what they are of was written once, and opened no more.
+#[test]
+fn vendor_a_damaged_pack_opens_without_what_is_wrong_in_it() {
+    let d = project();
+    let p = d.path();
+    let v = send(&reading("vi03", "doc.pdf", "copper", None, p), Actor::Agent);
+    let name = v.result.unwrap()["pack"].as_str().unwrap().to_string();
+    let dir = p.join("inputs/vendor").join(&name);
+    let (file, asked) = (dir.join("pack.json"), dir.join("review.json"));
+    let whole = fs::read_to_string(&file).unwrap();
+    let odd = r#""tubes": [
+    {"length_m": {"v": 50, "src": "d1:1:#3", "q": "| 50"}},"#;
+    let damaged = whole.replacen("\"tubes\": [", odd, 1);
+    assert!(Pack::read(&damaged).is_err());
+    fs::write(&file, damaged).unwrap();
+    // What was asked of it was no question: one number twice, once without its unit.
+    let mut review: Value = serde_json::from_str(&fs::read_to_string(&asked).unwrap()).unwrap();
+    let one = |src: &str| json!({"v": 0.391, "src": src, "q": "", "by": ["model", "again"]});
+    let open = review["open"].as_array_mut().unwrap();
+    let before = open.len();
+    open.push(json!({
+        "path": "tubes/15,1,R250/l_m",
+        "code": "vendor-conflict",
+        "values": [
+            {"v": 0.133, "src": "d1:1:2", "q": "", "by": ["model"]},
+            {"v": 7.53, "src": "d1:1:#2", "q": "", "by": ["model"]},
+        ],
+    }));
+    // Of this one nothing is in the pack.
+    open.push(json!({
+        "path": "tubes/99,1/bar",
+        "code": "vendor-conflict",
+        "values": [one("d1:1:2"), {"v": 7.53, "src": "d1:1:#2", "q": ""}],
+    }));
+    open.push(json!({
+        "path": "tubes/kg_m",
+        "code": "vendor-conflict",
+        "values": [one("d1:1:2"), one("d1:1:#2")],
+    }));
+    fs::write(&asked, review.to_string()).unwrap();
+
+    let all = ok("vendor.list", json!({}), p);
+    let own = &all["packs"][0];
+    assert_eq!(
+        (&own["broken"], &own["open"]),
+        (&Value::Null, &json!(before + 1))
+    );
+    // There is no such thing, says the user, and is not asked about it any more.
+    let none = json!({"pack": name, "path": "tubes/99,1", "value": null, "reason": "page 1"});
+    assert_eq!(ok("vendor.set", none.clone(), p)["open"], json!(before));
+    assert_eq!(refused(&run("vendor.set", none, p))[1], "vendor-path");
+    let shown = ok("vendor.show", json!({"pack": name}), p);
+    let nameless = json!([{"doc": "d1", "pages": [1], "why": "nameless"}]);
+    assert_eq!(shown["unread"], nameless);
+    // It is used like any other, and written whole.
+    let args =
+        json!({"pack": name, "path": "tubes/15,1,R250/bar", "value": 58, "reason": "page 1"});
+    ok("vendor.set", args, p);
+    let now = pack(p, &name);
+    assert_eq!(now.records("tubes").len(), 3);
+    assert_eq!(now.records("tubes")[0]["l_m"].v, json!(0.133));
+    assert_eq!(
+        ok("vendor.show", json!({"pack": name}), p)["unread"],
+        nameless
+    );
+}
+
+#[test]
 fn vendor_a_finished_pack_goes_through_the_same_checks() {
     let d = project();
     let p = d.path();

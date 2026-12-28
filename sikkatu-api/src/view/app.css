@@ -94,6 +94,21 @@ body.bare #picture { display: none; }
 
 body.bare #next { max-height: none; }
 
+/* What of a document is in doubt is asked beside its page: every answer has to be in sight. */
+@media (max-width: 759px) {
+  body.asked {
+    grid-template:
+      "top" auto
+      "steps" auto
+      "news" auto
+      "next" auto
+      "picture" minmax(200px, 1fr)
+      "lists" minmax(110px, 18%) / minmax(0, 1fr);
+  }
+
+  body.asked #next { max-height: 58vh; }
+}
+
 /* The house in three dimensions has more of a narrow screen. */
 @media (max-width: 759px) {
   body.round {
@@ -220,6 +235,8 @@ button:disabled { opacity: .45; cursor: default; }
 #next h2 { margin: 0 0 8px; font-size: 16px; }
 
 #next p { margin: 0 0 10px; color: var(--soft); }
+
+#next > div + .row { margin-top: 8px; }
 
 #next .ask { margin-bottom: 10px; }
 

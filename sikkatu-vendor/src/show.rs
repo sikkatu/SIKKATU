@@ -8,7 +8,7 @@ use sikkatu_model::lang::{current, list_sep};
 use crate::issues::path_words;
 use crate::kinds::{Field, Part, Type};
 use crate::names::names;
-use crate::pack::{about, at, Pack, OWNER, SUBS};
+use crate::pack::{about, at, At, Pack, OWNER, SUBS};
 use crate::read::{path_of, Candidate, Item, ONCE};
 use crate::review::Review;
 use crate::take::{as_text, key_of, Record, Value};
@@ -215,8 +215,16 @@ fn item(pack: &Pack, i: &Item) -> Json {
         out["part"] = json!(names().part(pack.kind, &a.part));
         out["record"] = json!(a.name);
         out["name"] = json!(label(&a.field));
+        out["of"] = json!(record_of(pack, a));
     }
     out
+}
+
+/// The path of the record a value is of, by which a person takes out the whole of it: what was
+/// read as a thing may be none.
+fn record_of(pack: &Pack, a: &At) -> Option<String> {
+    let part = pack.kind.spec().parts.get(&a.part)?;
+    (!part.one).then(|| format!("{}/{}", a.part, a.name))
 }
 
 /// A record with its values in the order of its part; `more` adds to what is told of each.
@@ -306,6 +314,7 @@ pub fn whole(pack: &Pack, review: &Review) -> Json {
             out["record"] = json!(a.name);
             out["name"] = json!(label(&a.field));
             out["from"] = json!(page);
+            out["of"] = json!(record_of(pack, &a));
             given(&mut out, f);
         }
         Some(out)

@@ -203,7 +203,9 @@ mod tests {
         let bare =
             |t: &str| -> String { clean(t).chars().filter(|c| !c.is_whitespace()).collect() };
         let mut found = 0;
-        for case in ["vi01", "vi02", "vi03", "vi04", "vi05", "vi06"] {
+        for case in [
+            "vi01", "vi02", "vi03", "vi04", "vi05", "vi06", "vi07", "vi08",
+        ] {
             let text = String::from_utf8(read(&format!("{case}/expected.pack.json"))).unwrap();
             let pack = Pack::read(&text).unwrap();
             for source in &pack.sources {

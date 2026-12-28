@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The makers' documents of `tests/vendor/` (PR 8.3): `cargo xtask vendor-check`.
 //!
-//! `vi01` to `vi06` are documents of a page or two made up for the tests (`make.js`), each with
+//! `vi01` to `vi08` are documents of a few pages made up for the tests (`make.js`), each with
 //! something of its own: a clean table and a chart of straight lines, watts for kilowatts, two
 //! readings that differ, two documents that differ, a field that is missing, a curve without a
-//! table. `vendor.ingest` reads
-//! them in a new project; the pack and its review are `expected.pack.json` and
-//! `expected.review.json`.
+//! table, tables that name a unit by its horse power or nothing at all, tables without headings
+//! and with a misprint. `vendor.ingest` reads them in a new project; the pack and its review are
+//! `expected.pack.json` and `expected.review.json`.
 //!
 //! * `vendor-check [viNN] [--update]` reads each with `--llm replay:tests/vendor/viNN/
 //!   ingest.replay.json` and compares both files byte for byte, then has `vendor.import` take the
@@ -43,7 +43,7 @@ use sikkatu_vendor::{ask, groups, read, schema, Kind};
 use crate::brief::{call, env, measured, pretty, records_of, StandIn, TempDir};
 
 /// The documents made up for the tests, in the order they join a pack.
-pub const CASES: [(&str, &[(&str, Kind)]); 6] = [
+pub const CASES: [(&str, &[(&str, Kind)]); 8] = [
     ("vi01", &[("doc.pdf", Kind::VrfOutdoor)]),
     ("vi02", &[("doc.pdf", Kind::VrfHydro)]),
     ("vi03", &[("doc.pdf", Kind::Copper)]),
@@ -53,6 +53,8 @@ pub const CASES: [(&str, &[(&str, Kind)]); 6] = [
     ),
     ("vi05", &[("doc.pdf", Kind::Tank)]),
     ("vi06", &[("doc.pdf", Kind::Vent)]),
+    ("vi07", &[("doc.pdf", Kind::VrfOutdoor)]),
+    ("vi08", &[("doc.pdf", Kind::Copper)]),
 ];
 
 /// The packs read from the manuals of Midea: the pack, and the first letters of the hashes of its
@@ -717,4 +719,148 @@ pub fn run(args: &[String]) -> i32 {
         }
     }
     i32::from(failed > 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Numbers that are the same for the same beginning.
+    struct Dice(u64);
+
+    impl Dice {
+        fn below(&mut self, n: usize) -> usize {
+            let next = self.0.wrapping_mul(6_364_136_223_846_793_005);
+            self.0 = next.wrapping_add(1_442_695_040_888_963_407);
+            (self.0 >> 33) as usize % n.max(1)
+        }
+    }
+
+    /// What a reader has said of a table, with a slip in it: he leaves out what a row is or what
+    /// all of them are, means the line beside, mixes up two names, or takes the table for another
+    /// part, or its columns for its rows.
+    fn slip(said: &mut Value, parts: &[&str], dice: &mut Dice) {
+        let fields = said["fields"].as_array_mut().expect("the fields it names");
+        let n = fields.len();
+        let i = dice.below(n);
+        match dice.below(8) {
+            0 | 1 if n > 1 => drop(fields.remove(0)),
+            2 if n > 1 => drop(fields.remove(i)),
+            3 => {
+                let text = fields[i].as_str().unwrap_or_default().to_string();
+                let end = text.find(' ').expect("a line and a field");
+                let line: usize = text[1..end].parse().expect("its number");
+                fields[i] = json!(format!("{}{}{}", &text[..1], line + 1, &text[end..]));
+            }
+            4 => {
+                let k = dice.below(n);
+                let of = |f: &Value| {
+                    let text = f.as_str().unwrap_or_default();
+                    let (line, name) = text.split_once(' ').expect("a line and a field");
+                    (line.to_string(), name.to_string())
+                };
+                let ((a, x), (b, y)) = (of(&fields[i]), of(&fields[k]));
+                fields[i] = json!(format!("{a} {y}"));
+                fields[k] = json!(format!("{b} {x}"));
+            }
+            5 => said["part"] = json!(parts[dice.below(parts.len())]),
+            6 => {
+                let rows = said["records"] == "rows";
+                said["records"] = json!(if rows { "columns" } else { "rows" });
+            }
+            7 => said["all"] = json!([]),
+            _ => {}
+        }
+    }
+
+    /// The answers of a hand as a careless reader would give them.
+    fn careless(hand: &Value, kind: Kind, dice: &mut Dice) -> Value {
+        let mut out = hand.clone();
+        if out["b"].is_null() {
+            out["b"] = out["a"].clone();
+        }
+        let parts: Vec<&str> = kind.spec().parts.names().collect();
+        for which in ["a", "b"] {
+            let groups = out[which]
+                .as_object_mut()
+                .expect("the groups of the tables");
+            for said in groups
+                .values_mut()
+                .filter_map(Value::as_array_mut)
+                .flatten()
+            {
+                (0..2).for_each(|_| slip(said, &parts, dice));
+            }
+        }
+        out
+    }
+
+    /// Reads the documents of a case with such answers, and settles by the first of the values
+    /// that were read all that is in doubt: how much of that there was, if anything was read.
+    fn settled(tmp: &Path, name: &str, docs: &[(&str, Kind)], seed: u64) -> Option<usize> {
+        let own = dir(&crate::workspace_root()).join(name);
+        let hand = json_of(&own.join("hand.json")).unwrap();
+        let paths: Vec<PathBuf> = docs.iter().map(|(d, _)| own.join(d)).collect();
+        let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
+        let p = project(tmp, &format!("{name}-{seed}"), &paths, None).unwrap();
+        let local = p.join("inputs/local");
+        fs::create_dir_all(&local).unwrap();
+        let mut dice = Dice(seed);
+        let mut pack: Option<String> = None;
+        for (i, (doc, kind)) in docs.iter().enumerate() {
+            let stand = stand_in(careless(&hand[i], *kind, &mut dice)).unwrap();
+            fs::write(local.join("llm.json"), pretty(&profile(stand.port))).unwrap();
+            match ingest(&p, doc, *kind, pack.as_deref(), "live") {
+                Ok((made, _)) => pack = Some(made),
+                Err(e) => assert!(e.contains("vendor-nothing"), "{name} {seed}: {e}"),
+            }
+        }
+        let pack = pack?;
+        let file = p.join("inputs/vendor").join(&pack);
+        let whole = |when: &str| {
+            let read = Pack::read(&text_of(&file.join("pack.json")).unwrap());
+            read.unwrap_or_else(|e| panic!("{name} {seed} {when}: {e:?}"));
+        };
+        whole("read");
+        let say = |op: &str, args: Value| {
+            let mut c = call(op, args, &p, None);
+            c.reason = Some("the page".to_string());
+            let r = dispatch(&c, &env());
+            assert!(r.ok, "{name} {seed} {}: {}", c.args, r.to_json());
+        };
+        let mut n = 0;
+        loop {
+            let review = json_of(&file.join("review.json")).unwrap();
+            let open = review["open"].as_array().unwrap().first();
+            let (path, value) = match (open, review["must"][0].as_str()) {
+                (Some(i), _) => {
+                    let sure = i["code"] != "vendor-range";
+                    let v = &i["values"][0]["v"];
+                    (i["path"].as_str().unwrap(), sure.then_some(v))
+                }
+                // What lacks the thing it is worth nothing without is no such thing.
+                (None, Some(path)) => (path.rsplit_once('/').unwrap().0, None),
+                (None, None) => break,
+            };
+            let args = json!({"pack": pack, "path": path, "value": value, "reason": "the page"});
+            say("vendor.set", args);
+            n += 1;
+            assert!(n < 400, "{name} {seed}: it has no end");
+        }
+        whole("settled");
+        say("vendor.confirm", json!({"pack": pack}));
+        Some(n)
+    }
+
+    #[test]
+    fn whatever_a_careless_reader_says_the_pack_opens_and_can_be_settled() {
+        let tmp = TempDir::new("careless").unwrap();
+        let mut all: Vec<usize> = Vec::new();
+        for (name, docs) in CASES {
+            all.extend((1..=4).filter_map(|seed| settled(tmp.path(), name, docs, seed)));
+        }
+        // Most of them say something, and something of it is in doubt.
+        assert!(all.len() > 20, "{all:?}");
+        assert!(all.iter().filter(|n| **n > 0).count() > 10, "{all:?}");
+    }
 }

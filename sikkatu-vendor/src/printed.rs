@@ -207,6 +207,20 @@ pub fn in_unit(q: &Quantity, v: f64, f: f64) -> f64 {
     }
 }
 
+/// Whether a thing can be called so: a number alone, or the address of its maker, is no name.
+pub fn is_named(text: &str) -> bool {
+    let address = |w: &str| w.starts_with("www.") || w.contains("://") || w.contains('@');
+    text.chars().any(char::is_alphabetic) && !text.to_lowercase().split_whitespace().any(address)
+}
+
+/// What `v` is in the unit of `q` when it is printed in one a thousand times less or more: metres
+/// as millimetres, kilowatts as watts.
+pub fn in_thousands(q: &Quantity, v: f64) -> impl Iterator<Item = f64> + '_ {
+    let known = |f: &f64| q.factors().any(|own| own == *f);
+    let of = [0.001, 1000.0].into_iter().filter(known);
+    of.map(move |f| in_unit(q, v, f))
+}
+
 /// A number as JSON writes it.
 pub fn as_json(v: f64) -> Json {
     if v.fract() == 0.0 && v.abs() < 1e15 {

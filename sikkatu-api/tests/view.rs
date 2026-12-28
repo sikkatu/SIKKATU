@@ -440,7 +440,7 @@ fn view_chooses_deletes_and_brings_back_a_house() {
 
 /// What a document of a maker says is settled at the page and by nobody else: the page of the
 /// document is beside its values, the user chooses one of two readings, writes another or says
-/// that there is none, and confirms what he has seen.
+/// that there is none, takes out what is no thing at all, and confirms what he has seen.
 #[test]
 fn view_packs_are_settled_by_the_user_alone() {
     let s = server();
@@ -479,6 +479,7 @@ fn view_packs_are_settled_by_the_user_alone() {
     let todo = pack["todo"].as_array().unwrap();
     let path = |n: usize| todo[n]["path"].as_str().unwrap();
     assert_eq!((todo.len(), path(0)), (3, "tubes/15,1,R250/bar"));
+    assert_eq!(todo[0]["of"], "tubes/15,1,R250");
 
     // The page of the document is a picture and marks, and nothing of it runs or is fetched.
     let leaf = with(&s, &key, &format!("GET /view/page/house/{name}/d1/1"), b"");
@@ -547,21 +548,25 @@ fn view_packs_are_settled_by_the_user_alone() {
     assert_eq!(left(&say(first).json()), 2);
     let own = json!({"path": path(1), "text": "37,5", "reason": "the label"});
     assert_eq!(left(&say(own).json()), 1);
-    let now = say(json!({"path": path(2), "none": true, "reason": "page 1"})).json();
-    assert_eq!((left(&now), of_house()["open"].take()), (0, json!(0)));
+    // Of what is no thing at all nothing is asked any more.
+    let whole = todo[2]["of"].as_str().unwrap();
+    let records = |v: &Value| v["parts"][0]["records"].as_array().unwrap().len();
+    let one = say(json!({"path": whole, "none": true, "reason": "page 1"})).json();
+    assert_eq!((left(&one), records(&one)), (0, 2));
+    assert_eq!(of_house()["open"], json!(0));
+    let now = say(json!({"path": path(1), "none": true, "reason": "page 1"})).json();
+    let again = say(json!({"path": whole, "none": true, "reason": "page 1"}));
+    assert_eq!(again.no(), no(422, "bad-args", "vendor-path"));
     let of = |name: &str| {
         let all = now["parts"][0]["records"].as_array().unwrap().iter();
-        let one = all.clone().find(|r| r["record"] == name).unwrap();
+        let one = all.clone().find(|r| r["record"] == name)?;
         let values = one["values"].as_array().unwrap().iter();
         let bar = values.clone().find(|v| v["field"] == "bar");
         let text = bar.map(|v| v["text"].as_str().unwrap().split(' ').next().unwrap());
         text.map(str::to_string)
     };
     let each = ["15,1,R250", "22,1,R250", "28,1.5,R250"].map(of);
-    assert_eq!(
-        each,
-        [Some("58".to_string()), Some("37,5".to_string()), None]
-    );
+    assert_eq!(each, [Some("58".to_string()), None, None]);
     // What he confirms is what he has seen, not what it was before.
     let r = say(json!({"confirm": pack["sha256"]}));
     assert_eq!(r.status, 422, "{}", r.json());
@@ -576,10 +581,7 @@ fn view_packs_are_settled_by_the_user_alone() {
     assert!(lines.iter().all(|l| l.actor == Actor::User));
     lines.retain(|l| l.result == "ok");
     let ops: Vec<&str> = lines.iter().map(|l| &l.op[..]).collect();
-    assert_eq!(
-        ops,
-        ["vendor.set", "vendor.set", "vendor.set", "vendor.confirm"]
-    );
+    assert_eq!(ops, [&["vendor.set"; 4][..], &["vendor.confirm"]].concat());
 
     let r = with(&s, &key, &format!("DELETE {at}"), b"");
     assert_eq!(r.no(), bad(405, "http-method"));

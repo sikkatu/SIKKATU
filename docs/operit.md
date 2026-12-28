@@ -137,14 +137,21 @@ screen, or attach a PDF of your own. From then on:
   waits for you. A curve that has no table beside it is named with its page.
 - **You settle it on the screen, tab Makers' data.** The page of the document stands there as it is
   printed, and the value in question is marked on it. Choose which reading is right, write another
-  one, or say that there is none. Any other value can be looked at in its place and put right too.
+  one, or say that there is none. **Skip** leaves a question for later, and **Remove this entry**
+  takes out the whole of what is no thing at all, when you say so once more: the program may have
+  taken a word for the name of a unit. Any other value can be looked at in its place and put right
+  too. Pages with numbers that do not show what they are of are named.
 - **You confirm it, and nobody else can.** No tool of the model does it. Until then nothing is
   calculated by the data, and when a value is changed afterwards they have to be confirmed again.
 - **What the document does not say is named,** and no number is made up for it. Add another document
   of the same equipment to the same data: where the two print different numbers, you are asked.
+- **A document can be read again.** Say "read the document of the drain pipes again" while its data
+  are a draft: the answers of the model are kept in the project, so it takes seconds, and what you
+  have settled stays.
 
 Makers err as well: in one manual the same unit has 28 kW in one table and 28.5 kW in another. Such
-places are named with both pages.
+places are named with both pages. A misprint the size of a copper tube gives away, so many litres in
+a metre of it, is left out without a question.
 
 A document that is all pictures has no numbers the program can take. Look for another edition of it:
 the ones of makers have text in them. A leaflet or a catalogue has too few numbers as a rule;
@@ -310,7 +317,9 @@ the result where the link above leads.
   at a time, and brings the answers to `/jobs/JOB/answers/N`. The server knows no key and no
   provider; what it asks, and that it is asked well, is its own business, and every answer goes
   into the journal of the project as that of any other model. Such a call is waited for up to 25
-  minutes, and `sikkatu:job` goes on with it.
+  minutes, and `sikkatu:job` goes on with it. A question nobody has answered in a quarter of an hour
+  is asked once more, and an answer that comes later still answers it, or the same question of the
+  next call.
 - Every call carries an `Idempotency-Key`. When an answer is lost, the package asks for it again
   by that key and the operation is not made twice. When the server was started anew meanwhile
   (`run` of `GET /health` tells), the key says nothing any more, and the model is told so.

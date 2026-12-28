@@ -1,0 +1,83 @@
+{
+  "pack": "nordvik-hr-t-vrf-outdoor",
+  "kind": "vrf-outdoor",
+  "status": "draft",
+  "maker": "NORDVIK",
+  "series": "HR-T",
+  "sources": [
+    {"id": "d1", "file": "inputs/vendor/doc.pdf", "sha256": "33a1aec4684b32a799053563c7e9ee5e4db3dcc5a859bab3a1a7a012dcec982e", "pages": 4}
+  ],
+  "items": [
+    {
+      "model": {"v": "HR-T224W3", "src": "d1:1:2-1", "q": "Model name | HR-T224W3"},
+      "hp": {"v": 8, "src": "d1:1:2-1", "q": "HP | 8", "also": ["d1:3:2-3"]},
+      "cooling_kw": {"v": 22.4, "src": "d1:1:2-1", "q": "Cooling capacity kW | 22.4"},
+      "heating_kw": {"v": 25, "src": "d1:1:2-1", "q": "Heating capacity kW | 25.0"},
+      "power": {"v": "380-415/3/50", "src": "d1:1:2-1", "q": "Power supply V/Ph/Hz | 380-415/3/50", "also": ["d1:3:2-3"]},
+      "mca_a": {"v": 17, "src": "d1:3:2-3", "q": "MCA | 8HP | 17"},
+      "mfa_a": {"v": 20, "src": "d1:3:2-3", "q": "MFA | 8HP | 20"}
+    },
+    {
+      "model": {"v": "HR-T280W3", "src": "d1:1:2-1", "q": "Model name | HR-T280W3"},
+      "hp": {"v": 10, "src": "d1:1:2-1", "q": "HP | 10", "also": ["d1:3:2-3"]},
+      "cooling_kw": {"v": 28, "src": "d1:1:2-1", "q": "Cooling capacity kW | 28.0"},
+      "heating_kw": {"v": 31.5, "src": "d1:1:2-1", "q": "Heating capacity kW | 31.5"},
+      "power": {"v": "380-415/3/50", "src": "d1:1:2-1", "q": "Power supply V/Ph/Hz | 380-415/3/50", "also": ["d1:3:2-3"]},
+      "mca_a": {"v": 21, "src": "d1:3:2-3", "q": "MCA | 10HP | 21"},
+      "mfa_a": {"v": 25, "src": "d1:3:2-3", "q": "MFA | 10HP | 25"}
+    },
+    {
+      "model": {"v": "HR-T400W3", "src": "d1:1:2-1", "q": "Model name | HR-T400W3"},
+      "hp": {"v": 14, "src": "d1:1:2-1", "q": "HP | 14", "also": ["d1:3:2-3"]},
+      "cooling_kw": {"v": 40, "src": "d1:1:2-1", "q": "Cooling capacity kW | 40.0"},
+      "heating_kw": {"v": 45, "src": "d1:1:2-1", "q": "Heating capacity kW | 45.0"},
+      "power": {"v": "380-415/3/50", "src": "d1:1:2-1", "q": "Power supply V/Ph/Hz | 380-415/3/50", "also": ["d1:3:2-3"]},
+      "mca_a": {"v": 27, "src": "d1:3:2-3", "q": "MCA | 14HP | 27"},
+      "mfa_a": {"v": 32, "src": "d1:3:2-3", "q": "MFA | 14HP | 32"}
+    }
+  ],
+  "combinations": [
+    {
+      "hp": {"v": 8, "src": "d1:2:2-2", "q": "System capacity HP | 22.4 | 8"},
+      "cooling_kw": {"v": 22.4, "src": "d1:2:2-2", "q": "System capacity kW | 22.4"},
+      "units": {"v": 1, "src": "d1:2:2-2", "q": "Number of units | 22.4 | 1"},
+      "modules": {"v": [8], "src": "d1:2:2-2", "q": "Modules 8 | 22.4 | ●"}
+    },
+    {
+      "hp": {"v": 10, "src": "d1:2:2-2", "q": "System capacity HP | 28.0 | 10"},
+      "cooling_kw": {"v": 28, "src": "d1:2:2-2", "q": "System capacity kW | 28.0"},
+      "units": {"v": 1, "src": "d1:2:2-2", "q": "Number of units | 28.0 | 1"},
+      "modules": {"v": [10], "src": "d1:2:2-2", "q": "Modules 10 | 28.0 | ●"}
+    },
+    {
+      "hp": {"v": 14, "src": "d1:2:2-2", "q": "System capacity HP | 40.0 | 14"},
+      "cooling_kw": {"v": 40, "src": "d1:2:2-2", "q": "System capacity kW | 40.0"},
+      "units": {"v": 1, "src": "d1:2:2-2", "q": "Number of units | 40.0 | 1"},
+      "modules": {"v": [14], "src": "d1:2:2-2", "q": "Modules 14 | 40.0 | ●"}
+    },
+    {
+      "hp": {"v": 18, "src": "d1:2:2-2", "q": "System capacity HP | 50.4 | 18"},
+      "cooling_kw": {"v": 50.4, "src": "d1:2:2-2", "q": "System capacity kW | 50.4"},
+      "units": {"v": 2, "src": "d1:2:2-2", "q": "Number of units | 50.4 | 2"},
+      "modules": {"v": [8,10], "src": "d1:2:2-2", "q": "Modules 10 | 50.4 | ●"}
+    },
+    {
+      "hp": {"v": 22, "src": "d1:2:2-2", "q": "System capacity HP | 62.4 | 22"},
+      "cooling_kw": {"v": 62.4, "src": "d1:2:2-2", "q": "System capacity kW | 62.4"},
+      "units": {"v": 2, "src": "d1:2:2-2", "q": "Number of units | 62.4 | 2"},
+      "modules": {"v": [8,14], "src": "d1:2:2-2", "q": "Modules 14 | 62.4 | ●"}
+    },
+    {
+      "hp": {"v": 28, "src": "d1:2:2-2", "q": "System capacity HP | 80.0 | 28"},
+      "cooling_kw": {"v": 80, "src": "d1:2:2-2", "q": "System capacity kW | 80.0"},
+      "units": {"v": 2, "src": "d1:2:2-2", "q": "Number of units | 80.0 | 2"},
+      "modules": {"v": [14,14], "src": "d1:2:2-2", "q": "Modules 14 | 80.0 | ●●"}
+    }
+  ],
+  "ratio": [],
+  "cooling": [],
+  "heating": [],
+  "length": [],
+  "space": {},
+  "history": []
+}

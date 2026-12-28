@@ -132,5 +132,84 @@
     ]},
     {"p": "Рис. 2. График расхода воздуха в зависимости от разности давлений"},
     {"curve": [[0, 0], [5, 21], [10, 32], [20, 47], [40, 68]]}
+  ]],
+  "vi07/doc": [[
+    {"h": "NORDVIK VRF HR-T series: engineering data"},
+    {"p": "TEST: this document is made up for the tests of Sikkatu, and so are all of its numbers. Edition 2026-02 V1."},
+    {"p": "Table 2-1: Specifications of single units"},
+    {"grid": [
+      [{"t": "Model name", "cols": 2}, "HR-T224W3", "HR-T280W3", "HR-T400W3"],
+      [{"t": "HP", "cols": 2}, "8", "10", "14"],
+      ["Power supply", "V/Ph/Hz", {"t": "380-415/3/50", "cols": 3}],
+      [{"t": "Cooling capacity", "cols": 1}, "kW", "22.4", "28.0", "40.0"],
+      [{"t": "Heating capacity", "cols": 1}, "kW", "25.0", "31.5", "45.0"]
+    ]}
+  ], [
+    {"h": "NORDVIK VRF HR-T series: engineering data"},
+    {"p": "Table 2-2: Combinations of units"},
+    {"grid": [
+      [{"t": "System capacity", "cols": 2}, "Number of units", {"t": "Modules", "cols": 3}],
+      ["kW", "HP", "", "8", "10", "14"],
+      ["22.4", "8", "1", "●", "", ""],
+      ["28.0", "10", "1", "", "●", ""],
+      ["40.0", "14", "1", "", "", "●"],
+      ["50.4", "18", "2", "●", "●", ""],
+      ["62.4", "22", "2", "●", "", "●"],
+      ["80.0", "28", "2", "", "", "●●"]
+    ]}
+  ], [
+    {"h": "NORDVIK VRF HR-T series: engineering data"},
+    {"p": "Table 2-3: Electrical characteristics"},
+    {"grid": [
+      ["Capacity", "Hz", "Volts", "MCA", "MFA"],
+      ["8HP", "50", "380~415", "17", "20"],
+      ["10HP", "50", "380~415", "21", "25"],
+      ["14HP", "50", "380~415", "27", "32"],
+      ["18HP", "50", "380~415", "38", "40"],
+      ["22HP", "50", "380~415", "44", "50"]
+    ]}
+  ], [
+    {"h": "NORDVIK VRF HR-T series: engineering data"},
+    {"p": "Table 2-4: Sound pressure at half speed of the fan"},
+    {"grid": [
+      ["Place of the unit", "dB(A)"],
+      ["At a wall", "49"],
+      ["In a corner", "52"],
+      ["On a roof", "46"]
+    ]}
+  ]],
+  "vi08/doc": [[
+    {"h": "KUPRUM copper tubes EN 1057"},
+    {"p": "TEST: this document is made up for the tests of Sikkatu, and so are all of its numbers."},
+    {"p": "Table 1: Straight lengths"},
+    {"grid": [
+      ["Dimension mm", "Operating pressure bar", "Nominal weight kg/m", "Water content l/m"],
+      ["14 x 1.0", "88", "0.365", "0.113"],
+      ["20 x 1.0", "59", "0.534", "0.254"],
+      ["26 x 1.2", "54", "0.836", "0.437"]
+    ]},
+    {"p": "Table 2: The same tubes, other packages"},
+    {"grid": [
+      ["Dimension mm", "Operating pressure bar", "Nominal weight kg/m", "Water content l/m"],
+      ["14 x 1.0", "88", "0.366", "8.84"],
+      ["20 x 1.0", "59", "0.535", "3.93"],
+      ["26 x 1.2", "54", "0.836", "2.29"]
+    ]}
+  ], [
+    {"h": "KUPRUM copper tubes EN 1057"},
+    {"p": "Tubes for refrigerants"},
+    {"grid": [
+      ["433009522", "9.52", "3/8\"", "0.56", "0.141", "0.055", "20"],
+      ["433012702", "12.70", "1/2\"", "0.75", "0.252", "0.099", "20"],
+      ["433015872", "15.87", "5/8\"", "0.93", "0.390", "0.154", "10"]
+    ]}
+  ], [
+    {"h": "KUPRUM copper tubes EN 1057"},
+    {"p": "Pairs of tubes in one insulation"},
+    {"grid": [
+      ["Dimension mm", "Nominal weight kg/m", "Water content l/m"],
+      ["6 x 1.0 – 10 x 1.0", "0.393", "0.063"],
+      ["6 x 1.0 – 12 x 1.0", "0.449", "0.092"]
+    ]}
   ]]
 }

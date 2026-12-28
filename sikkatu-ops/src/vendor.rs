@@ -37,9 +37,12 @@ use sikkatu_vendor::issues::{issues, of_house};
 use sikkatu_vendor::kinds::Kind as DocKind;
 use sikkatu_vendor::names::names;
 use sikkatu_vendor::pack::{self, is_name, name_from, Confirmed, Pack, Source, Status};
-use sikkatu_vendor::read::{by_words, said_by_words, Book, Item, Reader, Said, Settled, Use, ONCE};
+use sikkatu_vendor::read::{
+    by_words, said_by_words, settle_again, Book, Candidate, Item, Reader, Said, Settled, Use, ONCE,
+};
 use sikkatu_vendor::review::{Review, Unread, Why};
 use sikkatu_vendor::show;
+use sikkatu_vendor::take::RANGE;
 use sikkatu_verify::Packs;
 
 use crate::call::{reason_text, CallError, LlmMode};
@@ -97,10 +100,11 @@ pub fn pack_names(root: &Path) -> Vec<String> {
     out
 }
 
-/// A pack of the project with its review; one without a review has a new one.
+/// A pack of the project with its review; one without a review has a new one. What of its file
+/// cannot stand in a pack is left out, and its pages are told.
 pub fn read_pack(root: &Path, name: &str) -> Result<(Pack, Review), String> {
     let text = fs::read_to_string(root.join(pack_file(name))).map_err(|e| e.to_string())?;
-    let pack = Pack::read(&text).map_err(|faults| {
+    let (mut pack, lost) = Pack::open(&text).map_err(|faults| {
         let first = faults.first().map(|f| format!("{}: {}", f.path, f.what));
         first.unwrap_or_default()
     })?;
@@ -108,10 +112,14 @@ pub fn read_pack(root: &Path, name: &str) -> Result<(Pack, Review), String> {
         return Err(format!("pack: {}", pack.pack));
     }
     let review = fs::read_to_string(root.join(review_file(name))).ok();
-    let review = review.and_then(|t| Review::read(&t).ok());
-    let review = review.map(|r| r.after(&pack, ""));
+    let review = review.and_then(|t| Review::read(&t).ok()).map(|mut r| {
+        if pack.status == Status::Draft {
+            settle_again(&mut pack, &mut r);
+        }
+        r.after(&pack, "")
+    });
     let new = || Review::of(&pack, Settled::default(), Vec::new(), Vec::new());
-    let review = review.unwrap_or_else(new);
+    let review = review.unwrap_or_else(new).with_lost(&lost);
     Ok((pack, review))
 }
 
@@ -353,10 +361,15 @@ impl Reading<'_> {
         Ok(out)
     }
 
-    /// What the document is, and which of its tables are of which part.
+    /// What the document is, and which of its tables are of which part. A question nobody has
+    /// answered is asked once more.
     fn index(&mut self) -> Result<Index, CallError> {
         self.ctx.llm.to_make(3);
-        let got = self.ask(&[Want::Index], false)?.remove(0);
+        let mut got = self.ask(&[Want::Index], false)?.remove(0);
+        if matches!(got, Err(LlmError::NoAnswer { .. })) {
+            self.ctx.llm.to_make(self.requests + 3);
+            got = self.ask(&[Want::Index], false)?.remove(0);
+        }
         let v = got.map_err(|e| call_error(INGEST, e))?;
         serde_json::from_value(v).map_err(internal)
     }
@@ -439,14 +452,16 @@ impl Reading<'_> {
         out
     }
 
-    /// Reads the document: what three readers say, put together with what the pack has.
+    /// Reads the document, the number `d` of its pack: what three readers say, put together with
+    /// what the pack has; the pages of the tables nobody has read, and of those whose rows nobody
+    /// could name.
     fn read(
         &mut self,
         begun: Option<(&Pack, &Review)>,
+        d: usize,
         index: &Index,
-    ) -> Result<(Settled, Vec<u32>), CallError> {
+    ) -> Result<(Settled, [Vec<u32>; 2]), CallError> {
         let spec = self.kind.spec();
-        let d = begun.map_or(0, |(p, _)| p.sources.len());
         let words = by_words(spec, &self.doc);
         let said = said_by_words(spec, &self.doc);
         self.parts = self.groups_of(&words);
@@ -491,6 +506,7 @@ impl Reading<'_> {
                 book.add(spec, d, doc, *by, uses, said);
             }
             book.draw(spec, d, doc);
+            book.join(spec);
             book
         };
         let two = book(
@@ -552,27 +568,36 @@ impl Reading<'_> {
             .lost
             .iter()
             .filter(|i| !read(i))
-            .flat_map(|i| &self.groups[*i].grids);
-        let lost: BTreeSet<u32> = lost.map(|g| self.doc.grids[*g].page).collect();
-        Ok((whole.settle(spec), lost.into_iter().collect()))
+            .flat_map(|i| self.groups[*i].grids.clone());
+        let pages = |grids: BTreeSet<usize>| -> Vec<u32> {
+            let of: BTreeSet<u32> = grids.iter().map(|g| self.doc.grids[*g].page).collect();
+            of.into_iter().collect()
+        };
+        let unread = [pages(lost.collect()), pages(whole.nameless(d))];
+        Ok((whole.settle(spec), unread))
     }
 }
 
-/// The name of a new pack: a draft of the same document that nobody has touched gives its own.
-fn new_name(root: &Path, words: &[&str], sha: &Sha256Hex) -> String {
+/// The name of a new pack.
+fn new_name(root: &Path, words: &[&str]) -> String {
     let base = Some(name_from(words))
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| "pack".to_string());
-    let free = |name: &String| match read_pack(root, name) {
-        Err(_) => !root.join(pack_file(name)).exists(),
-        Ok((p, _)) => {
-            p.status == Status::Draft
-                && p.history.is_empty()
-                && matches!(&p.sources[..], [s] if s.sha256 == *sha)
-        }
-    };
+    let free = |name: &String| !root.join(pack_file(name)).exists();
     let names = std::iter::once(base.clone()).chain((2..).map(|n| format!("{base}-{n}")));
     names.into_iter().find(free).expect("a number is free")
+}
+
+/// Whether the document `sha` is one of the pack, and nobody has confirmed that yet.
+fn drafted(pack: &Pack, sha: &Sha256Hex) -> bool {
+    pack.status == Status::Draft && pack.sources.iter().any(|s| s.sha256 == *sha)
+}
+
+/// The draft that has the document `sha` already.
+fn draft_of(root: &Path, kind: DocKind, sha: &Sha256Hex) -> Option<(Pack, Review)> {
+    let all = pack_names(root).into_iter();
+    let mut all = all.filter_map(|name| read_pack(root, &name).ok());
+    all.find(|(p, _)| p.kind == kind && drafted(p, sha))
 }
 
 fn vendor_ingest(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
@@ -596,7 +621,8 @@ fn vendor_ingest(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, Ca
             let kind = [("pack", pack.pack.clone()), ("kind", pack.kind.to_string())];
             return Err(bad_arg(INGEST, "/kind", "vendor-pack-kind", &kind));
         }
-        if pack.sources.iter().any(|s| s.sha256 == sha) {
+        let has = pack.sources.iter().any(|s| s.sha256 == sha);
+        if has && !drafted(pack, &sha) {
             return Err(bad_arg(
                 INGEST,
                 "/pack",
@@ -614,10 +640,21 @@ fn vendor_ingest(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, Ca
         let of = [("pages", pages.to_string()), ("max", PAGES_MAX.to_string())];
         return Err(op_failed(INGEST, "pdf-too-long", &of));
     }
-    let id = format!(
-        "d{}",
-        begun.as_ref().map_or(0, |(p, _)| p.sources.len()) + 1
-    );
+    // A document a draft has already is read anew: the answers of the model are kept, and what a
+    // person has said of it stands.
+    let mut begun = begun.or_else(|| draft_of(ctx.root, a.kind, &sha));
+    let sources = begun.as_ref().map_or(&[][..], |(p, _)| &p.sources[..]);
+    let d = sources.iter().position(|s| s.sha256 == sha);
+    let called = d
+        .map(|d| sources[d].file.clone())
+        .filter(|_| a.file.is_none());
+    let d = d.unwrap_or(sources.len());
+    let id = format!("d{}", d + 1);
+    let before = begun.as_ref().map(|(p, _)| p.clone());
+    if let Some((pack, review)) = &mut begun {
+        *pack = pack.without(&id);
+        *review = review.clone().without(&id);
+    }
     let doc = Doc::open(&id, &bytes).map_err(bad)?;
     let pictures = doc.pictures();
     if pictures.len() == doc.pages.len() {
@@ -639,20 +676,26 @@ fn vendor_ingest(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, Ca
         reading.doc.model.get_or_insert(model);
     }
     reading.doc.series = Some(index.series.trim().to_string());
-    let (settled, lost) = reading.read(begun.as_ref().map(|(p, r)| (p, r)), &index)?;
+    let (mut settled, [lost, nameless]) =
+        reading.read(begun.as_ref().map(|(p, r)| (p, r)), d, &index)?;
     if settled.parts.iter().all(|(_, r)| r.is_empty()) && settled.open.is_empty() {
         let kind = names().kind(a.kind).to_string();
         return Err(op_failed(INGEST, "vendor-nothing", &[("kind", kind)]));
     }
     let source = Source {
         id: id.clone(),
-        file: file_name(a.file.as_deref(), a.blob.as_ref()),
+        file: called.unwrap_or_else(|| file_name(a.file.as_deref(), a.blob.as_ref())),
         sha256: sha.clone(),
         edition: index.edition(&reading.doc),
         pages: u32::try_from(pages).unwrap_or(u32::MAX),
     };
     let mut unread: Vec<Unread> = Vec::new();
-    for (pages, why) in [(pictures, Why::Picture), (lost, Why::Model)] {
+    let of = [
+        (pictures, Why::Picture),
+        (lost, Why::Model),
+        (nameless, Why::Nameless),
+    ];
+    for (pages, why) in of {
         if !pages.is_empty() {
             unread.push(Unread {
                 doc: id.clone(),
@@ -662,11 +705,14 @@ fn vendor_ingest(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, Ca
         }
     }
     let mut drawn = curves(a.kind, &reading.doc);
-    let pack = match begun {
+    let mut pack = match begun {
         Some((mut pack, review)) => {
             drawn.splice(0..0, review.curves);
             unread.splice(0..0, review.unread);
-            pack.sources.push(source);
+            match pack.sources.get_mut(d) {
+                Some(s) => *s = source,
+                None => pack.sources.push(source),
+            }
             pack.parts = settled.parts.clone();
             pack.status = Status::Draft;
             pack.confirmed = None;
@@ -675,7 +721,7 @@ fn vendor_ingest(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, Ca
         None => {
             let words = [index.maker.trim(), index.series.trim(), a.kind.as_str()];
             Pack {
-                pack: new_name(ctx.root, &words, &sha),
+                pack: new_name(ctx.root, &words),
                 kind: a.kind,
                 status: Status::Draft,
                 maker: index.maker.trim().to_string(),
@@ -687,6 +733,23 @@ fn vendor_ingest(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, Ca
             }
         }
     };
+    if let Some(before) = &before {
+        pack.as_ordered(before);
+    }
+    // What would keep the file from being read again waits for a person outside of it.
+    for (path, v) in pack.mend() {
+        let one = Candidate {
+            v: v.v,
+            src: v.src,
+            q: v.q,
+            by: Vec::new(),
+        };
+        settled.open.push(Item {
+            path,
+            code: RANGE.to_string(),
+            values: vec![one],
+        });
+    }
     let review = Review::of(&pack, settled, drawn, unread);
     keep(ctx, &pack, &review)?;
     let mut out = summary(&pack, &review);
@@ -1041,11 +1104,16 @@ fn vendor_set(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         return Ok(Value::Null);
     }
     let (mut pack, review) = pack_of(SET, ctx, &a.pack)?;
-    pack.set(&a.path, &a.value, a.reason.trim())
-        .map_err(|f| match &f.path[..] {
-            "path" => bad_arg(SET, "/path", "vendor-path", &[("detail", f.what)]),
-            _ => bad_arg(SET, "/value", "vendor-value", &[("detail", f.what)]),
-        })?;
+    let reason = a.reason.trim();
+    match a.value.is_null() && review.asks(&pack, &a.path) {
+        true => pack.take_out(&a.path, reason),
+        false => pack
+            .set(&a.path, &a.value, reason)
+            .map_err(|f| match &f.path[..] {
+                "path" => bad_arg(SET, "/path", "vendor-path", &[("detail", f.what)]),
+                _ => bad_arg(SET, "/value", "vendor-value", &[("detail", f.what)]),
+            })?,
+    }
     let review = review.after(&pack, &a.path);
     keep(ctx, &pack, &review)?;
     // What was designed by it is out of date from now on.

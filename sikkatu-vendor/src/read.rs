@@ -10,6 +10,7 @@
 //! says which it is.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::f64::consts::PI;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as Json};
@@ -21,7 +22,7 @@ use crate::kinds::{KindSpec, Part, Type};
 use crate::pack::{at, Pack, OWNER};
 use crate::review::Review;
 use crate::sheet::Reading;
-use crate::take::{key_of, take, value, Record, Taken, Value, HOLE, ORDER, RANGE, UNIT};
+use crate::take::{key_of, take, value, Record, Remark, Taken, Value, HOLE, ORDER, RANGE, UNIT};
 use crate::{matrix, printed, words};
 
 /// Two readers have read one place otherwise.
@@ -132,9 +133,8 @@ pub fn by_words(spec: &KindSpec, doc: &Doc) -> Vec<Use> {
             };
             reading.part = name.to_string();
             let own: Vec<String> = take(part, &reading, &place)
-                .records
                 .iter()
-                .map(|r| key_of(part, r))
+                .map(|(r, _)| key_of(part, r))
                 .collect();
             let adds = words::adds(part, &reading);
             let one = Use { grid, reading };
@@ -186,6 +186,31 @@ pub fn said_by_words(spec: &KindSpec, doc: &Doc) -> Vec<Said> {
 #[derive(Clone, Debug, Default)]
 pub struct Book {
     parts: Vec<(String, Vec<Entry>)>,
+    /// The rows of which their reader has not told what they are of.
+    waiting: Vec<Waiting>,
+    /// What each reader has made of a table it has taken for a part.
+    tables: BTreeMap<(usize, usize, String, Reader), Rows>,
+    /// The records that are called by the series of a document: the part, the document, the name.
+    series: BTreeSet<(String, usize, String)>,
+    /// The name of a thing of which only the text speaks, as the document tells it.
+    covers: BTreeMap<String, Value>,
+}
+
+/// A row without the name of what it is of.
+#[derive(Clone, Debug)]
+struct Waiting {
+    part: String,
+    d: usize,
+    by: Reader,
+    row: Row,
+}
+
+/// The rows of a table, or its columns, that are records of a part: those with a name, and those
+/// of which nobody can tell what they are of.
+#[derive(Clone, Copy, Debug, Default)]
+struct Rows {
+    named: usize,
+    nameless: usize,
 }
 
 /// Whether two names are of one thing: a space or the size of a letter tells no difference.
@@ -201,7 +226,10 @@ impl Book {
             .names()
             .map(|n| (n.to_string(), Vec::new()))
             .collect();
-        Book { parts }
+        Book {
+            parts,
+            ..Book::default()
+        }
     }
 
     /// What a pack says already, before another document is added to it: what was agreed on stands
@@ -299,6 +327,28 @@ impl Book {
         }
     }
 
+    /// Puts down all that a row says.
+    fn row(&mut self, part: &Part, name: &str, d: usize, by: Reader, row: Row) {
+        let key = key_of(part, &row.record);
+        let one = |value: Value, flag| Claim {
+            value,
+            by: BTreeSet::from([by]),
+            at: (d, Some(row.grid)),
+            flag,
+        };
+        for r in &row.remarks {
+            self.claim(name, &key, &r.field, one(r.value.clone(), Some(r.code)));
+        }
+        for (field, v) in row.record {
+            let told = |r: &Remark| r.field == field && r.value.v == v.v;
+            if !row.remarks.iter().any(told) {
+                self.claim(name, &key, &field, one(v, None));
+            }
+        }
+        let of = (d, row.grid, name.to_string(), by);
+        self.tables.entry(of).or_default().named += 1;
+    }
+
     /// What the reader `by` has read of the document `d`.
     pub fn add(
         &mut self,
@@ -314,28 +364,33 @@ impl Book {
             let taken: Vec<(usize, Taken)> = own
                 .map(|u| (u.grid, take(part, &u.reading, &doc.place(u.grid))))
                 .collect();
-            for (grid, record, remarks) in records(part, doc, taken) {
-                let key = key_of(part, &record);
-                let one = |value: Value, flag| Claim {
-                    value,
-                    by: BTreeSet::from([by]),
-                    at: (d, Some(grid)),
-                    flag,
-                };
-                for (field, code, v) in &remarks {
-                    self.claim(name, &key, field, one(v.clone(), Some(*code)));
+            for row in rows(part, doc, taken) {
+                if row.series {
+                    let own = (name.to_string(), d, key_of(part, &row.record));
+                    self.series.insert(own);
                 }
-                for (field, v) in record {
-                    if !remarks.iter().any(|(f, _, r)| *f == field && r.v == v.v) {
-                        self.claim(name, &key, &field, one(v, None));
-                    }
+                match part.unnamed(|k| row.record.contains_key(k)).is_empty() {
+                    true => self.row(part, name, d, by, row),
+                    false => self.waiting.push(Waiting {
+                        part: name.to_string(),
+                        d,
+                        by,
+                        row,
+                    }),
                 }
             }
             for s in said.iter().filter(|s| s.part == name) {
                 // What the text says is of the one thing the document is about.
-                let key = match (part.one, doc.called()) {
-                    (false, Some((model, _))) => model.to_string(),
-                    _ => String::new(),
+                let key = match (part.one, called(part, doc)) {
+                    (true, _) => String::new(),
+                    (false, Some((model, cover))) => {
+                        if doc.model.is_none() {
+                            self.series.insert((name.to_string(), d, model.clone()));
+                        }
+                        self.covers.entry(model.clone()).or_insert(cover);
+                        model
+                    }
+                    (false, None) => continue,
                 };
                 let one = Claim {
                     value: s.value.clone(),
@@ -378,10 +433,111 @@ impl Book {
         }
     }
 
-    /// The tables with a value only one reader has seen, or that two have read otherwise: these
-    /// are looked at once more.
+    /// Finds what the rows without a name are of, once all readers are through: a table that says
+    /// the size alone means the one model of that size. Numbers of which nobody can tell what
+    /// they are of are none.
+    pub fn join(&mut self, spec: &KindSpec) {
+        for mut w in std::mem::take(&mut self.waiting) {
+            let part = spec.parts.get(&w.part).expect("a part of the kind");
+            let of = |alias: &String| {
+                let own = &w.row.record.get(alias)?.v;
+                let has = |e: &&Entry| {
+                    let all = e.fields.get(alias).into_iter().flatten();
+                    all.into_iter().any(|c| c.value.v == *own)
+                };
+                let (_, all) = self.parts.iter().find(|(n, _)| *n == w.part)?;
+                let mut all = all.iter().filter(has);
+                let one = all.next().filter(|_| all.next().is_none())?;
+                one.fields
+                    .get(part.named()?)?
+                    .first()
+                    .map(|c| c.value.clone())
+            };
+            let alias = part.alias.as_ref();
+            // A size of which there is no model is of something else: a system of several units.
+            let sized = |alias: &String| {
+                let own = self.parts.iter().filter(|(n, _)| *n == w.part);
+                let mut all = own.flat_map(|(_, all)| all);
+                w.row.record.contains_key(alias) && all.any(|e| e.fields.contains_key(alias))
+            };
+            match (alias.and_then(of), part.named()) {
+                (Some(model), Some(field)) => {
+                    w.row.record.insert(field.to_string(), model);
+                    self.row(part, &w.part, w.d, w.by, w.row);
+                }
+                _ if alias.is_some_and(sized) => {}
+                _ => {
+                    let of = (w.d, w.row.grid, w.part, w.by);
+                    self.tables.entry(of).or_default().nameless += 1;
+                }
+            }
+        }
+        for (part, d, name) in std::mem::take(&mut self.series) {
+            self.part_series(&part, d, &name);
+        }
+    }
+
+    /// The series is none of its units: where the document gives them names of their own, what a
+    /// table says of the series is of nobody knows which of them, and what the text says is of
+    /// them all.
+    fn part_series(&mut self, part: &str, d: usize, name: &str) {
+        let all = self.entries(part);
+        let of = |e: &Entry| e.fields.values().flatten().map(|c| c.at.0).collect();
+        let docs: Vec<BTreeSet<usize>> = all.iter().map(of).collect();
+        let own = all.iter().position(|e| same_name(&e.name, name));
+        let Some(own) = own.filter(|i| docs[*i] == [d].into()) else {
+            return;
+        };
+        let units: Vec<usize> = (0..all.len())
+            .filter(|i| *i != own && docs[*i].contains(&d))
+            .collect();
+        if units.is_empty() {
+            return;
+        }
+        let series = std::mem::take(&mut all[own].fields);
+        let mut lost: BTreeSet<(usize, Reader)> = BTreeSet::new();
+        for (field, claims) in series {
+            for c in claims {
+                match c.at.1 {
+                    Some(grid) => lost.extend(c.by.iter().map(|by| (grid, *by))),
+                    None => units.iter().for_each(|i| {
+                        all[*i]
+                            .fields
+                            .entry(field.clone())
+                            .or_default()
+                            .push(c.clone());
+                    }),
+                }
+            }
+        }
+        all.remove(own);
+        for (grid, by) in lost {
+            let of = (d, grid, part.to_string(), by);
+            let rows = self.tables.entry(of).or_default();
+            rows.named = rows.named.saturating_sub(1);
+            rows.nameless += 1;
+        }
+    }
+
+    /// The tables of the document `d` that somebody has taken for a part, and of most of whose
+    /// rows nobody could tell what they are of.
+    pub fn nameless(&self, d: usize) -> BTreeSet<usize> {
+        let own = || self.tables.iter().filter(|((of, ..), _)| *of == d);
+        let read = own().filter(|(_, r)| r.named > 0 && r.named >= r.nameless);
+        let read: BTreeSet<usize> = read.map(|((_, grid, ..), _)| *grid).collect();
+        let all = own().map(|((_, grid, ..), _)| *grid);
+        all.filter(|grid| !read.contains(grid)).collect()
+    }
+
+    /// The tables with a value only one reader has seen, or that two have read otherwise, or whose
+    /// rows nobody has named: these are looked at once more.
     pub fn doubtful(&self) -> BTreeSet<(At, String)> {
-        let mut out = BTreeSet::new();
+        let mut named: BTreeMap<(At, String), usize> = BTreeMap::new();
+        for ((d, grid, part, _), rows) in &self.tables {
+            *named.entry(((*d, Some(*grid)), part.clone())).or_default() += rows.named;
+        }
+        let nameless = named.into_iter().filter(|(_, n)| *n == 0);
+        let mut out: BTreeSet<(At, String)> = nameless.map(|(at, _)| at).collect();
         for (part, entries) in &self.parts {
             for claims in entries.iter().flat_map(|e| e.fields.values()) {
                 for c in claims.iter().filter(|c| c.by.len() < 2 && c.at.1.is_some()) {
@@ -395,35 +551,102 @@ impl Book {
     /// What is agreed on.
     pub fn settle(self, spec: &KindSpec) -> Settled {
         let mut out = Settled::default();
-        for (part, entries) in self.parts {
-            let fields = spec.parts.get(&part).map(|p| &p.fields);
-            let drawn = |field: &str| {
-                fields
-                    .and_then(|f| f.get(field))
-                    .is_some_and(|f| f.kind == Type::Points)
-            };
+        for (name, entries) in self.parts {
+            let part = spec.parts.get(&name).expect("a part of the kind");
+            let ident = |field: &str| part.ident().any(|i| i == field);
+            let kind = |field: &str| part.fields.get(field).map(|f| f.kind);
             let mut records = Vec::new();
             for e in entries {
                 let mut record = Record::new();
-                for (field, claims) in e.fields {
-                    let path = path_of(&part, &e.name, &field);
-                    let (taken, open, look) = settled(&path, claims, drawn(&field));
-                    if let Some(v) = taken {
-                        record.insert(field, v);
-                    }
-                    out.open.extend(open);
+                let size = |k: &str| Some((k.to_string(), e.fields.get(k)?[0].value.v.as_f64()?));
+                let known: BTreeMap<String, f64> = part.ident().filter_map(size).collect();
+                let mut fields = e.fields;
+                let mut shown = false;
+                for (field, claims) in &mut fields {
+                    shown |= fit(part, &known, field, claims);
+                }
+                if shown {
+                    // The size itself is in its unit then.
+                    let size = |k: &String| part.key.contains(k) && known.contains_key(k);
+                    let own = fields
+                        .iter_mut()
+                        .filter(|(k, _)| size(k))
+                        .flat_map(|(_, all)| all);
+                    own.for_each(|c| c.flag = c.flag.filter(|f| *f != UNIT));
+                }
+                fields.retain(|_, all| !all.is_empty());
+                for (field, claims) in fields {
+                    let path = path_of(&name, &e.name, &field);
+                    // It is this record by its name: a space more in another table is no other.
+                    let known = ident(&field).then(|| claims[0].value.clone());
+                    let (taken, open, mut look) = settled(&path, claims, kind(&field));
+                    let taken = match known {
+                        Some(name) => {
+                            look.retain(|i| ![CONFLICT, READINGS].contains(&&i.code[..]));
+                            Some(taken.filter(|v| v.v == name.v).unwrap_or(name))
+                        }
+                        None => {
+                            out.open.extend(open);
+                            taken
+                        }
+                    };
                     out.look.extend(look);
+                    record.extend(taken.map(|v| (field, v)));
+                }
+                // What only the text speaks of has its name from the cover.
+                let named = part.named().filter(|n| !record.contains_key(*n));
+                if let (Some(field), Some(v)) = (named, self.covers.get(&e.name)) {
+                    record.insert(field.to_string(), v.clone());
                 }
                 if !record.is_empty() {
                     records.push(record);
                 }
             }
-            out.parts.push((part, records));
+            out.parts.push((name, records));
         }
         out.look
             .retain(|i| i.code != UNIT || !told_by_items(&out.parts, &i.path));
         out
     }
+}
+
+/// Weighs anew what nobody has settled in a draft: a program that knows more of what is one value
+/// than the one that has read the document asks less.
+pub fn settle_again(pack: &mut Pack, review: &mut Review) {
+    let spec = pack.kind.spec();
+    let mut left: Vec<Item> = Vec::new();
+    for i in std::mem::take(&mut review.open) {
+        let Some(place) = at(spec, &i.path) else {
+            continue;
+        };
+        let part = spec.parts.get(&place.part).expect("it was found by it");
+        let flag = [RANGE, ONCE].into_iter().find(|f| i.code == *f);
+        let claim = |c: &Candidate| Claim {
+            value: value(c.v.clone(), &c.src, &c.q, None),
+            by: c.by.iter().copied().collect(),
+            at: (0, None),
+            flag,
+        };
+        let mut claims: Vec<Claim> = i.values.iter().map(claim).collect();
+        fit(part, &pack.known(&place), &place.field, &mut claims);
+        if claims.is_empty() {
+            continue;
+        }
+        let kind = part.fields.get(&place.field).map(|f| f.kind);
+        let (taken, open, look) = settled(&i.path, claims, kind);
+        match taken {
+            Some(v) if part.ident().any(|k| k == place.field) => drop(v),
+            Some(v) => match pack.put(&place, v) {
+                true => review.look.extend(look),
+                false => left.push(i),
+            },
+            None => left.extend(open.map(|open| Item {
+                code: i.code,
+                ..open
+            })),
+        }
+    }
+    review.open = left;
 }
 
 /// `items/MS01/N1-D/size_mm/w`: the part, the name of the record, the field. A record of a part
@@ -491,51 +714,70 @@ fn line(part: &Part, l: &Isoline, title: &str, src: &str) -> Option<Record> {
     Some(out)
 }
 
-/// The records of the tables of a part, each with what is wrong in it.
-type Read = (usize, Record, Vec<(String, &'static str, Value)>);
+/// The one thing a document is about as the name of a record of the part, when records are told
+/// by such.
+fn called(part: &Part, doc: &Doc) -> Option<(String, Value)> {
+    let (model, page) = doc.called().filter(|_| part.named().is_some())?;
+    let src = format!("{}:{page}:cover", doc.id);
+    Some((model.to_string(), value(json!(model), &src, model, None)))
+}
 
-fn records(part: &Part, doc: &Doc, taken: Vec<(usize, Taken)>) -> Vec<Read> {
-    let mut out: Vec<Read> = Vec::new();
-    for (grid, t) in taken {
-        let mut remarks = t.remarks;
-        for mut record in t.records {
-            // A sheet of the one thing a document is about does not name it.
+/// A record of a table with what is wrong in it.
+#[derive(Clone, Debug)]
+struct Row {
+    grid: usize,
+    record: Record,
+    remarks: Vec<Remark>,
+    /// It has no name of its own, and the document names only a series.
+    series: bool,
+}
+
+/// Whether rows without a name can all be of one thing: none says of it what another says
+/// otherwise.
+fn agree(part: &Part, taken: &Taken) -> bool {
+    let mut all: BTreeMap<(String, &str), &Json> = BTreeMap::new();
+    let bare = |r: &&(Record, Vec<Remark>)| !part.key.iter().any(|k| r.0.contains_key(k));
+    taken.iter().filter(bare).all(|(record, _)| {
+        let group = key_of(part, record);
+        let mut own = record.iter();
+        own.all(|(field, v)| *all.entry((group.clone(), field)).or_insert(&v.v) == &v.v)
+    })
+}
+
+/// The rows of the tables of a part.
+fn rows(part: &Part, doc: &Doc, taken: Vec<(usize, Taken)>) -> Vec<Row> {
+    let mut out: Vec<Row> = Vec::new();
+    for (grid, taken) in taken {
+        // A sheet of the one thing a document is about does not name it. A table that gives a
+        // number for each of several is not of one.
+        let cover = called(part, doc).filter(|_| agree(part, &taken));
+        let cover = cover.map(|(_, v)| v);
+        for (mut record, remarks) in taken {
             let known = part.key.iter().any(|k| record.contains_key(k));
-            if let (Some(field), Some((model, page))) =
-                (part.named().filter(|_| !known), doc.called())
-            {
-                if !record.contains_key(field) {
-                    let src = format!("{}:{page}:cover", doc.id);
-                    record.insert(field.to_string(), value(json!(model), &src, model, None));
-                }
+            let field = part.named().filter(|_| !known);
+            let cover = field.zip(cover.as_ref());
+            if let Some((field, cover)) = cover {
+                record.insert(field.to_string(), cover.clone());
             }
-            let bare = |r: &Record| {
-                let mut r = r.clone();
-                r.retain(|k, _| part.ident().any(|i| i == k));
-                key_of(part, &r)
-            };
-            let own = bare(&record);
-            // What is wrong is named by the record as it was before.
-            let (mine, rest): (Vec<_>, Vec<_>) = remarks
-                .into_iter()
-                .partition(|r| r.record == own || r.record.is_empty());
-            remarks = rest;
-            let mine: Vec<(String, &'static str, Value)> = mine
-                .into_iter()
-                .map(|r| (r.field, r.code, r.value))
-                .collect();
+            let series = cover.is_some() && doc.model.is_none();
             if part.matrix {
                 // A table that goes on over the page.
-                let last = out.iter_mut().rev().find(|(_, r, _)| bare(r) == own);
-                if let Some((_, r, m)) = last {
-                    if let Some(whole) = matrix::joined(part, r, &record) {
-                        *r = whole;
-                        m.extend(mine);
+                let own = key_of(part, &record);
+                let same = |r: &&mut Row| key_of(part, &r.record) == own;
+                if let Some(r) = out.iter_mut().rev().find(same) {
+                    if let Some(whole) = matrix::joined(part, &r.record, &record) {
+                        r.record = whole;
+                        r.remarks.extend(remarks);
                         continue;
                     }
                 }
             }
-            out.push((grid, record, mine));
+            out.push(Row {
+                grid,
+                record,
+                remarks,
+                series,
+            });
         }
     }
     out
@@ -549,19 +791,42 @@ fn figures(v: &Json) -> usize {
         .map_or(0, |(_, f)| f.len())
 }
 
-/// Whether two printed values are one: the same, or one the other rounded (`1.405` and `1.41`,
-/// `9.52` and `9.53` of a tube of three eighths of an inch).
-fn alike(a: &Json, b: &Json) -> bool {
-    let (Some(x), Some(y)) = (a.as_f64(), b.as_f64()) else {
-        return a == b;
-    };
-    let step = (0..figures(a).min(figures(b))).fold(1.0, |s, _| s / 10.0);
-    let near = (x - y).abs();
-    x == y
-        || (near <= 0.0061 * x.abs().max(y.abs())
-            && near <= 0.501 * step
-            && figures(a) != figures(b))
-        || (near < 0.0101 && x.min(y) > 6.0 && figures(a) == 2 && figures(b) == 2)
+/// So much of a number, and no more, one printing of it may be from another: a maker rounds the
+/// weight of one tube to 0.308 in a table and to 0.309 in the next.
+const HAIR: f64 = 0.0061;
+
+/// Whether two printed values are one.
+fn alike(kind: Option<Type>, a: &Json, b: &Json) -> bool {
+    match (a, b) {
+        _ if a == b => true,
+        _ if kind == Some(Type::Points) => alike_drawn(a, b),
+        // `220-240` of a column of volts and `1 phase, 220-240V, 50Hz`.
+        (Json::String(a), Json::String(b)) if kind == Some(Type::Text) => {
+            let dash = |c: char| {
+                if "~\u{2010}\u{2011}\u{2013}\u{2014}\u{2212}".contains(c) {
+                    '-'
+                } else {
+                    c
+                }
+            };
+            let bare = |t: &str| -> String {
+                let all = t.chars().filter(|c| !c.is_whitespace());
+                all.map(dash).collect::<String>().to_lowercase()
+            };
+            let (a, b) = (bare(a), bare(b));
+            a.contains(&b) || b.contains(&a)
+        }
+        // The number of one speed of a fan and those of all of them.
+        (Json::Array(a), Json::Array(b)) if kind == Some(Type::List) => {
+            let (few, all) = if a.len() < b.len() { (a, b) } else { (b, a) };
+            let mut all = all.iter();
+            few.iter().all(|x| all.any(|y| x == y))
+        }
+        _ => match (a.as_f64(), b.as_f64()) {
+            (Some(a), Some(b)) => (a - b).abs() <= HAIR * a.abs().max(b.abs()),
+            _ => false,
+        },
+    }
 }
 
 /// Whether two lines are one: the same chart is drawn anew in another edition, a hair beside.
@@ -578,21 +843,65 @@ fn alike_drawn(a: &Json, b: &Json) -> bool {
     a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| (x - y).abs() < 1.0)
 }
 
+/// Whether `a` says more than `b`, which is alike: the number with more figures is the one that
+/// was rounded elsewhere.
+fn fuller(a: &Json, b: &Json) -> bool {
+    match (a, b) {
+        (Json::String(a), Json::String(b)) => a.len() > b.len(),
+        (Json::Array(a), Json::Array(b)) => a.len() > b.len(),
+        _ => figures(a) > figures(b),
+    }
+}
+
+/// What a metre of a tube weighs, kg, or holds, litres, by its size: what is printed is no more
+/// than a little beside it.
+fn by_size(part: &Part, of: &dyn Fn(&str) -> Option<f64>, field: &str) -> Option<[f64; 2]> {
+    let (mm, wall) = (of("mm")?, of("wall_mm")?);
+    let inner = mm - 2.0 * wall;
+    let v = match field {
+        "l_m" => PI / 4.0 * inner * inner / 1000.0,
+        "kg_m" => PI * (mm - wall) * wall * part.metal? / 1e6,
+        _ => return None,
+    };
+    Some([0.88 * v, 1.12 * v])
+}
+
+/// Leaves of a tube what can be of one of its size: anything else is a misprint, or a number of
+/// another column, and nobody has to be asked about it. What fits is in its unit, whether a
+/// heading says so or not. Whether anything has shown that.
+fn fit(part: &Part, known: &BTreeMap<String, f64>, field: &str, claims: &mut Vec<Claim>) -> bool {
+    let Some([least, most]) = by_size(part, &|k| known.get(k).copied(), field) else {
+        return false;
+    };
+    let fits = |c: &Claim| {
+        c.value
+            .v
+            .as_f64()
+            .is_some_and(|v| (least..=most).contains(&v))
+    };
+    claims.retain(|c| fits(c) || c.value.src == OWNER);
+    for c in claims.iter_mut() {
+        c.flag = c.flag.filter(|f| *f != UNIT);
+    }
+    !claims.is_empty()
+}
+
 /// One field of a record: its value when it has one, what is open, what to look at.
 fn settled(
     path: &str,
-    claims: Vec<Claim>,
-    drawn: bool,
+    mut claims: Vec<Claim>,
+    kind: Option<Type>,
 ) -> (Option<Value>, Option<Item>, Vec<Item>) {
-    let alike = if drawn { alike_drawn } else { alike };
+    // In the order of the documents, whichever of them was read last.
+    claims.sort_by_key(|c| c.at.0);
+    let bad = |flag: Option<&'static str>| [RANGE, ONCE].into_iter().find(|f| flag == Some(*f));
     let mut groups: Vec<(Json, Vec<Claim>)> = Vec::new();
     for c in claims {
-        match groups
-            .iter_mut()
-            .find(|(v, all)| alike(v, &c.value.v) && all[0].flag == c.flag)
-        {
-            // The number printed with more figures is the one that was rounded elsewhere.
-            Some((v, all)) if figures(&c.value.v) > figures(v) => {
+        let same = |(v, all): &&mut (Json, Vec<Claim>)| {
+            alike(kind, v, &c.value.v) && bad(all[0].flag) == bad(c.flag)
+        };
+        match groups.iter_mut().find(same) {
+            Some((v, all)) if fuller(&c.value.v, v) => {
                 *v = c.value.v.clone();
                 all.insert(0, c);
             }
@@ -620,7 +929,6 @@ fn settled(
         code: code.to_string(),
         values: groups.iter().map(|(_, all)| candidate(all)).collect(),
     };
-    let bad = |flag: Option<&'static str>| [RANGE, ONCE].into_iter().find(|f| flag == Some(*f));
     let (wrong, good): (Vec<_>, Vec<_>) = groups
         .into_iter()
         .partition(|(_, all)| bad(all[0].flag).is_some());
@@ -658,10 +966,11 @@ fn settled(
     } else if !strong(all) {
         look.push(item(ONCE, &good));
     }
-    if let Some(code) = all[0].flag {
+    // The unit one place does not tell another does.
+    if let Some(code) = all[0].flag.filter(|_| all.iter().all(|c| c.flag.is_some())) {
         look.push(item(code, &good));
     }
-    let same = |v: &Json| good.iter().any(|(g, _)| alike(g, v));
+    let same = |v: &Json| good.iter().any(|(g, _)| alike(kind, g, v));
     for (code, all) in [RANGE, ONCE].map(|code| {
         let of = wrong
             .iter()
@@ -681,4 +990,86 @@ fn settled(
         }
     }
     (Some(v), None, look)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kinds::Kind;
+
+    fn claim(v: Json, by: &[Reader], at: At, flag: Option<&'static str>) -> Claim {
+        Claim {
+            value: value(v, &format!("d1:{}:#1", at.1.unwrap_or(0) + 1), "", None),
+            by: by.iter().copied().collect(),
+            at,
+            flag,
+        }
+    }
+
+    const TWO: [Reader; 2] = [Reader::Model, Reader::Again];
+
+    #[test]
+    fn one_value_told_twice_is_no_conflict() {
+        let of = |kind: Type, all: [Json; 2], flag| {
+            let [a, b] = all;
+            let claims = vec![
+                claim(a, &TWO, (0, Some(1)), None),
+                claim(b, &TWO, (0, Some(2)), flag),
+            ];
+            let (v, open, look) = settled("x", claims, Some(kind));
+            assert_eq!((v.is_none(), look.len()), (open.is_some(), 0));
+            v.map(|v| v.v)
+        };
+        let n = Type::Number;
+        // The second table does not say in what unit it is.
+        assert_eq!(
+            of(n, [json!(22.4), json!(22.4)], Some(UNIT)),
+            Some(json!(22.4))
+        );
+        // Rounded otherwise, and a hair beside.
+        assert_eq!(of(n, [json!(1.41), json!(1.405)], None), Some(json!(1.405)));
+        assert_eq!(
+            of(n, [json!(0.308), json!(0.309)], None),
+            Some(json!(0.308))
+        );
+        assert_eq!(of(n, [json!(63), json!(58)], None), None);
+        // The volts alone, and all of the supply.
+        let all = "1 phase, 220-240V, 50Hz";
+        assert_eq!(
+            of(Type::Text, [json!("220~240"), json!(all)], None),
+            Some(json!(all))
+        );
+        assert_eq!(
+            of(Type::Choice, [json!("wall"), json!("wall_low")], None),
+            None
+        );
+        // One speed of a fan, and all of them.
+        let speeds = json!([31, 30, 29]);
+        assert_eq!(
+            of(Type::List, [json!([31]), speeds.clone()], None),
+            Some(speeds.clone())
+        );
+        assert_eq!(of(Type::List, [json!([32, 30]), speeds], None), None);
+    }
+
+    #[test]
+    fn a_tube_is_told_by_its_size() {
+        let tubes = Kind::Copper.spec().parts.get("tubes").unwrap();
+        let known: BTreeMap<String, f64> = [("mm".into(), 12.0), ("wall_mm".into(), 1.0)].into();
+        let left = |field: &str, all: &[f64]| -> (bool, Vec<Json>) {
+            let one = |v: &f64| claim(json!(v), &TWO, (0, None), Some(UNIT));
+            let mut all: Vec<Claim> = all.iter().map(one).collect();
+            let shown = fit(tubes, &known, field, &mut all);
+            assert_eq!(all.iter().any(|c| c.flag.is_some()), field == "bar");
+            (shown, all.into_iter().map(|c| c.value.v).collect())
+        };
+        // A metre of it holds 0.079 litres; 12.73 metres hold one.
+        assert_eq!(left("l_m", &[0.079, 12.73]), (true, vec![json!(0.079)]));
+        assert_eq!(left("kg_m", &[0.252]), (false, vec![]));
+        assert_eq!(left("bar", &[104.0]), (false, vec![json!(104.0)]));
+        // What a person has said stands.
+        let mut own = vec![claim(json!(12.73), &[], (0, None), None)];
+        own[0].value.src = OWNER.to_string();
+        assert!(fit(tubes, &known, "l_m", &mut own));
+    }
 }

@@ -1082,7 +1082,7 @@
     "mep.explain": "Qué es un elemento de las instalaciones según su id (eqp, seg, fit, fxt, mop, net): dónde está, qué medida tiene, a qué se conecta, de dónde viene. Las líneas de la respuesta están listas para el cliente.",
     "mep.climate": "El clima del terreno para calcular el enfriamiento: los días de diseño de cada mes de la estación meteorológica más cercana, en inputs/local/climate.json. El programa no entra a internet por sí mismo. Sin archivo responde qué descargar: next es la dirección (url) y cómo entregarla (as): primero la lista de estaciones de esa parte del mundo (lists) y luego el archivo de la estación más cercana (blob). at es la latitud y la longitud de la ciudad que nombró el cliente, cuando el terreno todavía no tiene lugar en el mapa. file es un archivo de estación que el cliente ya tiene, un zip o un .ddy en inputs/. En Operit, sikkatu_services:climate lo hace todo en una sola llamada.",
     "mep.loads": "Cuánto enfriamiento necesita cada cuarto y toda la casa: el balance de calor de la casa en el día más caliente y en el más húmedo de cada mes, según el clima del terreno (mep.climate), los muros, las ventanas, el techo, las personas y el aire de afuera. No cambia la casa; todo lo calculado queda en runs/mep-<hash>/loads.json. told es un texto listo para el cliente, pásalo palabra por palabra. rooms es cuántos watts necesita cada cuarto, savings es lo que bajaría la carga. taken es lo que nadie ha dicho y se tomó como es habitual: pregúntalo al cliente, anota la respuesta con mep.set (el vidrio, el aislante y el color del techo, el color de los muros, la temperatura) y walls.set (los muros) y calcula de nuevo; si está de acuerdo con lo habitual, da a mep.set lo que viene en usual. mode: specific es un cálculo rápido por superficie mientras no hay clima.",
-    "vendor.ingest": "Lee un documento de un fabricante de equipos (PDF: file en inputs/ o blob) y hace un paquete de datos del tipo kind: vrf-outdoor: unidades exteriores, vrf-indoor: interiores, vrf-hydro: módulos hidráulicos para agua caliente, vrf-ms: cajas MS, vrf-joints: derivadores, vrf-design: reglas de tubería, vent: entradas de aire, ventiladores, campanas, copper: tubos de cobre, drain: drenaje, tank: tanques. El manual de una serie suele servir para varios tipos: llame una vez por cada uno. Los números los toma el programa de las páginas; el modelo solo muestra dónde están. El resultado es un borrador; review.open es cuántos valores no están resueltos y una persona lo confirma. pack: añadir a un paquete otro documento de lo mismo; lo que impriman distinto pasa a review.",
+    "vendor.ingest": "Lee un documento de un fabricante de equipos (PDF: file en inputs/ o blob) y hace un paquete de datos del tipo kind: vrf-outdoor: unidades exteriores, vrf-indoor: interiores, vrf-hydro: módulos hidráulicos para agua caliente, vrf-ms: cajas MS, vrf-joints: derivadores, vrf-design: reglas de tubería, vent: entradas de aire, ventiladores, campanas, copper: tubos de cobre, drain: drenaje, tank: tanques. El manual de una serie suele servir para varios tipos: llame una vez por cada uno. Los números los toma el programa de las páginas; el modelo solo muestra dónde están. El resultado es un borrador; review.open es cuántos valores no están resueltos y una persona lo confirma. Un documento que el borrador ya tiene se lee de nuevo: dé pack y blob, el sha256 de sources; las respuestas del modelo están guardadas y lo que dijo la persona se queda. pack: añadir a un paquete otro documento de lo mismo; lo que impriman distinto pasa a review.",
     "vendor.import": "Admite un pack.json ya hecho (file en inputs/ o blob), lo revisa y lo pone en el proyecto como borrador: una confirmación hecha en otro lugar no cuenta.",
     "vendor.list": "Los paquetes de datos de fabricantes del proyecto: tipo, serie, borrador o confirmado, cuánto falta por resolver (open), si la casa lo usa (in_project) y si sigue igual (same).",
     "vendor.show": "Lo que tiene un paquete: sus partes, sus documentos, los valores sin resolver con sus páginas (open) y los que conviene mirar (look). part: los valores de una parte, cada uno con documento y página; record: un registro; from: desde cuál empezar.",
@@ -1625,8 +1625,11 @@
         "other": "Otro valor",
         "none": "No existe",
         "write": "Anotar",
+        "drop": "Quitar este elemento",
+        "skip": "Saltar",
+        "cancel": "Cancelar",
         "left": "Lugares dudosos en total: {n}",
-        "missing": "El programa no lo encontró en el documento. Escríbelo si lo ves en la página.",
+        "missing": "El programa no lo encontró en el documento. Escríbelo si lo ves en la página. Lo que sobra se puede quitar.",
         "reason": "comparado con la página {page}: {file}",
         "yours": "indicado por ti",
         "on": "pág. {page}",
@@ -1651,7 +1654,8 @@
         "search": "Buscar un documento",
         "unread": {
           "picture": "Páginas que son imágenes: el programa no las leyó",
-          "model": "Páginas cuyas tablas quedaron sin leer"
+          "model": "Páginas cuyas tablas quedaron sin leer",
+          "nameless": "Páginas con números que no muestran a qué corresponden"
         },
         "change": "Corregir"
       },

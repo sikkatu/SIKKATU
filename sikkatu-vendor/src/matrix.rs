@@ -13,7 +13,7 @@ use sikkatu_brief::grids::Grid;
 use crate::kinds::{Part, Type};
 use crate::printed::{as_json, clean, is_absent, is_model, measured, numbers, unit_in, Found};
 use crate::sheet::{Pick, Reading, Sheet};
-use crate::take::{as_text, key_of, value, Place, Record, Remark, Taken, HOLE, RANGE, UNIT};
+use crate::take::{as_text, value, Place, Record, Remark, Taken, HOLE, RANGE, UNIT};
 
 /// The air over a column: dry and wet bulb, or a temperature of which nothing more is told.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -326,6 +326,7 @@ pub fn take(part: &Part, reading: &Reading, at: &Place) -> Taken {
             value(airs(&first), &src, &quote, None),
         );
         let mut some = false;
+        let mut remarks: Vec<Remark> = Vec::new();
         for (field, all) in &columns {
             let mut untold = false;
             let mut whole: Vec<Vec<Json>> = Vec::new();
@@ -337,9 +338,8 @@ pub fn take(part: &Part, reading: &Reading, at: &Place) -> Taken {
                     some |= v.is_some();
                     untold |= v.is_some() && bare.get();
                     if let Some((v, false)) = v {
-                        out.remarks.push(Remark {
+                        remarks.push(Remark {
                             code: RANGE,
-                            record: key_of(part, &record),
                             field: field.to_string(),
                             value: value(as_json(v), &src, &sheet.row_text(*r), None),
                         });
@@ -356,9 +356,8 @@ pub fn take(part: &Part, reading: &Reading, at: &Place) -> Taken {
             let whole = whole.into_iter().map(Json::Array).collect();
             let v = value(Json::Array(whole), &src, &quote, None);
             if untold || hole {
-                out.remarks.push(Remark {
+                remarks.push(Remark {
                     code: if hole { HOLE } else { UNIT },
-                    record: key_of(part, &record),
                     field: field.to_string(),
                     value: v.clone(),
                 });
@@ -366,7 +365,7 @@ pub fn take(part: &Part, reading: &Reading, at: &Place) -> Taken {
             record.insert(field.to_string(), v);
         }
         if some && !lines.is_empty() {
-            out.records.push(record);
+            out.push((record, remarks));
         }
         from = to;
     }

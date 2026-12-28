@@ -4,7 +4,7 @@ Who: PR 8.3, the maintainers of SIKKATU
 Date: 2026-12-28
 Source: data sheets made up for the tests; every number in them is marked as one of a test
 
-`vi01` to `vi06` are documents of a page or two of makers that do not exist, each with something of
+`vi01` to `vi08` are documents of a few pages of makers that do not exist, each with something of
 its own that a real one has now and then:
 
 | Document | What it is | What is wrong with it |
@@ -15,6 +15,8 @@ its own that a real one has now and then:
 | `vi04` | rules of a VRF system, two documents | they print another charge for one size of pipe |
 | `vi05` | a hot water tank | the surface of its coil is not said |
 | `vi06` | an inlet valve, in Russian | its flow is only drawn, as a curve |
+| `vi07` | outdoor units, one table a page | the units are named by their horse power, one table names none, and one says its unit under the heading |
+| `vi08` | copper tubes | a table has no heading, another prints metres a litre as litres a metre, a third is of pairs of tubes |
 
 - `doc*.pdf` are made by `make.js` out of `content.json` (Node.js with Playwright); nothing in CI
   makes them.

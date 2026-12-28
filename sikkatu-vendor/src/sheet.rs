@@ -124,6 +124,18 @@ impl<'a> Sheet<'a> {
         Sheet { grid, left, top }
     }
 
+    /// The same for taking its rows: one of units under the heading is of the heading, though
+    /// there may be numbers beside them: `kW | HP | | 8 | 10 | 14`.
+    pub fn of_rows(grid: &'a Grid) -> Sheet<'a> {
+        let mut sheet = Sheet::of(grid);
+        let (r, next) = (sheet.top, sheet.top + 1);
+        let unit = |c: usize| is_unit(grid.text(r, c)) && is_value(grid.text(next, c));
+        if next < grid.rows && (0..grid.columns).any(unit) {
+            sheet.top = next;
+        }
+        sheet
+    }
+
     /// The cells over one another in the column `c` of the first `rows` rows, or beside one
     /// another in a row: the texts, each once.
     fn joined(&self, cells: impl Iterator<Item = Option<&'a Cell>>) -> String {

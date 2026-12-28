@@ -1082,7 +1082,7 @@
     "mep.explain": "What an element of the building services is, by its id (eqp, seg, fit, fxt, mop, net): where it is, how large, what it is joined to, what has made it. The lines of the answer are ready for the client.",
     "mep.climate": "The climate of the plot for the cooling loads: the days of design of every month from the nearest weather station, into inputs/local/climate.json. The program does not go to the internet itself. Without a file it answers what to download: next is the address (url) and how to give it back (as): first the list of the stations of that part of the world (lists), then the file of the nearest station (blob). at is the latitude and the longitude of the town the client has named, when the plot has no place on the map yet. file is a file of a station the client has himself, a zip or a .ddy in inputs/. In Operit sikkatu_services:climate does all of it in one call.",
     "mep.loads": "How much cooling every room and the whole house need: the balance of heat of the house on the hottest and on the dampest day of every month, by the climate of the plot (mep.climate), the walls, the windows, the roof, the people and the air from outside. It does not change the house; all that is reckoned lies in runs/mep-<hash>/loads.json. told is a text ready for the client, pass it on word for word. rooms is how many watts every room needs, savings is what would lower the load. taken is what nobody has said and was taken as usual: ask the client about it, write the answer down with mep.set (the glass, the insulation and the colour of the roof, the colour of the walls, the temperature) and walls.set (the walls) and reckon again; when he agrees with the usual, give mep.set what is in usual. mode: specific is a guess by floor area while there is no climate.",
-    "vendor.ingest": "Reads a document of a maker of equipment (PDF: file in inputs/ or blob) and makes a pack of data of a kind: vrf-outdoor - outdoor units, vrf-indoor - indoor units, vrf-hydro - hydro modules for hot water, vrf-ms - MS boxes, vrf-joints - branch joints, vrf-design - rules for the pipes, vent - air inlets, fans, hoods, copper - copper tubes, drain - drain pipes, tank - tanks. The manual of a series is usually wanted for several kinds: call once for each. The program takes the numbers from the pages itself, the model only shows where they are. The result is a draft; review.open is how many values are not settled, a person confirms it. pack - add another document of the same thing to a pack: what they print differently goes to its review.",
+    "vendor.ingest": "Reads a document of a maker of equipment (PDF: file in inputs/ or blob) and makes a pack of data of a kind: vrf-outdoor - outdoor units, vrf-indoor - indoor units, vrf-hydro - hydro modules for hot water, vrf-ms - MS boxes, vrf-joints - branch joints, vrf-design - rules for the pipes, vent - air inlets, fans, hoods, copper - copper tubes, drain - drain pipes, tank - tanks. The manual of a series is usually wanted for several kinds: call once for each. The program takes the numbers from the pages itself, the model only shows where they are. The result is a draft; review.open is how many values are not settled, a person confirms it. A document a draft has already is read anew: give pack and blob, the sha256 from sources; the answers of the model are kept, and what a person has said stays. pack - add another document of the same thing to a pack: what they print differently goes to its review.",
     "vendor.import": "Takes in a finished pack.json (file in inputs/ or blob), checks it and puts it into the project as a draft: a confirmation made elsewhere does not count.",
     "vendor.list": "The packs of makers' data of the project: the kind, the series, draft or confirmed, how much is not settled (open), whether the house uses it (in_project) and whether it is still the same (same).",
     "vendor.show": "What a pack holds: its parts, its documents, the values that are not settled with their pages (open) and those to look at (look). part - the values of one part, each with its document and page, record - one record, from - the record to begin with.",
@@ -1625,8 +1625,11 @@
         "other": "Another value",
         "none": "There is none",
         "write": "Write it down",
+        "drop": "Remove this entry",
+        "skip": "Skip",
+        "cancel": "Cancel",
         "left": "Such places in all: {n}",
-        "missing": "The program has not found it in the document. Write it if you see it on the page.",
+        "missing": "The program has not found it in the document. Write it if you see it on the page. An entry that should not be here can be removed.",
         "reason": "compared with page {page}: {file}",
         "yours": "given by you",
         "on": "p. {page}",
@@ -1651,7 +1654,8 @@
         "search": "Find a document",
         "unread": {
           "picture": "Pages that are pictures: the program has not read them",
-          "model": "Pages whose tables were left unread"
+          "model": "Pages whose tables were left unread",
+          "nameless": "Pages with numbers that do not show what they are of"
         },
         "change": "Change it"
       },

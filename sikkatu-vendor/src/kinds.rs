@@ -398,6 +398,11 @@ pub struct Part {
     pub need: bool,
     /// The fields by which one record is not another.
     pub key: Vec<String>,
+    /// The field a table may give in place of the name of a model: the horse power of a unit.
+    pub alias: Option<String>,
+    /// What a cubic metre of its tubes weighs, kg: with it the size of a tube tells what a metre
+    /// of it weighs and holds.
+    pub metal: Option<f64>,
     /// Words of the titles of its tables; none when the fields tell.
     pub title: Words,
     /// Words of titles its tables never have.
@@ -416,6 +421,10 @@ pub struct Part {
 struct PartFile {
     hint: String,
     key: Vec<String>,
+    #[serde(default)]
+    alias: Option<String>,
+    #[serde(default)]
+    metal: Option<f64>,
     #[serde(default)]
     title: String,
     #[serde(default)]
@@ -449,6 +458,23 @@ impl Part {
         self.key.iter().map(|k| &k[..]).chain(more)
     }
 
+    /// What a record that has only the fields of `has` lacks to be known by: nobody can say what
+    /// its numbers are of. Nothing where it has its name, or needs none.
+    pub fn unnamed(&self, has: impl Fn(&str) -> bool) -> Vec<&str> {
+        if self.one {
+            return Vec::new();
+        }
+        let must = |k: &str| self.fields.get(k).is_some_and(|f| f.must);
+        let gone = self.key.iter().map(|k| &k[..]).filter(|k| !has(k));
+        let gone: Vec<&str> = gone.collect();
+        let whole = gone.len() == self.key.len();
+        match gone.iter().any(|k| must(k)) {
+            true => gone.into_iter().filter(|k| must(k)).collect(),
+            false if whole => gone,
+            false => Vec::new(),
+        }
+    }
+
     /// The field that is the name of a model, when records are told by it.
     pub fn named(&self) -> Option<&str> {
         let is = |k: &&str| {
@@ -470,6 +496,8 @@ impl From<PartFile> for Part {
             hint: p.hint,
             need: false,
             key: p.key,
+            alias: p.alias,
+            metal: p.metal,
             title: any_of(p.title),
             not: any_of(p.not),
             one: p.one,
@@ -542,6 +570,11 @@ impl Quantity {
     pub fn factor(&self, unit: &str) -> Option<f64> {
         let key = unit_key(unit);
         self.units.get(&key).copied()
+    }
+
+    /// The factors of all the units it is printed in.
+    pub fn factors(&self) -> impl Iterator<Item = f64> + '_ {
+        self.units.values().copied()
     }
 }
 

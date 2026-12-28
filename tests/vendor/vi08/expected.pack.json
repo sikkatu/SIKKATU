@@ -1,0 +1,35 @@
+{
+  "pack": "kuprum-en-1057-copper",
+  "kind": "copper",
+  "status": "draft",
+  "maker": "KUPRUM",
+  "series": "EN 1057",
+  "sources": [
+    {"id": "d1", "file": "inputs/vendor/doc.pdf", "sha256": "9471df88508075aedae7c08aa44ad4e9c422533a130ca78e78867b77ce5f12e0", "pages": 3}
+  ],
+  "tubes": [
+    {
+      "mm": {"v": 14, "src": "d1:1:1", "q": "Dimension mm | 14 x 1.0", "also": ["d1:1:2"]},
+      "wall_mm": {"v": 1, "src": "d1:1:1", "q": "Dimension mm | 14 x 1.0", "also": ["d1:1:2"]},
+      "bar": {"v": 88, "src": "d1:1:1", "q": "Operating pressure bar | 14 x 1.0 | 88", "also": ["d1:1:2"]},
+      "kg_m": {"v": 0.365, "src": "d1:1:1", "q": "Nominal weight kg/m | 14 x 1.0 | 0.365", "also": ["d1:1:2"]},
+      "l_m": {"v": 0.113, "src": "d1:1:1", "q": "Water content l/m | 14 x 1.0 | 0.113"}
+    },
+    {
+      "mm": {"v": 20, "src": "d1:1:1", "q": "Dimension mm | 20 x 1.0", "also": ["d1:1:2"]},
+      "wall_mm": {"v": 1, "src": "d1:1:1", "q": "Dimension mm | 20 x 1.0", "also": ["d1:1:2"]},
+      "bar": {"v": 59, "src": "d1:1:1", "q": "Operating pressure bar | 20 x 1.0 | 59", "also": ["d1:1:2"]},
+      "kg_m": {"v": 0.534, "src": "d1:1:1", "q": "Nominal weight kg/m | 20 x 1.0 | 0.534", "also": ["d1:1:2"]},
+      "l_m": {"v": 0.254, "src": "d1:1:1", "q": "Water content l/m | 20 x 1.0 | 0.254"}
+    },
+    {
+      "mm": {"v": 26, "src": "d1:1:1", "q": "Dimension mm | 26 x 1.2", "also": ["d1:1:2"]},
+      "wall_mm": {"v": 1.2, "src": "d1:1:1", "q": "Dimension mm | 26 x 1.2", "also": ["d1:1:2"]},
+      "bar": {"v": 54, "src": "d1:1:1", "q": "Operating pressure bar | 26 x 1.2 | 54", "also": ["d1:1:2"]},
+      "kg_m": {"v": 0.836, "src": "d1:1:1", "q": "Nominal weight kg/m | 26 x 1.2 | 0.836", "also": ["d1:1:2"]},
+      "l_m": {"v": 0.437, "src": "d1:1:1", "q": "Water content l/m | 26 x 1.2 | 0.437"}
+    }
+  ],
+  "supports": [],
+  "history": []
+}

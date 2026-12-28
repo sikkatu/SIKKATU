@@ -2,21 +2,24 @@
 //! The values of a table, taken from its cells as a reading says ([`crate::sheet::Reading`]): every
 //! number is the one the page prints, with the document, the page, the table and its line.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Value as Json};
 use sikkatu_brief::grids::Grid;
 use sikkatu_brief::pdf::Page;
 use sikkatu_model::lang::current;
 
-use crate::kinds::{Field, Part, Type};
+use crate::kinds::{Field, Part, Quantity, Type};
 use crate::printed::{
-    self, as_json, clean, ends, is_absent, is_model, measured, numbers, sizes, span, unit_in, Found,
+    self, as_json, clean, ends, in_thousands, in_unit, is_absent, is_model, is_named, measured,
+    numbers, sizes, span, unit_in, Found,
 };
 use crate::sheet::{is_value, table_number, By, Reading, Sheet};
 
 /// The longest quote, letters.
 pub const QUOTE_MAX: usize = 120;
+/// The longest value that is words.
+pub const WORDS_MAX: usize = 200;
 
 /// A value of a record and where it is from.
 #[derive(Clone, Debug, PartialEq)]
@@ -36,12 +39,10 @@ pub struct Value {
 /// `water_c.min`, `size_mm.h`.
 pub type Record = BTreeMap<String, Value>;
 
-/// What is wrong with a printed value.
+/// What is wrong with a printed value of a record.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Remark {
     pub code: &'static str,
-    /// The record by its key, and the field.
-    pub record: String,
     pub field: String,
     pub value: Value,
 }
@@ -54,13 +55,11 @@ pub const UNIT: &str = "vendor-unit";
 pub const ORDER: &str = "vendor-order";
 /// Between the numbers of a table there is one the program cannot read.
 pub const HOLE: &str = "vendor-hole";
+/// In no unit can it be what its name says: it is of something else, and nobody is asked about it.
+const OTHER: &str = "vendor-other";
 
-/// What a table gives.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Taken {
-    pub records: Vec<Record>,
-    pub remarks: Vec<Remark>,
-}
+/// The records a table gives, each with what is wrong in it.
+pub type Taken = Vec<(Record, Vec<Remark>)>;
 
 /// A table on its page of a document.
 pub struct Place<'a> {
@@ -166,16 +165,29 @@ fn read(
     let told = q.and_then(|q| unit_in(q, name).or_else(|| unit_in(q, table)));
     let bare = std::cell::Cell::new(false);
     let beyond = std::cell::Cell::new(false);
+    let other = std::cell::Cell::new(false);
     let one = |of: &str, n: &Found| -> Option<f64> {
         let v = match q {
             None => n.v,
             Some(q) => {
                 let m = measured(q, of, n, told)?;
                 bare.set(bare.get() || m.bare);
-                m.v
+                // `1500` in a column of metres that says no unit is of millimetres.
+                let small = || {
+                    let fits = |v: &f64| f.takes(*v);
+                    in_thousands(q, n.v).find(fits)
+                };
+                match m.bare && !f.takes(m.v) {
+                    true => small().unwrap_or(m.v),
+                    false => m.v,
+                }
             }
         };
-        beyond.set(beyond.get() || !f.takes(v));
+        if !f.takes(v) {
+            let fits = |q: &Quantity| q.factors().any(|u| f.takes(in_unit(q, n.v, u)));
+            beyond.set(true);
+            other.set(other.get() || !q.is_some_and(fits));
+        }
         Some(v)
     };
     let nth = nth.or(f.nth).unwrap_or(1);
@@ -194,7 +206,7 @@ fn read(
             };
             name.map(|n| whole(json!(n))).unwrap_or_default()
         }
-        Type::Text => whole(json!(text)),
+        Type::Text => whole(json!(cut(&text, WORDS_MAX))),
         Type::Number | Type::Plain => plain(&text).map(|v| whole(as_json(v))).unwrap_or_default(),
         Type::Count => {
             let v = plain(&text).filter(|v| v.fract() == 0.0);
@@ -285,8 +297,8 @@ fn read(
         },
         Type::Axis | Type::Group | Type::Air | Type::Cells | Type::Points => Vec::new(),
     };
-    let wrong = beyond.get().then_some(RANGE).or(bare.get().then_some(UNIT));
-    if let Some(code) = wrong {
+    let wrong = [(&other, OTHER), (&beyond, RANGE), (&bare, UNIT)];
+    if let Some((_, code)) = wrong.into_iter().find(|(is, _)| is.get()) {
         out.iter_mut().for_each(|o| o.remark = Some(code));
     }
     out
@@ -356,7 +368,8 @@ pub fn typed(
         };
     }
     let all = read(f, text, "", "", None, mark);
-    match all.iter().any(|o| o.remark == Some(RANGE)) {
+    let beyond = |o: &One| [Some(RANGE), Some(OTHER)].contains(&o.remark);
+    match all.iter().any(beyond) {
         _ if all.is_empty() => Err(Unfit::Unread),
         true => Err(Unfit::Beyond(f.range.unwrap_or_default())),
         false => Ok(all.into_iter().map(|o| (o.sub, o.v)).collect()),
@@ -390,9 +403,12 @@ pub fn take(part: &Part, reading: &Reading, at: &Place) -> Taken {
 }
 
 fn cells(part: &Part, reading: &Reading, at: &Place) -> Taken {
-    let sheet = Sheet::of(at.grid);
     let grid = at.grid;
     let columns = reading.by == By::Columns;
+    let sheet = match columns {
+        true => Sheet::of(grid),
+        false => Sheet::of_rows(grid),
+    };
     let title = clean(&grid.title);
     let src = at.src();
     // The columns of the values, or the rows under the heading.
@@ -415,7 +431,8 @@ fn cells(part: &Part, reading: &Reading, at: &Place) -> Taken {
             continue;
         }
         let mut record = Record::new();
-        let mut remarks: Vec<(String, &'static str, Value)> = Vec::new();
+        let mut remarks: Vec<Remark> = Vec::new();
+        let mut seen: BTreeSet<(&str, usize, usize)> = BTreeSet::new();
         for p in &reading.picks {
             let (name, sub) = match p.field.split_once('.') {
                 Some((n, s)) => (n, Some(s)),
@@ -436,6 +453,8 @@ fn cells(part: &Part, reading: &Reading, at: &Place) -> Taken {
             if columns && cell.columns.1 < sheet.left {
                 continue;
             }
+            // One cell can be under the heads of several columns.
+            let new = seen.insert((name, cell.rows.0, cell.columns.0));
             // The name of the value, whose it is, the value.
             let quote = match columns || c == 0 {
                 true => format!("{} | {}", clean(&label), clean(&cell.text)),
@@ -452,6 +471,10 @@ fn cells(part: &Part, reading: &Reading, at: &Place) -> Taken {
                     let v = value(v, &src, &quote, None);
                     record.insert(name.to_string(), v);
                 }
+                continue;
+            }
+            // The cell of a column that is of something else.
+            if part.named() == Some(name) && !is_named(&clean(&cell.text)) {
                 continue;
             }
             for one in read(f, &cell.text, &label, &title, p.nth, at.mark) {
@@ -473,10 +496,31 @@ fn cells(part: &Part, reading: &Reading, at: &Place) -> Taken {
                     &quote,
                     at.note(&label).or_else(|| at.note(&cell.text)),
                 );
-                match one.remark {
-                    Some(code) => remarks.push((field, code, v)),
-                    None => {
-                        record.entry(field).or_insert(v);
+                let has = match one.remark {
+                    None => record.get_mut(&field),
+                    Some(code) => {
+                        let same = |r: &&mut Remark| r.code == code && r.field == field;
+                        remarks.iter_mut().find(same).map(|r| &mut r.value)
+                    }
+                };
+                match (has, one.remark) {
+                    // A number for every speed of a fan, each in a column of its own.
+                    (Some(all), _) if f.kind == Type::List => {
+                        if new {
+                            all.q = quoted(&format!("{} | {}", all.q, clean(&cell.text)));
+                            if let (Some(a), Json::Array(more)) = (all.v.as_array_mut(), v.v) {
+                                a.extend(more);
+                            }
+                        }
+                    }
+                    (Some(_), None) => {}
+                    (_, Some(code)) => remarks.push(Remark {
+                        code,
+                        field,
+                        value: v,
+                    }),
+                    (None, None) => {
+                        record.insert(field, v);
                     }
                 }
             }
@@ -495,23 +539,18 @@ fn cells(part: &Part, reading: &Reading, at: &Place) -> Taken {
         }
         // A row that is for something its part has not, a system smaller than the least, is of
         // another table.
-        let beyond =
-            |r: &&(String, &'static str, Value)| r.1 == RANGE && part.ident().any(|i| i == r.0);
-        if remarks.iter().any(|r| beyond(&r)) {
+        let beyond = |r: &Remark| [RANGE, OTHER].contains(&r.code);
+        if remarks
+            .iter()
+            .any(|r| beyond(r) && part.ident().any(|i| i == r.field))
+        {
             continue;
         }
+        remarks.retain(|r| r.code != OTHER);
         // What has a unit nobody tells is taken all the same, and said.
-        let key = key_of(part, &record);
-        for (field, code, v) in remarks {
-            if code != RANGE {
-                record.entry(field.clone()).or_insert(v.clone());
-            }
-            out.remarks.push(Remark {
-                code,
-                record: key.clone(),
-                field,
-                value: v,
-            });
+        for r in remarks.iter().filter(|r| r.code != RANGE) {
+            let v = || r.value.clone();
+            record.entry(r.field.clone()).or_insert_with(v);
         }
         let own = |name: &String| !reading.all.iter().any(|(n, _)| n == name);
         // A system of several units is no unit.
@@ -520,7 +559,7 @@ fn cells(part: &Part, reading: &Reading, at: &Place) -> Taken {
             .iter()
             .any(|(n, f)| f.drop && record.contains_key(n));
         if record.keys().any(own) && !of_others {
-            out.records.push(record);
+            out.push((record, remarks));
         }
     }
     out
@@ -668,6 +707,26 @@ mod tests {
                 one(json!(10500))
             )
         });
+    }
+
+    #[test]
+    fn a_number_no_unit_explains_is_of_something_else() {
+        let tank = Kind::Tank.spec().parts.get("items").unwrap();
+        let of = |field: &str, cell: &str, name: &str| {
+            let all = read(tank.fields.get(field).unwrap(), cell, name, "", None, '.');
+            let [one] = &all[..] else {
+                panic!("one value");
+            };
+            (one.v.clone(), one.remark)
+        };
+        // The number of an order beside the greatest temperature.
+        let max = "Max. temperature, \u{b0}C";
+        assert_eq!(of("max_c", "206187", max), (json!(206187), Some(OTHER)));
+        // Of millibars, say, that could be one.
+        let drop = "Pressure drop, bar";
+        assert_eq!(of("coil_drop_bar", "153", drop), (json!(153), Some(RANGE)));
+        let drop = "Pressure drop, hPa";
+        assert_eq!(of("coil_drop_bar", "153", drop), (json!(0.153), None));
     }
 
     #[test]

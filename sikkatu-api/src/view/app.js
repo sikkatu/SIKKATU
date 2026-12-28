@@ -734,6 +734,7 @@ function next() {
     [house.report, asking, house.frame, house.roof?.fresh, house.roof?.refused],
     [level === PACKS && makers.key(), makers.waits()],
   ]);
+  document.body.classList.toggle('asked', makers.asks());
   if (of === nextOf && place.firstChild) return;
   nextOf = of;
   const go = (text, onclick) => el('button', { class: 'go', text, onclick, disabled: busy });
@@ -744,7 +745,7 @@ function next() {
   const missing = house.frame && house.roof && !house.roof.fresh;
   const roof = missing && also(words.roof.tab, () => ((asking = true), next()));
   const shown = () => {
-    if (level === PACKS) return makers.card({ card, row, go, also });
+    if (makers.due()) return makers.card({ card, row, go, also });
     if (it) return cameCard({ card, row, go, also });
     if (house.ways && stage === 'plan') return waysCard({ card, go });
     if (makers.waits()) return makers.card({ card, row, go, also });
@@ -800,6 +801,8 @@ function next() {
     return card(head, text && el('p', { text }), row(go(button, () => sayWord(name)), roof));
   };
   place.replaceChildren(...shown().filter(Boolean));
+  const picked = place.querySelector('.chooser [aria-pressed="true"]');
+  picked?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** The questions of the brief with the answers to choose from. */
@@ -964,6 +967,7 @@ async function picture(anew = false, on = []) {
         level = id;
         if (room && (tab === 'rooms' || room.edge !== undefined || room.part || room.value)) room = null;
         if (id === SHEETS || id === PACKS) tab = 'rooms';
+        if (id === PACKS) makers.later = false;
         lists();
         next();
         picture(false, id === PACKS ? makers.marks() : []);

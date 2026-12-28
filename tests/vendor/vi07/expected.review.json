@@ -1,0 +1,37 @@
+{
+  "pack": "nordvik-hr-t-vrf-outdoor",
+  "sha256": "a0b8dc8bb2d3a2f7a8fc4d36981e4db61a52ea86a3844c2c89ed3f08e9985611",
+  "open": [],
+  "look": [],
+  "must": [],
+  "need": [
+    "items/HR-T224W3/charge_kg",
+    "items/HR-T224W3/max_indoor",
+    "items/HR-T224W3/size_mm",
+    "items/HR-T224W3/weight_kg",
+    "items/HR-T224W3/cooling_c",
+    "items/HR-T280W3/charge_kg",
+    "items/HR-T280W3/max_indoor",
+    "items/HR-T280W3/size_mm",
+    "items/HR-T280W3/weight_kg",
+    "items/HR-T280W3/cooling_c",
+    "items/HR-T400W3/charge_kg",
+    "items/HR-T400W3/max_indoor",
+    "items/HR-T400W3/size_mm",
+    "items/HR-T400W3/weight_kg",
+    "items/HR-T400W3/cooling_c",
+    "cooling",
+    "length",
+    "space"
+  ],
+  "curves": [],
+  "unread": [
+    {
+      "doc": "d1",
+      "pages": [
+        4
+      ],
+      "why": "nameless"
+    }
+  ]
+}

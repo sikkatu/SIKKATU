@@ -1,28 +1,29 @@
 {
-  "note": "Что программа берёт из документов производителей (PR 8.3). Вид документа — kinds; его части — таблицы одинаковых записей; поля части — с типом, величиной и границами, за которыми число — описка или другая единица. words — слова, по которым программа сама узнаёт поле в заголовке строки или столбца: части через & нужны все, внутри части через | подходит любая; not — слова, при которых это не оно. hint — пояснение для модели языка. must: без поля запись ничего не стоит; need: без него не посчитать, но остальное годится. key — чем запись отличается от других. Чисел оборудования здесь нет и быть не может: они только из документов.",
+  "note": "Что программа берёт из документов производителей (PR 8.3). Вид документа — kinds; его части — таблицы одинаковых записей; поля части — с типом, величиной и границами, за которыми число — описка или другая единица. words — слова, по которым программа сама узнаёт поле в заголовке строки или столбца: части через & нужны все, внутри части через | подходит любая; not — слова, при которых это не оно. hint — пояснение для модели языка. must: без поля запись ничего не стоит; need: без него не посчитать, но остальное годится. key — чем запись отличается от других; alias — поле, которым таблица может назвать модель вместо её имени; metal — сколько весит кубометр металла труб, кг: по размеру трубы видно, сколько весит и вмещает её метр. Чисел оборудования здесь нет и быть не может: они только из документов.",
   "quantities": {
     "kw": {"unit": "kW", "places": 3, "as": {"kw": 1, "квт": 1, "千瓦": 1, "กิโลวัตต์": 1, "w": 0.001, "вт": 0.001, "kbtu/h": 0.29307107, "btu/h": 0.00029307107, "kcal/h": 0.001163, "ккал/ч": 0.001163}},
     "w": {"unit": "W", "places": 1, "as": {"w": 1, "вт": 1, "kw": 1000, "квт": 1000}},
     "index": {"unit": "x100 W", "places": 1, "bare": true, "as": {"100w": 1, "x100w": 1, "×100w": 1, "kw": 10, "квт": 10}},
     "hp": {"unit": "HP", "places": 1, "bare": true, "as": {"hp": 1, "匹": 1, "л.с": 1}},
     "mm": {"unit": "mm", "places": 3, "as": {"mm": 1, "мм": 1, "毫米": 1, "มม": 1, "cm": 10, "см": 10, "m": 1000, "м": 1000, "inch": 25.4, "in": 25.4, "\"": 25.4}},
-    "m": {"unit": "m", "places": 3, "as": {"m": 1, "meter": 1, "meters": 1, "metre": 1, "metres": 1, "м": 1, "метр": 1, "метра": 1, "метров": 1, "米": 1, "ม": 1, "mm": 0.001, "мм": 0.001, "cm": 0.01, "см": 0.01, "ft": 0.3048}},
+    "dn": {"unit": "mm", "places": 1, "bare": true, "as": {"dn": 1, "mm": 1, "мм": 1, "毫米": 1, "มม": 1}},
+    "m": {"unit": "m", "places": 3, "as": {"m": 1, "meter": 1, "meters": 1, "metre": 1, "metres": 1, "м": 1, "метр": 1, "метра": 1, "метров": 1, "米": 1, "ม": 1, "m/coil": 1, "mm": 0.001, "мм": 0.001, "cm": 0.01, "см": 0.01, "ft": 0.3048}},
     "m2": {"unit": "m2", "places": 3, "as": {"m2": 1, "м2": 1, "ft2": 0.09290304}},
     "kg": {"unit": "kg", "places": 3, "as": {"kg": 1, "кг": 1, "千克": 1, "กก": 1, "g": 0.001, "г": 0.001, "lb": 0.45359237, "lbs": 0.45359237}},
     "kg_m": {"unit": "kg/m", "places": 4, "as": {"kg/m": 1, "кг/м": 1, "kg": 1, "кг": 1, "g/m": 0.001, "г/м": 0.001}},
     "kg_m3": {"unit": "kg/m3", "places": 4, "as": {"kg/m3": 1, "кг/м3": 1}},
-    "l_m": {"unit": "l/m", "places": 4, "as": {"l/m": 1, "л/м": 1}},
+    "l_m": {"unit": "l/m", "places": 4, "bare": true, "as": {"l/m": 1, "л/м": 1}},
     "l": {"unit": "l", "places": 3, "as": {"l": 1, "л": 1, "ℓ": 1, "litre": 1, "litres": 1, "liter": 1, "dm3": 1, "дм3": 1, "ลิตร": 1, "升": 1, "m3": 1000, "м3": 1000}},
     "m3h": {"unit": "m3/h", "places": 3, "as": {"m3/h": 1, "м3/ч": 1, "м3/час": 1, "м.куб./час": 1, "m3/min": 60, "м3/мин": 60, "l/s": 3.6, "л/с": 3.6, "l/min": 0.06, "л/мин": 0.06, "cfm": 1.699011}},
-    "l_h": {"unit": "l/h", "places": 2, "as": {"l/h": 1, "л/ч": 1}},
-    "l_s": {"unit": "l/s", "places": 3, "as": {"l/s": 1, "л/с": 1}},
+    "l_h": {"unit": "l/h", "places": 2, "bare": true, "as": {"l/h": 1, "л/ч": 1}},
+    "l_s": {"unit": "l/s", "places": 3, "bare": true, "as": {"l/s": 1, "л/с": 1}},
     "db": {"unit": "dB(A)", "places": 1, "bare": true, "as": {"db": 1, "db(a)": 1, "dba": 1, "дб": 1, "дб(а)": 1, "дба": 1}},
-    "pa": {"unit": "Pa", "places": 1, "as": {"pa": 1, "па": 1, "kpa": 1000, "кпа": 1000, "mmaq": 9.80665}},
-    "bar": {"unit": "bar", "places": 3, "as": {"bar": 1, "бар": 1, "mpa": 10, "мпа": 10, "kpa": 0.01, "кпа": 0.01, "mbar": 0.001, "psi": 0.0689476, "n/mm2": 10}},
+    "pa": {"unit": "Pa", "places": 1, "as": {"pa": 1, "па": 1, "hpa": 100, "гпа": 100, "mbar": 100, "kpa": 1000, "кпа": 1000, "mmaq": 9.80665, "mmh2o": 9.80665}},
+    "bar": {"unit": "bar", "places": 3, "as": {"bar": 1, "бар": 1, "mpa": 10, "мпа": 10, "kpa": 0.01, "кпа": 0.01, "hpa": 0.001, "гпа": 0.001, "mbar": 0.001, "psi": 0.0689476, "n/mm2": 10, "kgf/cm2": 0.980665, "кгс/см2": 0.980665}},
     "c": {"unit": "°C", "places": 1, "as": {"°c": 1, "℃": 1, "oc": 1, "c": 1, "°с": 1, "с": 1, "°c(db)": 1, "oc(db)": 1, "°cdb": 1, "°c(wb)": 1, "°cwb": 1, "°c(wb/db)": 1, "°c(db/wb)": 1}},
     "pct": {"unit": "%", "places": 2, "bare": true, "as": {"%": 1}},
-    "a": {"unit": "A", "places": 2, "as": {"a": 1, "а": 1}},
-    "v": {"unit": "V", "places": 1, "as": {"v": 1, "в": 1}}
+    "a": {"unit": "A", "places": 2, "bare": true, "as": {"a": 1, "а": 1}},
+    "v": {"unit": "V", "places": 1, "bare": true, "as": {"v": 1, "в": 1}}
   },
   "checks": {
     "tube_mm": [6.35, 9.53, 12.7, 15.9, 19.1, 22.2, 25.4, 28.6, 31.8, 34.9, 38.1, 41.3, 44.5, 50.8, 54],
@@ -37,6 +38,7 @@
         "items": {
           "hint": "характеристики одного наружного блока; модульные сочетания из нескольких блоков сюда не идут",
           "key": ["model"],
+          "alias": "hp",
           "fields": {
             "model": {"type": "model", "must": true, "words": ["model|модель|型号|รุ่น|modelo|modell"], "not": "compressor|motor|fan|valve|combination"},
             "hp": {"type": "number", "of": "hp", "range": [1, 100], "words": ["hp|л.с.|匹|馬力"], "not": "combination|сочетан"},
@@ -161,6 +163,7 @@
         "items": {
           "hint": "характеристики одного внутреннего блока",
           "key": ["model"],
+          "alias": "index",
           "fields": {
             "model": {"type": "model", "must": true, "words": ["model|модель|型号|รุ่น|modelo|modell"], "not": "motor|fan|valve|throttle|compressor|brand"},
             "type": {"type": "choice", "words": ["type|тип|类型"], "not": "motor|fin|refrigerant|throttle|tube", "hint": "какой это блок", "choices": {
@@ -224,7 +227,7 @@
             "heat_kw": {"type": "number", "of": "kw", "range": [1, 200], "must": true, "words": ["heating capacity", "теплопроизводительн", "制热能力|制热量"], "not": "input|потребл", "hint": "номинальная теплопроизводительность; условия — в when"},
             "index": {"type": "number", "of": "index", "range": [10, 2000], "words": ["capacity index|индекс мощности"]},
             "water_c": {"type": "range", "of": "c", "range": [0, 110], "must": true, "words": ["hot water & water side", "water & temperature & range|leaving|outlet|supply", "leaving water|outlet water", "температур & вод", "出水温度"], "not": "ambient|heating operation|room|воздух", "hint": "какую воду он даёт, от и до; для горячего водоснабжения, если названо отдельно"},
-            "air_c": {"type": "range", "of": "c", "range": [-60, 60], "words": ["hot water & ambient|outdoor", "гвс & воздух"], "not": "water side|heating operation", "hint": "наружный воздух, при котором греется вода, от и до"},
+            "air_c": {"type": "range", "of": "c", "range": [-60, 60], "words": ["hot water & ambient|outdoor", "гвс & воздух"], "not": "water side|heating operation", "hint": "наружный воздух, при котором греется вода, от и до; для горячего водоснабжения, если названо отдельно"},
             "water_m3h": {"type": "range", "of": "m3h", "range": [0.05, 60], "must": true, "words": ["water & flow", "расход воды", "水流量", "caudal de agua"], "hint": "расход воды: наименьший, номинальный, наибольший"},
             "water_bar": {"type": "range", "of": "bar", "range": [0, 30], "words": ["water pressure|давление воды|水压"], "hint": "допустимое давление воды"},
             "water_mm": {"type": "number", "of": "mm", "range": [8, 80], "words": ["water & inlet piping", "water & connection & diameter", "вод & присоедин|диаметр|патруб"], "not": "gas|liquid|газ|жидкост", "hint": "патрубки воды"},
@@ -500,6 +503,7 @@
         "tubes": {
           "hint": "сортамент труб",
           "key": ["mm", "wall_mm", "temper"],
+          "metal": 8940,
           "fields": {
             "mm": {"type": "number", "of": "mm", "range": [4, 300], "must": true, "words": ["outside diameter|outer diameter|наружный диаметр|dimension|размер|diameter|外径|ø"], "not": "total outside|tolerance|insulation|wall"},
             "wall_mm": {"type": "wall", "of": "mm", "range": [0.3, 10], "must": true, "words": ["wall|толщина стенки|壁厚", "dimension|размер"], "not": "tolerance|insulation|изоляц", "hint": "толщина стенки; бывает вместе с диаметром: 15 x 1.0"},
@@ -528,7 +532,7 @@
           "hint": "сортамент труб",
           "key": ["dn"],
           "fields": {
-            "dn": {"type": "number", "of": "mm", "range": [25, 400], "must": true, "words": ["dn|nominal|условн"], "not": "wall"},
+            "dn": {"type": "number", "of": "dn", "range": [25, 400], "must": true, "words": ["dn|nominal|условн"], "not": "wall"},
             "mm": {"type": "number", "of": "mm", "range": [25, 450], "must": true, "words": ["outside diameter|od|наружный диаметр|d1|de|外径"]},
             "wall_mm": {"type": "number", "of": "mm", "range": [1, 30], "must": true, "words": ["wall|толщина стенки|e1|s"]},
             "kg_m": {"type": "number", "of": "kg_m", "range": [0.1, 60], "words": ["weight|масса|вес"]}
@@ -538,7 +542,7 @@
           "hint": "шаг креплений труб",
           "key": ["dn"],
           "fields": {
-            "dn": {"type": "number", "of": "mm", "range": [25, 400], "must": true, "words": ["dn|diameter|диаметр"], "not": "horizontal|vertical"},
+            "dn": {"type": "number", "of": "dn", "range": [25, 400], "must": true, "words": ["dn|diameter|диаметр"], "not": "horizontal|vertical"},
             "level_m": {"type": "number", "of": "m", "range": [0.2, 10], "must": true, "words": ["horizontal|горизонт"]},
             "upright_m": {"type": "number", "of": "m", "range": [0.2, 10], "must": true, "words": ["vertical|вертикал"]}
           }
@@ -549,7 +553,7 @@
           "fields": {
             "fixture": {"type": "text", "must": true, "words": ["appliance|fixture|sanitary|прибор|器具"]},
             "du_l_s": {"type": "number", "of": "l_s", "range": [0.05, 10], "must": true, "words": ["du|discharge unit|расход"]},
-            "dn": {"type": "number", "of": "mm", "range": [25, 200], "words": ["dn|diameter|диаметр"]}
+            "dn": {"type": "number", "of": "dn", "range": [25, 200], "words": ["dn|diameter|диаметр"]}
           }
         },
         "usage": {

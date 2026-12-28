@@ -16,7 +16,7 @@ use sikkatu_ops::{
 
 use crate::cad::Looked;
 use crate::jobs::{Asked, Jobs, Keep, Refused};
-use crate::lent::{Desk, Lends, Way};
+use crate::lent::{Desk, Late, Lends, Way};
 use crate::shelf;
 use crate::view::Chosen;
 
@@ -118,6 +118,8 @@ pub(crate) struct About {
 pub(crate) struct Calls {
     pub settings: Settings,
     pub jobs: Arc<Jobs>,
+    /// What a lent model has said too late.
+    pub late: Arc<Late>,
     /// The project a page looks at.
     pub looked: Looked,
     /// The one the user has chosen there.
@@ -150,6 +152,7 @@ impl Calls {
         Ok(Calls {
             settings,
             jobs: Arc::new(jobs),
+            late: Arc::default(),
             looked: Looked::default(),
             chosen: Chosen::default(),
             solids: Solids::default(),
@@ -203,7 +206,9 @@ impl Calls {
             in_turn: changes && known.is_some_and(|o| o.llm == LlmUse::None),
             key,
             progress: Arc::default(),
-            desk: lends.as_ref().map(|_| Arc::new(Desk::new())),
+            desk: lends
+                .as_ref()
+                .map(|_| Arc::new(Desk::new(Arc::clone(&self.late)))),
         };
         let here = Arc::clone(self);
         let (progress, desk) = (Arc::clone(&asked.progress), asked.desk.clone());

@@ -1082,7 +1082,7 @@
     "mep.explain": "按 id（eqp、seg、fit、fxt、mop、net）说明设备系统的一个构件：在哪里、多大、与什么相连、从哪里来。答复中的各行可以直接给客户看。",
     "mep.climate": "地块的气候，用于计算制冷负荷：取自最近气象站各月的设计日，写入 inputs/local/climate.json。程序本身不上网。不给文件时，它回答要下载什么：next 是网址（url）和交回的方式（as）：先是该地区的气象站列表（lists），再是最近气象站的文件（blob）。地块在地图上还没有位置时，at 是客户所说城市的纬度和经度。file 是客户自己的气象站文件，inputs/ 中的 zip 或 .ddy。在 Operit 中，sikkatu_services:climate 一次调用就完成全部步骤。",
     "mep.loads": "每个房间和整栋房子需要多少制冷量：按地块的气候（mep.climate）、墙、窗、屋顶、人员和室外空气，对每个月最热和最潮湿的一天做整栋房子的热平衡。不改动房子，计算结果都在 runs/mep-<hash>/loads.json。told 是给客户的现成文字，原样转达。rooms 是每个房间需要的瓦数，savings 是能减少负荷的办法。taken 是没有人说过、按常见情况取的内容：请询问客户，用 mep.set（玻璃、屋面保温和颜色、外墙颜色、温度）和 walls.set（墙体）记下回答，再重新计算；客户同意常见情况时，把 usual 的内容交给 mep.set。mode: specific 是在没有气候数据时按面积估算。",
-    "vendor.ingest": "读取设备厂家的文件（PDF：inputs/中的file或blob），生成kind类别的数据包：vrf-outdoor—室外机，vrf-indoor—室内机，vrf-hydro—热水水力模块，vrf-ms—MS切换装置，vrf-joints—分歧管，vrf-design—配管规则，vent—进风口、风机、油烟机，copper—铜管，drain—排水管，tank—水箱。一本系列手册通常用于多个类别：每类各调用一次。数值由程序直接从页面取，模型只指出位置。结果为草稿；review.open为未确定的数值个数，由人确认。pack—向数据包加入同一产品的另一份文件：两者印刷不同之处进入review。",
+    "vendor.ingest": "读取设备厂家的文件（PDF：inputs/中的file或blob），生成kind类别的数据包：vrf-outdoor—室外机，vrf-indoor—室内机，vrf-hydro—热水水力模块，vrf-ms—MS切换装置，vrf-joints—分歧管，vrf-design—配管规则，vent—进风口、风机、油烟机，copper—铜管，drain—排水管，tank—水箱。一本系列手册通常用于多个类别：每类各调用一次。数值由程序直接从页面取，模型只指出位置。结果为草稿；review.open为未确定的数值个数，由人确认。草稿中已有的文件可以重新读取：给出pack和blob（sources中的sha256）；模型的回答已保存，人说过的内容保留。pack—向数据包加入同一产品的另一份文件：两者印刷不同之处进入review。",
     "vendor.import": "接收现成的pack.json（inputs/中的file或blob），检查后作为草稿放入项目：他处的确认不沿用。",
     "vendor.list": "项目中的厂家数据包：类别、系列、草稿或已确认、未确定的数量（open）、房屋是否使用（in_project）以及此后是否未变（same）。",
     "vendor.show": "数据包内容：各部分、文件、未确定的数值及其页码（open）和需要查看的数值（look）。part—某一部分的数值，附文件和页码；record—一条记录；from—从第几条开始。",
@@ -1625,8 +1625,11 @@
         "other": "其他值",
         "none": "没有此项",
         "write": "写入",
+        "drop": "移除此条目",
+        "skip": "跳过",
+        "cancel": "取消",
         "left": "共有 {n} 处存疑",
-        "missing": "程序在文件中没有找到。如果您在页面上看到，请填写。",
+        "missing": "程序在文件中没有找到。如果您在页面上看到，请填写。多余的条目可以移除。",
         "reason": "已与第 {page} 页核对：{file}",
         "yours": "由您填写",
         "on": "第 {page} 页",
@@ -1651,7 +1654,8 @@
         "search": "查找文件",
         "unread": {
           "picture": "图片页面：程序没有读取",
-          "model": "表格未能读取的页面"
+          "model": "表格未能读取的页面",
+          "nameless": "页面上的数字看不出属于哪一项"
         },
         "change": "修改"
       },

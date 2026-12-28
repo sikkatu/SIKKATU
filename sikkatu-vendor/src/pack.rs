@@ -6,7 +6,7 @@
 //! Its hash ([`Pack::sha256`]) is of what it says and not of who has confirmed it: a design made
 //! by a pack is out of date when a value has changed, and only then.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
@@ -14,8 +14,9 @@ use serde_json::{json, Map, Value as Json};
 use sikkatu_model::{sha256_hex, Sha256Hex};
 
 use crate::kinds::{Field, Kind, KindSpec, Part, Type};
+use crate::printed::is_named;
 use crate::read::{path_of, Parts};
-use crate::take::{as_text, cut, key_of, Record, Value, QUOTE_MAX};
+use crate::take::{as_text, cut, key_of, Record, Value, QUOTE_MAX, WORDS_MAX};
 
 /// Where a value is from that a person has given.
 pub const OWNER: &str = "owner";
@@ -78,6 +79,24 @@ pub struct Pack {
     pub parts: Parts,
     pub history: Vec<Change>,
     pub confirmed: Option<Confirmed>,
+}
+
+/// What of a file cannot stand in a pack, and where it was from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lost {
+    pub fault: Fault,
+    /// `d1:16:1-5.2`: the places of the values that went with it.
+    pub from: Vec<String>,
+}
+
+impl Lost {
+    fn of(r: &Record, fault: Fault) -> Lost {
+        let from: BTreeSet<&String> = r.values().map(|v| &v.src).collect();
+        Lost {
+            fault,
+            from: from.into_iter().cloned().collect(),
+        }
+    }
 }
 
 /// What is wrong with a file that is to be a pack: where, and why.
@@ -378,12 +397,24 @@ impl Pack {
 
     /// The pack a file says, or everything that is wrong with it.
     pub fn read(text: &str) -> Result<Pack, Vec<Fault>> {
-        let file: Json = serde_json::from_str(text).map_err(|e| vec![fault("", e.to_string())])?;
-        Pack::from_json(&file)
+        whole(Pack::open(text)?)
     }
 
+    /// The same of a file that is parsed already.
     pub fn from_json(file: &Json) -> Result<Pack, Vec<Fault>> {
+        whole(Pack::opened(file)?)
+    }
+
+    /// The same of a file the program has written itself: a value or a record that cannot stand in
+    /// a pack is left out and told, and does not keep the others from being used.
+    pub fn open(text: &str) -> Result<(Pack, Vec<Lost>), Vec<Fault>> {
+        let file: Json = serde_json::from_str(text).map_err(|e| vec![fault("", e.to_string())])?;
+        Pack::opened(&file)
+    }
+
+    fn opened(file: &Json) -> Result<(Pack, Vec<Lost>), Vec<Fault>> {
         let mut faults = Vec::new();
+        let mut lost = Vec::new();
         let Some(all) = file.as_object() else {
             return Err(vec![fault("", "not an object")]);
         };
@@ -455,10 +486,10 @@ impl Pack {
         for (name, part) in spec.parts.iter() {
             let records = match all.get(name) {
                 None => Vec::new(),
-                Some(v) if part.one => vec![record(part, name, v, &sources, &mut faults)],
+                Some(v) if part.one => vec![record(part, name, v, &sources, &mut lost)],
                 Some(Json::Array(rows)) => {
                     let one = |(i, r): (usize, &Json)| {
-                        record(part, &format!("{name}/#{i}"), r, &sources, &mut faults)
+                        record(part, &format!("{name}/#{i}"), r, &sources, &mut lost)
                     };
                     rows.iter().enumerate().map(one).collect()
                 }
@@ -467,30 +498,70 @@ impl Pack {
                     Vec::new()
                 }
             };
-            let records: Vec<Record> = records.into_iter().filter(|r| !r.is_empty()).collect();
-            let mut names: BTreeMap<String, usize> = BTreeMap::new();
-            for r in &records {
-                *names.entry(key_of(part, r)).or_default() += 1;
-            }
-            for (twice, _) in names.iter().filter(|(_, n)| **n > 1) {
-                faults.push(fault(format!("{name}/{twice}"), "twice"));
-            }
+            let mut names: BTreeSet<String> = BTreeSet::new();
+            let mut first = |r: &Record| {
+                let key = key_of(part, r);
+                let new = names.insert(key.clone());
+                if !new {
+                    lost.push(Lost::of(r, fault(format!("{name}/{key}"), "twice")));
+                }
+                new
+            };
+            let records = records.into_iter().filter(|r| !r.is_empty());
+            let records: Vec<Record> = records.filter(|r| first(r)).collect();
             parts.push((name.to_string(), records));
         }
-        match faults.is_empty() {
-            true => Ok(Pack {
-                pack,
-                kind,
-                status,
-                maker,
-                series,
-                sources,
-                parts,
-                history,
-                confirmed,
-            }),
-            false => Err(faults),
+        if !faults.is_empty() {
+            faults.extend(lost.into_iter().map(|l| l.fault));
+            return Err(faults);
         }
+        let pack = Pack {
+            pack,
+            kind,
+            status,
+            maker,
+            series,
+            sources,
+            parts,
+            history,
+            confirmed,
+        };
+        Ok((pack, lost))
+    }
+
+    /// Leaves out what cannot stand in a pack, so that its file can be read: records nobody can
+    /// tell what they are of, and values that are none of their field. The latter come back with
+    /// their places: a person says what they are.
+    pub fn mend(&mut self) -> Vec<(String, Value)> {
+        let spec = self.spec();
+        let mut out = Vec::new();
+        for (name, records) in &mut self.parts {
+            let part = spec.parts.get(name).expect("a part of its kind");
+            for r in records.iter_mut() {
+                let key = key_of(part, r);
+                for (field, mut v) in std::mem::take(r) {
+                    let (of, sub) = match field.split_once('.') {
+                        Some((n, s)) => (n, Some(s)),
+                        None => (&field[..], None),
+                    };
+                    let sound = part.fields.get(of).map(|f| as_field(f, sub, &v.v));
+                    match sound {
+                        Some(Ok(sound)) => {
+                            v.v = sound;
+                            r.insert(field, v);
+                        }
+                        _ => out.push((path_of(name, &key, &field), v)),
+                    }
+                }
+            }
+            let mut names: BTreeSet<String> = BTreeSet::new();
+            records.retain(|r| {
+                !r.is_empty()
+                    && part.unnamed(|k| r.contains_key(k)).is_empty()
+                    && names.insert(key_of(part, r))
+            });
+        }
+        out
     }
 
     /// The value at a place.
@@ -503,9 +574,151 @@ impl Pack {
         record.get(&at.field)
     }
 
-    /// Puts `v` at the place `path`, or takes out what is there. The pack is a draft again.
+    /// The same without what the document `doc` says, which is read anew: what a person has given and
+    /// what another document prints too stays, and what a record of that is known by.
+    pub fn without(&self, doc: &str) -> Pack {
+        let of = |src: &String| src.split(':').next() == Some(doc);
+        let rest = |v: &Value| {
+            let mut places = std::iter::once(&v.src).chain(&v.also).filter(|s| !of(s));
+            let src = places.next()?.clone();
+            let also = places.cloned().collect();
+            Some(Value {
+                src,
+                also,
+                ..v.clone()
+            })
+        };
+        let mut out = self.clone();
+        for (name, records) in &mut out.parts {
+            let part = self.spec().parts.get(name).expect("a part of its kind");
+            let ident = |k: &String| part.ident().any(|i| i == k);
+            for r in records.iter_mut() {
+                let own = std::mem::take(r);
+                let left = own.iter().filter_map(|(k, v)| Some((k.clone(), rest(v)?)));
+                let left: Record = left.collect();
+                let own: Record = own.into_iter().filter(|(k, _)| ident(k)).collect();
+                // Another document has it too: it says something of it, or names it at least.
+                let named = own.keys().all(|k| left.contains_key(k));
+                if named || left.keys().any(|k| !ident(k)) {
+                    r.extend(own);
+                    r.extend(left);
+                }
+            }
+            records.retain(|r| !r.is_empty());
+        }
+        out
+    }
+
+    /// Puts the records in the order they had in `old`, the new ones last.
+    pub fn as_ordered(&mut self, old: &Pack) {
+        let spec = self.spec();
+        for (name, records) in &mut self.parts {
+            let part = spec.parts.get(name).expect("a part of its kind");
+            let old: Vec<String> = old.records(name).iter().map(|r| key_of(part, r)).collect();
+            let place = |r: &Record| old.iter().position(|k| *k == key_of(part, r));
+            records.sort_by_cached_key(|r| place(r).unwrap_or(usize::MAX));
+        }
+    }
+
+    /// The numbers a record is known by: those of its own, or of its name when it is not there yet.
+    pub fn known(&self, place: &At) -> BTreeMap<String, f64> {
+        let part = self
+            .spec()
+            .parts
+            .get(&place.part)
+            .expect("a part of its kind");
+        let mut all = self.records(&place.part).iter();
+        let own = all.find(|r| key_of(part, r) == place.name).cloned();
+        let own = own
+            .or_else(|| new_record(part, &place.name).ok())
+            .unwrap_or_default();
+        let number = |k: &str| Some((k.to_string(), own.get(k)?.v.as_f64()?));
+        part.ident().filter_map(number).collect()
+    }
+
+    /// Puts a value that was read at its place, if it can stand there; a record that is not there
+    /// yet begins with its name.
+    pub fn put(&mut self, place: &At, v: Value) -> bool {
+        let part = self
+            .spec()
+            .parts
+            .get(&place.part)
+            .expect("a part of its kind");
+        let (name, sub) = match place.field.split_once('.') {
+            Some((n, s)) => (n, Some(s)),
+            None => (&place.field[..], None),
+        };
+        let sound = part
+            .fields
+            .get(name)
+            .is_some_and(|f| as_field(f, sub, &v.v).is_ok());
+        let i = self.parts.iter().position(|(n, _)| *n == place.part);
+        let (Some(i), true) = (i, sound) else {
+            return false;
+        };
+        let records = &mut self.parts[i].1;
+        let own = records
+            .iter()
+            .position(|r| part.one || key_of(part, r) == place.name);
+        let own = own.or_else(|| {
+            let mut record = new_record(part, &place.name).ok()?;
+            record.values_mut().for_each(|k| k.src.clone_from(&v.src));
+            records.push(record);
+            Some(records.len() - 1)
+        });
+        let Some(record) = own.map(|i| &mut records[i]) else {
+            return false;
+        };
+        record.entry(place.field.clone()).or_insert(v);
+        true
+    }
+
+    /// Whether a person can put a value at the place `path`: what a record is known by stays as it
+    /// is, and one that is not there yet begins with its name.
+    pub fn takes(&self, path: &str) -> bool {
+        let Some(place) = at(self.spec(), path) else {
+            return false;
+        };
+        let part = self
+            .spec()
+            .parts
+            .get(&place.part)
+            .expect("it was found by it");
+        let mut all = self.records(&place.part).iter();
+        let name = place.field.split('.').next().unwrap_or_default();
+        match part.one || all.any(|r| key_of(part, r) == place.name) {
+            true => !part.ident().any(|k| k == name),
+            false => new_record(part, &place.name).is_ok(),
+        }
+    }
+
+    /// The record a path names, `items/SMK-D140HHN1-3`: its part and its number there.
+    fn record_at(&self, path: &str) -> Option<(usize, usize)> {
+        let (name, key) = path.split_once('/')?;
+        let part = self.spec().parts.get(name).filter(|p| !p.one)?;
+        let i = self.parts.iter().position(|(n, _)| n == name)?;
+        let mut all = self.parts[i].1.iter();
+        Some((i, all.position(|r| key_of(part, r) == key)?))
+    }
+
+    /// Takes out the record a path names with all that is said of it: what was read as a thing may
+    /// be none. Of one that is only asked about nothing may be there yet.
+    pub fn take_out(&mut self, path: &str, reason: &str) {
+        let was = self.record_at(path).map_or(Json::Null, |(i, own)| {
+            let was = self.parts[i].1.remove(own);
+            Json::Object(was.into_iter().map(|(f, v)| (f, value_json(&v))).collect())
+        });
+        self.changed(path.to_string(), was, Json::Null, reason);
+    }
+
+    /// Puts `v` at the place `path`, or takes out what is there; of a record it can only take out
+    /// the whole. The pack is a draft again.
     pub fn set(&mut self, path: &str, v: &Json, reason: &str) -> Result<(), Fault> {
         let spec = self.spec();
+        if v.is_null() && self.record_at(path).is_some() {
+            self.take_out(path, reason);
+            return Ok(());
+        }
         let place = at(spec, path).ok_or_else(|| fault("path", "no such place"))?;
         let part = spec.parts.get(&place.part).expect("it was found by it");
         let (name, sub) = match place.field.split_once('.') {
@@ -557,15 +770,28 @@ impl Pack {
                 }
             }
         }
+        let path = path_of(&place.part, &place.name, &place.field);
+        self.changed(path, was, now.unwrap_or(Json::Null), reason);
+        Ok(())
+    }
+
+    fn changed(&mut self, path: String, was: Json, now: Json, reason: &str) {
         self.history.push(Change {
-            path: path_of(&place.part, &place.name, &place.field),
+            path,
             was,
-            now: now.unwrap_or(Json::Null),
+            now,
             reason: cut(reason, REASON_MAX),
         });
         self.status = Status::Draft;
         self.confirmed = None;
-        Ok(())
+    }
+}
+
+/// A pack of which nothing was left out.
+fn whole((pack, lost): (Pack, Vec<Lost>)) -> Result<Pack, Vec<Fault>> {
+    match lost.is_empty() {
+        true => Ok(pack),
+        false => Err(lost.into_iter().map(|l| l.fault).collect()),
     }
 }
 
@@ -576,22 +802,31 @@ fn new_record(part: &Part, name: &str) -> Result<Record, Fault> {
         return Ok(record);
     }
     let none = || fault("path", "no such record");
-    // A key of several fields has them parted by commas: `cooling,0.98`.
-    let words: Vec<&str> = match part.key.len() {
-        1 => vec![name],
+    // A key of several fields has them parted by commas: `cooling,0.98`. One that nobody told is
+    // not in the name: `15,1` of a tube without its temper.
+    let mut words: VecDeque<&str> = match part.key.len() {
+        1 => [name].into(),
         _ => name.split(',').collect(),
     };
-    if words.len() != part.key.len() {
-        return Err(none());
-    }
-    for (key, word) in part.key.iter().zip(words) {
+    for key in &part.key {
         let f = part.fields.get(key).expect("a key is a field");
+        let Some(word) = words.front() else {
+            break;
+        };
         let v = match word.parse::<f64>() {
             Ok(v) => crate::printed::as_json(v),
             Err(_) => json!(word),
         };
+        let named = part.named() != Some(&key[..]) || is_named(word);
+        let Ok(v) = as_field(f, None, &v).and_then(|v| match named {
+            true => Ok(v),
+            false => Err(none()),
+        }) else {
+            continue;
+        };
+        words.pop_front();
         let v = Value {
-            v: as_field(f, None, &v).map_err(|_| none())?,
+            v,
             src: OWNER.to_string(),
             q: String::new(),
             when: None,
@@ -599,7 +834,10 @@ fn new_record(part: &Part, name: &str) -> Result<Record, Fault> {
         };
         record.insert(key.clone(), v);
     }
-    Ok(record)
+    match words.is_empty() && part.unnamed(|k| record.contains_key(k)).is_empty() {
+        true => Ok(record),
+        false => Err(none()),
+    }
 }
 
 /// `v` as a value of the field, or why it cannot be one.
@@ -627,7 +865,7 @@ pub fn as_field(f: &Field, sub: Option<&str>, v: &Json) -> Result<Json, Fault> {
             let t = v
                 .as_str()
                 .map(str::trim)
-                .filter(|t| !t.is_empty() && t.chars().count() <= 200);
+                .filter(|t| !t.is_empty() && t.chars().count() <= WORDS_MAX);
             let t = t.ok_or_else(|| fault("value", "a word"))?;
             // Not every model has a number in its name.
             let named = t.chars().count() <= 80 && t.chars().any(char::is_alphanumeric);
@@ -708,17 +946,13 @@ pub fn as_field(f: &Field, sub: Option<&str>, v: &Json) -> Result<Json, Fault> {
     }
 }
 
-/// A record out of a file.
-fn record(
-    part: &Part,
-    place: &str,
-    v: &Json,
-    sources: &[Source],
-    faults: &mut Vec<Fault>,
-) -> Record {
+/// A record out of a file, without what cannot stand in one; none where nobody can tell what it is
+/// of.
+fn record(part: &Part, place: &str, v: &Json, sources: &[Source], lost: &mut Vec<Lost>) -> Record {
     let mut out = Record::new();
+    let mut faults: Vec<Fault> = Vec::new();
     let Some(all) = v.as_object() else {
-        faults.push(fault(place, "not an object"));
+        lost.push(Lost::of(&out, fault(place, "not an object")));
         return out;
     };
     for (name, v) in all {
@@ -729,7 +963,10 @@ fn record(
         };
         let ends = subs(f);
         if ends.is_empty() {
+            let named =
+                |v: &Value| part.named() != Some(name) || v.v.as_str().is_some_and(is_named);
             match value(f, None, v, sources) {
+                Ok(v) if !named(&v) => faults.push(fault(path, "no name of a model")),
                 Ok(v) => {
                     out.insert(name.clone(), v);
                 }
@@ -756,15 +993,13 @@ fn record(
             }
         }
     }
-    let missing = part
-        .ident()
-        .filter(|k| part.key.iter().any(|p| p == k) && !out.contains_key(*k));
-    let missing: Vec<&str> = missing.collect();
-    if !part.one && !out.is_empty() && missing.len() == part.key.len() {
-        faults.push(fault(
-            place,
-            format!("a record without {}", missing.join(", ")),
-        ));
+    let none = Record::new();
+    lost.extend(faults.into_iter().map(|f| Lost::of(&none, f)));
+    let missing = part.unnamed(|k| out.contains_key(k));
+    if !out.is_empty() && !missing.is_empty() {
+        let why = format!("a record without {}", missing.join(", "));
+        lost.push(Lost::of(&out, fault(place, why)));
+        return none;
     }
     out
 }
@@ -978,6 +1213,149 @@ mod tests {
         assert_eq!(of("vrf-hydro", "vrf-hydra"), "kind");
         assert_eq!(of("\"heating\"", "\"heetings\""), "heetings");
         assert_eq!(of("midea-hydro", "../midea"), "pack");
+    }
+
+    fn record(src: &str, all: &[(&str, Json)]) -> Record {
+        let one = |(k, v): &(&str, Json)| (k.to_string(), some(v.clone(), src));
+        all.iter().map(one).collect()
+    }
+
+    #[test]
+    fn a_damaged_file_is_opened_without_what_is_wrong_in_it() {
+        let mut p = pack();
+        let rows = [
+            record("d1:9:#2", &[("heat_kw", json!(8)), ("sound_db", json!(40))]),
+            record(
+                "d1:11:#1",
+                &[("model", json!("www.maker.com")), ("heat_kw", json!(8))],
+            ),
+            record(
+                "d1:12:#1",
+                &[("model", json!("SMK-D280")), ("heat_kw", json!(9000))],
+            ),
+            record(
+                "d1:13:#1",
+                &[("model", json!("SMK-D280")), ("heat_kw", json!(28))],
+            ),
+        ];
+        p.parts[0].1.extend(rows);
+        let text = p.text();
+        let wrong = Pack::read(&text).unwrap_err();
+        let paths: Vec<&str> = wrong.iter().map(|f| &f.path[..]).collect();
+        let all = [
+            "items/#1",
+            "items/#2/model",
+            "items/#2",
+            "items/#3/heat_kw/v",
+            "items/SMK-D280",
+        ];
+        assert_eq!(paths, all);
+        let (opened, lost) = Pack::open(&text).unwrap();
+        assert_eq!(opened.records("items").len(), 2);
+        assert_eq!(opened.records("items")[0], pack().records("items")[0]);
+        assert_eq!(opened.records("items")[1].len(), 1);
+        let from: Vec<&String> = lost.iter().flat_map(|l| &l.from).collect();
+        assert_eq!(from, ["d1:9:#2", "d1:11:#1", "d1:13:#1"]);
+        assert_eq!(Pack::read(&opened.text()).unwrap(), opened);
+        // What is wrong with the head of the file is wrong with all of it.
+        assert!(Pack::open(&text.replace("midea-hydro", "../midea")).is_err());
+    }
+
+    #[test]
+    fn what_cannot_stand_in_a_pack_is_not_written() {
+        let mut p = pack();
+        let rows = [
+            record("d1:9:#2", &[("heat_kw", json!(8))]),
+            record(
+                "d1:9:#3",
+                &[
+                    ("model", json!("SMK-D280")),
+                    ("heat_kw", json!("28")),
+                    ("sound_db", json!(40)),
+                ],
+            ),
+        ];
+        p.parts[0].1.extend(rows);
+        let out = p.mend();
+        assert_eq!(out.len(), 1);
+        assert_eq!(
+            (&out[0].0[..], &out[0].1.v),
+            ("items/SMK-D280/heat_kw", &json!("28"))
+        );
+        assert_eq!(p.records("items").len(), 2);
+        assert_eq!(Pack::read(&p.text()).unwrap(), p);
+    }
+
+    #[test]
+    fn a_record_is_taken_out_whole() {
+        let mut p = pack();
+        let path = "items/SMK-D140HHN1-3";
+        assert_eq!(p.set(path, &json!(1), "x").unwrap_err().path, "path");
+        p.set(path, &Json::Null, "there is no such thing").unwrap();
+        assert_eq!(p.count(), 0);
+        assert_eq!(p.history[0].was["heat_kw"]["v"], 14);
+        assert_eq!(
+            (&p.history[0].path[..], &p.history[0].now),
+            (path, &Json::Null)
+        );
+        assert_eq!(p.set(path, &Json::Null, "x").unwrap_err().path, "path");
+        assert_eq!(Pack::read(&p.text()).unwrap(), p);
+    }
+
+    #[test]
+    fn a_name_leaves_out_what_nobody_told() {
+        let tubes = Kind::Copper.spec().parts.get("tubes").unwrap();
+        let of = |name: &str| new_record(tubes, name).map(|r| key_of(tubes, &r));
+        for name in ["15,1", "15,1,R220"] {
+            assert_eq!(of(name).unwrap(), name);
+        }
+        for name in ["15", "R220", "15,1,R220,2", "", "15,x"] {
+            assert!(of(name).is_err(), "{name}");
+        }
+        let tank = Kind::Tank.spec().parts.get("items").unwrap();
+        assert!(new_record(tank, "SBB 300 HP").is_ok());
+        for name in ["595", "www.maker.co.uk", "sales@maker.com"] {
+            assert!(new_record(tank, name).is_err(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_document_that_is_read_anew_leaves_the_rest() {
+        let mut p = pack();
+        let more = |id: &str| Source {
+            id: id.into(),
+            ..p.sources[0].clone()
+        };
+        let second = more("d2");
+        p.sources.push(second);
+        let r = &mut p.parts[0].1[0];
+        r.get_mut("heat_kw").unwrap().also = vec!["d2:3:#1".into()];
+        r.insert("sound_db".into(), some(json!(43), "d2:4:#1"));
+        r.insert("weight_kg".into(), some(json!(63), OWNER));
+        p.parts[0].1.push(record(
+            "d1:8:#1",
+            &[("model", json!("SMK-D280")), ("heat_kw", json!(28))],
+        ));
+        let mut named = record("d1:8:#1", &[("model", json!("SMK-D450"))]);
+        named.get_mut("model").unwrap().also = vec!["d2:3:#1".into()];
+        named.insert("heat_kw".into(), some(json!(45), "d1:8:#1"));
+        p.parts[0].1.push(named);
+        let left = p.without("d1");
+        assert_eq!(left.records("items").len(), 2);
+        let r = &left.records("items")[1];
+        assert_eq!((r.len(), &r["model"].src[..]), (1, "d2:3:#1"));
+        let r = &left.records("items")[0];
+        let fields: Vec<&String> = r.keys().collect();
+        assert_eq!(fields, ["heat_kw", "model", "sound_db", "weight_kg"]);
+        assert_eq!(
+            (&r["heat_kw"].src[..], r["heat_kw"].also.len()),
+            ("d2:3:#1", 0)
+        );
+        // Nothing of the second is in the first.
+        let left = p.without("d2");
+        assert_eq!(left.records("items").len(), 3);
+        assert!(!left.records("items")[0].contains_key("sound_db"));
+        assert!(left.records("items")[0]["heat_kw"].also.is_empty());
     }
 
     #[test]

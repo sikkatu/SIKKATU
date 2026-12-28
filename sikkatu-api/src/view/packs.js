@@ -19,6 +19,8 @@ const makers = {
   at: '',
   pick: 0,
   writing: false,
+  /** The record the user is about to take out. */
+  dropping: '',
   /** Whether the user wants to look at them later. */
   later: false,
   /** The parts and the records that are unfolded in the list. */
@@ -27,7 +29,7 @@ const makers = {
   /** Another house is shown. */
   leave() {
     [this.now, this.pack, this.seen, this.leaf, this.at] = ['', null, '', null, ''];
-    this.later = false;
+    [this.dropping, this.later] = ['', false];
     this.unfolded.clear();
   },
 
@@ -40,15 +42,22 @@ const makers = {
   /** The pack that waits for the user, while he has not put it off. */
   waits: () => (inChat || makers.later ? null : house.packs.find((p) => p.status === 'draft')),
 
+  /** Whether what is to be done now is about the packs. A house without a plan has no other
+      picture than theirs: there it is so only while one waits. */
+  due: () => level === PACKS && (house.storeys.length > 0 || Boolean(makers.waits())),
+
+  /** Whether one of the values in doubt is asked about, and nothing else is looked at. */
+  asks: () => makers.due() && !room && makers.pack?.todo.length > 0,
+
   /** What of this the page is made of: when it is the same, nothing is made anew. */
   key() {
-    return [this.now, this.seen, this.leaf, this.at, this.pick, this.writing];
+    return [this.now, this.seen, this.leaf, this.at, this.pick, this.writing, this.dropping];
   },
 
   /** Opens the pack `name`. */
   go(name) {
     if (name !== this.pack?.pack) [this.pack, this.leaf, this.at] = [null, null, ''];
-    this.now = name;
+    [this.now, this.later] = [name, false];
     level = PACKS;
     tab = 'rooms';
     room = null;
@@ -95,7 +104,58 @@ const makers = {
   /** `it` is what is settled now. */
   turnTo(it) {
     [this.at, this.pick, this.writing] = [it?.path || '', 0, it && !it.values.length];
+    this.dropping = '';
     if (it) this.leafOf(it.values[0]?.from || it.from);
+  },
+
+  /** Turns to the next thing to settle: this one is settled later. */
+  skip() {
+    const all = this.pack.todo;
+    this.turnTo(all[(all.findIndex((t) => t.path === this.at) + 1) % all.length]);
+    room = null;
+    this.show();
+  },
+
+  /** Goes back to the house: the pack waits. */
+  away() {
+    this.later = true;
+    [level, room] = ['', null];
+    lists();
+    next();
+    picture();
+  },
+
+  /** The record `of` is about to be taken out, or none is. */
+  goes(of) {
+    this.dropping = of;
+    byId('lists').replaceChildren();
+    this.show();
+  },
+
+  /** The button that takes out the record of `v`, in the card of which `place` is open: what the
+      program took for a thing may be none. */
+  drop(v, place = room) {
+    const onclick = () => ((room = place), this.goes(v.of));
+    const with_ = { class: 'also', text: words.packs.drop, onclick, disabled: said > 0 };
+    return v.of && el('button', with_);
+  },
+
+  /** Asks whether the record of `v` shall go with all that is said of it. */
+  dropped({ of, record, part }) {
+    const { drop, cancel, values } = words.packs;
+    const all = this.pack.parts.flatMap((p) => p.records.map((r) => [`${p.part}/${r.record}`, r]));
+    const n = all.find(([path]) => path === of)?.[1].values.length;
+    const text = [record, part, n && fill(values, { n: number(n, 0) })];
+    const gone = () => this.settle({ path: of, reason: this.why(), none: true });
+    return [
+      el('p', { text: text.filter(Boolean).join(' \u00b7 ') }),
+      el(
+        'div',
+        { class: 'row' },
+        el('button', { class: 'go', text: drop, onclick: gone, disabled: said > 0 }),
+        el('button', { class: 'also', text: cancel, onclick: () => this.goes('') }),
+      ),
+    ];
   },
 
   /** Turns to the page a value is from; whether there is one. */
@@ -183,8 +243,7 @@ const makers = {
     const it = this.pack.todo.find((t) => t.path === path);
     if (!it) return this.choose(path);
     this.turnTo(it);
-    this.pick = Number(n) || 0;
-    room = null;
+    [this.pick, this.later, room] = [Number(n) || 0, false, null];
     this.show();
   },
 
@@ -193,7 +252,7 @@ const makers = {
     const v = this.value(path);
     if (!v) return;
     room = { id: path, value: path, level };
-    this.writing = false;
+    [this.writing, this.dropping] = [false, ''];
     this.leafOf(v.from);
     byId('lists').replaceChildren();
     this.show();
@@ -204,7 +263,8 @@ const makers = {
     for (const p of this.pack?.parts || []) {
       for (const r of p.records) {
         const v = r.values.find((x) => x.path === path);
-        if (v) return { ...v, record: r.record, part: p.name };
+        const of = r.record && `${p.part}/${r.record}`;
+        if (v) return { ...v, record: r.record, part: p.name, of };
       }
     }
     return null;
@@ -239,6 +299,7 @@ const makers = {
     }
     if (said_.confirm) toast(words.packs.done.head);
     this.writing = Boolean(this.pack.todo.find((t) => t.path === this.at) && this.writing);
+    this.dropping = '';
     byId('lists').replaceChildren();
     this.show();
     return true;
@@ -286,7 +347,7 @@ const makers = {
 
   /** One value that is in doubt: how it was read, where, and which of that is right. */
   question(it, { card, row, go, also }) {
-    const { left, right, other, none: gone, missing: none_ } = words.packs;
+    const { left, right, other, none: gone, missing: none_, skip, cancel } = words.packs;
     const now = it.values[this.pick];
     const look = (i) => () => {
       [this.pick, this.writing] = [i, false];
@@ -302,23 +363,31 @@ const makers = {
         el('small', { text: this.from(v) }),
       );
     const settle = (more) => () => this.settle({ path: it.path, reason: this.why(), ...more });
+    const write = (own) => () => ((this.writing = own), next());
     const about = [it.record, it.part].filter(Boolean).join(' \u00b7 ');
     const why = it.why ? `${about}: ${it.why}` : `${about}. ${none_}`;
     const n = this.pack.todo.length;
+    const chosen = now && !this.writing;
+    if (it.of && it.of === this.dropping && !room) return card(words.packs.drop, ...this.dropped(it));
     return card(
       it.name || it.path,
       el('p', { text: why }),
-      it.values.length > 0 && el('div', { class: 'row' }, it.values.map(chip)),
+      // Many of them go sideways: the answers under them stay in sight.
+      it.values.length > 0 &&
+        el('div', { class: it.values.length > 3 ? 'row chooser' : 'row' }, it.values.map(chip)),
       now?.q && el('p', { class: 'quote', text: now.q }),
       this.writing && !it.fixed && this.writes(it),
-      now &&
-        !this.writing &&
-        row(
-          // What cannot be is not right, whatever is printed.
-          it.code !== 'vendor-range' && go(right, settle({ value: now.v })),
-          !it.fixed && also(other, () => ((this.writing = true), next())),
-          also(gone, settle({ none: true })),
-        ),
+      row(
+        // What cannot be is not right, whatever is printed.
+        chosen && it.code !== 'vendor-range' && go(right, settle({ value: now.v })),
+        chosen && !it.fixed && also(other, write(true)),
+        chosen && also(gone, settle({ none: true })),
+        now && this.writing && also(cancel, write(false)),
+        // Nobody has to write what is not there: there is always another way out.
+        this.drop(it, null),
+        n > 1 && also(skip, () => this.skip()),
+        also(words.cad.later, () => this.away()),
+      ),
       n > 1 && el('p', { class: 'left', text: fill(left, { n }) }),
     );
   },
@@ -428,13 +497,27 @@ const makers = {
       room = null;
       return lists();
     }
-    const { change, reason: _ } = words.packs;
+    const { change, cancel } = words.packs;
     const close = () => {
       room = null;
       this.show();
     };
-    const write = () => ((this.writing = true), place.replaceChildren(), lists());
+    const write = (now) => () => ((this.writing = now), place.replaceChildren(), lists());
     const small = [v.record, v.part].filter(Boolean).join(' \u00b7 ');
+    const ways = () => [
+      this.writing && !v.fixed && this.writes(v),
+      el(
+        'div',
+        { class: 'row' },
+        !v.fixed &&
+          el('button', {
+            class: 'also',
+            text: this.writing ? cancel : change,
+            onclick: write(!this.writing),
+          }),
+        this.drop(v),
+      ),
+    ];
     const box = el(
       'div',
       { class: 'room', 'data-id': room.id },
@@ -448,10 +531,7 @@ const makers = {
       el('small', { text: [this.from(v), v.when].filter(Boolean).join(' \u00b7 ') }),
       v.q && el('p', { class: 'quote', text: v.q }),
       v.why && el('p', { class: 'warning', text: v.why }),
-      this.writing && !v.fixed && this.writes(v),
-      !this.writing &&
-        !v.fixed &&
-        el('div', { class: 'row' }, el('button', { class: 'also', text: change, onclick: write })),
+      ...(v.of && v.of === this.dropping ? this.dropped(v) : ways()),
     );
     place.replaceChildren(box);
   },

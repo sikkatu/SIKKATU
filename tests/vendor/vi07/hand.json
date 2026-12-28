@@ -1,0 +1,50 @@
+[
+ {
+  "index": {
+   "maker": "NORDVIK",
+   "series": "HR-T",
+   "edition": null,
+   "model": null,
+   "parts": [
+    {
+     "part": "items",
+     "groups": ["g1", "g3", "g4"]
+    },
+    {
+     "part": "combinations",
+     "groups": ["g2"]
+    }
+   ]
+  },
+  "a": {
+   "g1": [
+    {
+     "part": "items",
+     "records": "columns",
+     "fields": ["r1 model", "r2 hp", "r3 power", "r4 cooling_kw", "r5 heating_kw"]
+    }
+   ],
+   "g2": [
+    {
+     "part": "combinations",
+     "records": "rows",
+     "fields": ["c1 cooling_kw", "c2 hp", "c3 units", "c4 modules", "c5 modules", "c6 modules"]
+    }
+   ],
+   "g3": [
+    {
+     "part": "items",
+     "records": "rows",
+     "fields": ["c1 hp", "c3 power", "c4 mca_a", "c5 mfa_a"]
+    }
+   ],
+   "g4": [
+    {
+     "part": "items",
+     "records": "rows",
+     "fields": ["c2 sound_db"]
+    }
+   ]
+  }
+ }
+]
