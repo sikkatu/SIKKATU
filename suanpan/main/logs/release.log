@@ -4,7 +4,7 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {b4768e8a-27a4-4542-82b8-2c06a6837e65}
+Worker ID: {f3f7b90c-5754-4c55-9316-f1094933937c}
 Region: centralus
 Cloud: Azure
 ##[endgroup]
@@ -59,7 +59,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/dbe2228e-f755-4d98-b889-ec0b9ac61ca2' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/502336d8-0cf6-4c3e-a764-d0e9ba44daab' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -94,9 +94,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin +0730ea4be4dbcad1f8b86006c1667a3043409cf3:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin +6f1ab98f3e3d50a61954f3bdafb26aeff09abf88:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         0730ea4be4dbcad1f8b86006c1667a3043409cf3 -> origin/main
+ * [new ref]         6f1ab98f3e3d50a61954f3bdafb26aeff09abf88 -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -109,7 +109,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-0730ea4be4dbcad1f8b86006c1667a3043409cf3
+6f1ab98f3e3d50a61954f3bdafb26aeff09abf88
 ##[group]Run rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 short=${rev:0:7}
@@ -134,7 +134,7 @@ env:
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/3627c867-bf31-40b9-95eb-becd7ebae90b' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/c82469a9-8d6b-4f24-9cc9-82197a120ed5' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand

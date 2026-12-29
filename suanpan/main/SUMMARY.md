@@ -1,16 +1,16 @@
 # suanpan on main: success
 
-- commit: `0730ea4be4dbcad1f8b86006c1667a3043409cf3` Project status: PR 6.1 completed, how a house sways
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52496783621 (attempt 1, event push)
-- written: 2026-12-29T10:14:07Z
+- commit: `6f1ab98f3e3d50a61954f3bdafb26aeff09abf88` Project status: PR 5.6 completed, every bar in the model of the building
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52569886771 (attempt 1, event push)
+- written: 2026-12-29T17:16:23Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| build (ubuntu-24.04, amd64) | success | 1.8 |  |
-| build (ubuntu-24.04-arm, arm64) | success | 1.6 |  |
+| build (ubuntu-24.04-arm, arm64) | success | 1.7 |  |
+| build (ubuntu-24.04, amd64) | success | 1.6 |  |
 | release | success | 0.1 |  |
-| second (ubuntu-24.04, amd64) | success | 9.6 |  |
-| second (ubuntu-24.04-arm, arm64) | success | 9.2 |  |
+| second (ubuntu-24.04-arm, arm64) | success | 9.1 |  |
+| second (ubuntu-24.04, amd64) | success | 13.3 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
