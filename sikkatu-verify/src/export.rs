@@ -3,21 +3,25 @@
 //! is read with `openbim-ifc`, and its products per class and the hash of their
 //! `GlobalId`s are held against `counts.ifc` of `manifest.json`, which `export.all`
 //! wrote from the model (and which `export.all` itself held against the model before it
-//! published the release). Anything else is `ifc-roundtrip-mismatch`.
+//! published the release). Anything else is `ifc-roundtrip-mismatch`. The schedules have to sum
+//! up to the `quantities` of the manifest, and those to the house ([`crate::quantities`],
+//! PR 5.5), else it is `quantity-mismatch`.
 //!
-//! Without a release (no `out/manifest.json`, or a manifest without `model.ifc`) the
-//! check does not run: `checks_skipped` says `no-release`. The release of an older model
-//! is checked all the same: the file is held against what was written, not against the
-//! model of today (`out.list` says whether the release is fresh).
+//! Without a release (no `out/manifest.json`, or a manifest with neither) the check does not
+//! run: `checks_skipped` says `no-release`. The release of an older model is checked all the same:
+//! the files are held against what was written, not against the model of today (`out.list` says
+//! whether the release is fresh).
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 
 use serde_json::{json, Value};
 use sikkatu_ifc::{mismatch_issue, read_census, Census};
-use sikkatu_model::Code;
+use sikkatu_model::{Code, Issue};
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
+use crate::quantities::{differences, mismatch};
 
 pub const EXPORT: &str = "export";
 /// Why `export` did not run: there is no release with an IFC file.
@@ -50,7 +54,7 @@ impl Check for ExportCheck {
     }
 
     fn codes(&self) -> Vec<Code> {
-        vec![Code::IfcRoundtripMismatch]
+        vec![Code::IfcRoundtripMismatch, Code::QuantityMismatch]
     }
 
     fn skip(&self, ctx: &CheckCtx) -> Option<&'static str> {
@@ -63,7 +67,7 @@ impl Check for ExportCheck {
         // A manifest that does not parse is a release that does not read back: `run`
         // says so.
         match manifest(ctx) {
-            Some(m) if !lists_ifc(&m) => Some(NO_RELEASE),
+            Some(m) if !lists_ifc(&m) && m["quantities"].is_null() => Some(NO_RELEASE),
             _ => None,
         }
     }
@@ -72,32 +76,19 @@ impl Check for ExportCheck {
         let mut issues = Vec::new();
         let mut stats = BTreeMap::new();
         let dir = ctx.release.expect("skip() leaves no release out");
-        let counts = manifest(ctx).and_then(|m| Census::counts_of(&m["counts"]["ifc"]));
-        match (counts, fs::read(dir.join(MODEL_IFC))) {
-            (None, _) => issues.push(
-                mismatch_issue(&["manifest.json counts.ifc".to_string()])
-                    .with_data("reason", json!("manifest")),
-            ),
-            (Some(_), Err(_)) => issues.push(
-                mismatch_issue(&[format!("{MODEL_IFC} -")]).with_data("reason", json!("missing")),
-            ),
-            (Some((products, hash)), Ok(bytes)) => match read_census(&bytes) {
-                Err(e) => issues.push(
-                    mismatch_issue(&[MODEL_IFC.to_string()])
-                        .with_data("reason", json!("unreadable"))
-                        .with_data("detail", json!(e)),
-                ),
-                Ok(found) => {
-                    stats.insert(
-                        "ifc_products".to_string(),
-                        found.products.values().sum::<u64>() as f64,
-                    );
-                    let diff = Census::differences(&products, &hash, &found);
-                    if !diff.is_empty() {
-                        issues.push(mismatch_issue(&diff).with_data("reason", json!("counts")));
-                    }
-                }
-            },
+        let manifest = manifest(ctx);
+        if manifest.as_ref().is_none_or(lists_ifc) {
+            building(dir, manifest.as_ref(), &mut issues, &mut stats);
+        }
+        if let Some(m) = &manifest {
+            let now = ctx
+                .model
+                .model_hash()
+                .is_ok_and(|h| m["model_hash"] == h.as_str());
+            let diff = differences(dir, m, now.then_some((ctx.model, None)));
+            if !diff.is_empty() {
+                issues.push(mismatch(&diff));
+            }
         }
         CheckReport {
             check: EXPORT,
@@ -106,5 +97,41 @@ impl Check for ExportCheck {
             issues,
             stats,
         }
+    }
+}
+
+/// The model of the building against what the manifest counts.
+fn building(
+    dir: &Path,
+    manifest: Option<&Value>,
+    issues: &mut Vec<Issue>,
+    stats: &mut BTreeMap<String, f64>,
+) {
+    let counts = manifest.and_then(|m| Census::counts_of(&m["counts"]["ifc"]));
+    match (counts, fs::read(dir.join(MODEL_IFC))) {
+        (None, _) => issues.push(
+            mismatch_issue(&["manifest.json counts.ifc".to_string()])
+                .with_data("reason", json!("manifest")),
+        ),
+        (Some(_), Err(_)) => issues.push(
+            mismatch_issue(&[format!("{MODEL_IFC} -")]).with_data("reason", json!("missing")),
+        ),
+        (Some((products, hash)), Ok(bytes)) => match read_census(&bytes) {
+            Err(e) => issues.push(
+                mismatch_issue(&[MODEL_IFC.to_string()])
+                    .with_data("reason", json!("unreadable"))
+                    .with_data("detail", json!(e)),
+            ),
+            Ok(found) => {
+                stats.insert(
+                    "ifc_products".to_string(),
+                    found.products.values().sum::<u64>() as f64,
+                );
+                let diff = Census::differences(&products, &hash, &found);
+                if !diff.is_empty() {
+                    issues.push(mismatch_issue(&diff).with_data("reason", json!("counts")));
+                }
+            }
+        },
     }
 }

@@ -131,11 +131,11 @@ fn a_screen_shows_the_rafters_and_their_sheets() {
     assert_eq!(v["files"]["fresh"], true);
     let paths: Vec<PathBuf> = list(&v["sheets"], "path").iter().map(Into::into).collect();
     assert!(paths.iter().all(|p| p.starts_with("drawings")), "{paths:?}");
-    let released = made["files"].as_array().unwrap();
-    assert_eq!(
-        released.iter().filter(|f| f["phase"] == 5).count(),
-        paths.len() + 1
-    );
+    let released = made["files"].as_array().unwrap().iter();
+    let released: Vec<&str> = released.map(|f| f["path"].as_str().unwrap()).collect();
+    let sheets = released.iter().filter(|p| p.starts_with("drawings/"));
+    assert_eq!(sheets.count(), paths.len());
+    assert!(released.contains(&"schedules/rafters.csv"));
 
     // Another frame over the same house: the files are of the one before.
     ok("roof.run", json!({"spacing_mm": 600}), root);
@@ -181,6 +181,17 @@ fn a_release_without_the_rafters_is_an_old_one() {
     assert_eq!(seen(root)["files"]["fresh"], false);
     ok("export.all", json!({}), root);
     assert_eq!(seen(root)["files"]["fresh"], true);
+    // One of the schedules alone has the list of the rafters without their sheets: those of the
+    // run are shown.
+    ok("export.all", json!({"only": "schedules"}), root);
+    let v = seen(root);
+    assert_eq!(
+        (&v["files"]["fresh"], &v["sheets"]["fresh"]),
+        (&json!(true), &json!(true))
+    );
+    assert!(list(&v["sheets"], "path")
+        .iter()
+        .all(|p| p.starts_with("runs/roof-")));
 }
 
 #[test]

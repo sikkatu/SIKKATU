@@ -326,6 +326,24 @@ fn a_frame_without_a_report_and_far_from_the_boreholes() {
     assert_eq!(m["verify"]["errors"], 1);
     let count = |class: &str| m["counts"]["ifc"]["products"][class].as_u64().unwrap_or(0);
     assert_eq!((count("IFCCOLUMN"), count("IFCPILE")), (12, 0), "{m}");
+    // What to order it says once there is a foundation.
+    let paths = |of: &str| -> Vec<&str> {
+        let all = m[of].as_array().unwrap().iter();
+        all.map(|f| f["path"].as_str().unwrap()).collect()
+    };
+    for name in ["buy", "pours", "concrete", "formwork"] {
+        let name = format!("schedules/{name}.csv");
+        assert!(paths("left_out").contains(&name.as_str()), "{m}");
+    }
+    assert!(paths("files").contains(&"schedules/rooms.csv"), "{m}");
+    assert_eq!(m["left_out"][0]["code"], "geology-missing");
+    assert_eq!(m["quantities"].get("concrete_m3"), None);
+    let a = ok("quantities.get", json!({}), dir.path());
+    assert!(!a["pours"].as_array().unwrap().is_empty());
+    assert!(
+        a["note"].as_str().unwrap().contains("geology.import"),
+        "{a}"
+    );
     let dir = planned("house-a", false, |p| {
         for b in &mut p.geology.boreholes {
             b.x_mm.0 += 60_000;

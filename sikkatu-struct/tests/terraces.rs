@@ -7,8 +7,8 @@
 
 use std::path::PathBuf;
 
-use sikkatu_model::{from_json_str, Load, LoadWhat, Loads, Project};
-use sikkatu_struct::build_loads;
+use sikkatu_model::{from_json_str, FixedConcrete, Load, LoadWhat, Loads, Project, Source};
+use sikkatu_struct::{build_loads, derive, place_of};
 
 fn house(name: &str) -> Project {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/rafters");
@@ -177,5 +177,50 @@ fn the_snow_on_a_terrace_by_the_house() {
         let mm = 40.0 + 0.02 * mean_way(field, &to);
         let kg = 5.0 + 5.25 + 2000.0 * mm / 1000.0 + 10.0 + 100.0;
         near(got, kg * 9.81 / 1000.0, 0.004);
+    }
+}
+
+/// The parapets are poured in one with their slabs, so they are of the concrete of the frame: what
+/// a person chooses after the plan is made comes to them too, and nothing is left of what they were
+/// of before (PR 5.5).
+#[test]
+fn parapets_are_of_the_concrete_of_the_frame() {
+    for name in ["b33", "b32-snow"] {
+        let of = |p: &Project| -> Vec<(String, String)> {
+            let class = |id: &sikkatu_model::MatId| {
+                let m = p.lib.materials.iter().find(|m| m.id == *id);
+                m.unwrap().norm_class.clone()
+            };
+            let types = p.lib.wall_types.iter();
+            types
+                .map(|t| (t.name.clone(), class(&t.material)))
+                .collect()
+        };
+        let mut p = house(name);
+        let slab = |p: &Project| p.structure.slabs[0].material.clone();
+        let parapet = |p: &Project| {
+            let own = p.lib.wall_types.iter().find(|t| t.core_out_mm.is_some());
+            own.unwrap().material.clone()
+        };
+        assert_eq!(parapet(&p), slab(&p), "{name}");
+        let (was, count) = (of(&p), p.lib.materials.len());
+        assert_eq!(was[2].1, "B25", "{name}");
+        p.design_settings.concrete = Some(FixedConcrete {
+            grade: "B30".into(),
+            class: "B30".into(),
+            source: Source::Assumption {
+                reason: "a test".into(),
+            },
+        });
+        let (q, _) = derive(&p, place_of(&p).country, 9).unwrap();
+        assert_eq!(parapet(&q), slab(&q), "{name}");
+        let now = of(&q);
+        assert_eq!(now[2].1, "B30", "{name}");
+        assert_eq!((&now[..2], count), (&was[..2], q.lib.materials.len()));
+        // And back, with the numbers they had.
+        let mut back = q.clone();
+        back.design_settings.concrete = None;
+        let (back, _) = derive(&back, place_of(&back).country, 11).unwrap();
+        assert_eq!((of(&back), parapet(&back)), (was, slab(&back)), "{name}");
     }
 }

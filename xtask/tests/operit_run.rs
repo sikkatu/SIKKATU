@@ -726,13 +726,25 @@ fn a_house_is_made_with_the_tools() {
 
     let e = engine.refused("save", house(json!({})));
     assert!(e.contains("export_all") && e.contains("dom"), "{e}");
-    engine.done("export_all", house(json!({})));
+    let made = engine.done("export_all", house(json!({})));
+    let files = made["result"]["files"].as_array().unwrap().len();
     let v = engine.done("save", house(json!({})));
     let saved = "/sdcard/Download/Sikkatu/dom/model.ifc";
-    let last = "/sdcard/Download/Sikkatu/dom/schedules/rafters.csv";
     let all = v["saved"].as_array().unwrap();
-    assert_eq!(all.len(), sheets + 2, "{v}");
-    assert_eq!((&all[0], &all[sheets + 1]), (&json!(saved), &json!(last)));
+    assert_eq!(all.len(), files, "{v}");
+    assert_eq!(all[0], saved);
+    // The model, its sheets, the schedule of the rafters and what else the house takes.
+    let papers = |of: &str| {
+        let at = format!("/sdcard/Download/Sikkatu/dom/{of}/");
+        let own = all.iter().filter(|f| f.as_str().unwrap().starts_with(&at));
+        own.count()
+    };
+    assert_eq!(papers("drawings"), sheets);
+    assert_eq!(papers("schedules"), files - sheets - 1);
+    for name in ["rafters.csv", "quantities.xlsx"] {
+        let name = format!("/sdcard/Download/Sikkatu/dom/schedules/{name}");
+        assert!(all.contains(&json!(name)), "{v}");
+    }
     // The screen tells how many they are and where.
     let v = engine.run(
         "const s = screen('house.ui.js');
@@ -741,7 +753,7 @@ fn a_house_is_made_with_the_tools() {
          return (await s.page('save', 'dom', '')).told;",
     );
     let folder = "/sdcard/Download/Sikkatu/dom";
-    let told = say("saved_all").replace("{n}", &(sheets + 2).to_string());
+    let told = say("saved_all").replace("{n}", &files.to_string());
     assert_eq!(v, told.replace("{folder}", folder));
     let ifc = std::fs::read(tablet.borrow().file(saved)).unwrap();
     assert!(ifc.starts_with(b"ISO-10303-21;"));

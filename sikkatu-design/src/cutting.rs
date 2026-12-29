@@ -297,6 +297,19 @@ mod tests {
         );
     }
 
+    /// Five pieces of 6, 5, 4, 3 and 2 m of bars of 12 m, by hand: two bars, of which 1 m and 3 m
+    /// are left, a sixth of what is bought.
+    #[test]
+    fn cutlist_hand_case() {
+        let five = pieces(&[(6000, 1), (5000, 1), (4000, 1), (3000, 1), (2000, 1)]);
+        let p = pack(&[12_000], &five);
+        let left: Vec<i64> = p.iter().map(Pattern::left).collect();
+        assert_eq!((p.len(), &left[..]), (2, &[1000, 3000][..]), "{p:?}");
+        assert!(p.iter().all(|q| q.n == 1));
+        let waste = left.iter().sum::<i64>() as f64 / 24_000.0 * 100.0;
+        assert!((waste - 16.7).abs() < 0.05, "{waste}");
+    }
+
     /// Bars that may be 3.22 to 3.4 m long become 3.33 m: a third of a bar.
     #[test]
     fn a_length_that_leaves_nothing() {

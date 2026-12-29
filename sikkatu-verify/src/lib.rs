@@ -32,6 +32,7 @@ pub mod norms;
 pub mod packs;
 pub mod plan;
 mod posts;
+pub mod quantities;
 pub mod rafters;
 pub mod results;
 pub mod rules;

@@ -405,8 +405,8 @@
       "hint": "Vuelve a generar la entrega; si no ayuda, es una falla del programa."
     },
     "quantity-mismatch": {
-      "message": "Las cantidades del IFC y del modelo difieren: {detail}.",
-      "hint": "Vuelve a generar la entrega."
+      "message": "Las cantidades de la entrega no concuerdan: {detail}.",
+      "hint": "Vuelve a generar la entrega; si no ayuda, es un error del programa."
     },
     "prices-invalid": {
       "message": "No se puede leer el archivo de precios: {detail}.",
@@ -762,7 +762,7 @@
     "struct-no-depth": "a las profundidades que conoce el estudio de suelos no hay en qué apoyarlo",
     "struct-caps-meet": "los dados de las columnas {ids} se encimarían: usa una losa de cimentación (foundation: raft) o deja que el programa elija (foundation: auto)",
     "struct-piles-meet": "los pilotes de las columnas {ids} quedarían más cerca de lo que permiten las normas: separa esas columnas (su lugar lo marcan los muros de al lado) o pon pilotes más delgados en inputs/local/<código del país>-piles.json",
-    "struct-local-file": "no se puede leer un archivo de materiales, acero o pilotes locales: {file} (error.data.detail)",
+    "struct-local-file": "no se puede leer un archivo de materiales, acero, pilotes o consumos locales: {file} (error.data.detail)",
     "struct-country-language": "No se dijo en qué país está el terreno: por el idioma del proyecto se tomaron el concreto, el acero y los pilotes de {code}. Si la casa se construye en otro país, dilo (country).",
     "struct-shallow-advised": "El estudio de mecánica de suelos recomienda una cimentación sin pilotes (página {page}). Por ahora el programa solo diseña pilotes: sostienen la casa, pero aquí una cimentación superficial puede salir más barata.",
     "struct-common-piles": "El programa no sabe qué pilotes se venden en este país: se tomaron pilotes cuadrados de medidas comunes. Di en qué país está el terreno (country) o pon el catálogo de un fabricante local en inputs/local/<código del país>-piles.json.",
@@ -947,10 +947,16 @@
     "manifest-invalid": "out/manifest.json no se pudo leer",
     "norm-package-unknown": "el paquete de normas «{package}» es desconocido; las revisiones no se ejecutaron",
     "rules-invalid": "el paquete de reglas «{package}» no carga; los hallazgos están en error.issues",
-    "export-no-writer": "esta parte de la entrega ({path}) todavía no existe en esta versión; por ahora solo se entrega ifc",
+    "export-no-writer": "esta parte de la entrega ({path}) todavía no existe en esta versión; por ahora solo se entregan ifc y schedules",
     "checks-gate": "el modelo tiene hallazgos con los que no se inicia; están en error.issues",
     "ifc-roundtrip": "el IFC leído de vuelta no correspondió al modelo; el hallazgo está en error.issues",
     "ifc-mesh": "el núcleo de SikkatuCAD no construyó la geometría de la entrega; el hallazgo está en error.issues, out/ no se tocó",
+    "quantities": "las tablas no corresponden a la casa medida de otra manera; el hallazgo está en error.issues, out/ no se tocó; only=ifc entrega el modelo sin ellas",
+    "schedules-no-parapet-bars": "el acero de los pretiles de las terrazas todavía no está elegido: no está en ninguna lista",
+    "schedules-no-foundation": "sin la cimentación: todavía no hay datos del suelo bajo la casa, no pidas nada con estos números antes de geology.import y struct.derive",
+    "schedules-no-bars": "todavía no se elige el acero de la casa tal como está: primero va design.run",
+    "schedules-bars-wrong": "una revisión aparte no concuerda con el acero elegido, así que no hay que comprarlo: {detail} design.iterate agranda lo que falta",
+    "bar-over-stock": "las varillas de la posición {pos} miden {length} mm y la varilla más larga que se vende mide {stock} mm: los largos que se venden están en inputs/local/, llama design.run otra vez",
     "tools-json-mode": "el archivo inputs/local/tools.json lo pueden leer otros además de ti (modo {mode}); contiene un token, pon el modo 600: chmod 600 inputs/local/tools.json",
     "tools-json-invalid": "el archivo inputs/local/tools.json no se pudo leer (línea {line}, carácter {column}): es JSON con las claves cad, cadtool, cad_api, publish_keep, suanpan, xc",
     "tools-json-unreadable": "no se puede leer el archivo inputs/local/tools.json ({detail})",
@@ -1069,7 +1075,8 @@
     "vendor.confirm": "Una persona comparó el paquete con el documento y lo confirma: desde entonces se calcula con él. Solo una persona; un paquete con valores sin resolver no se confirma.",
     "vendor.set": "Una persona corrige un valor de un paquete: path: su lugar según vendor.show (items/MV6-R252WV2RN1/gas_mm); value: el correcto; null: quitarlo; reason: de dónde sale. El anterior queda en la historia y el paquete vuelve a ser borrador. Solo una persona.",
     "vendor.find": "Dónde están los documentos de los fabricantes: documentos conocidos con sus enlaces (docs), palabras para buscar en la red (search) y sitios en los que confiar (sites). kind: qué se necesita; query: marca, serie o modelo. No descarga nada por sí misma.",
-    "export.all": "La entrega en out/: el IFC del modelo (only=ifc); cuando ya están las cargas, model.loads.json: las cargas y su camino hasta los pilotes; cuando la casa ya está calculada, model.results.json: las flechas, las fuerzas y lo que lleva cada pilote. SikkatuCAD los dibuja. left_out en la respuesta dice qué archivo no salió y por qué: si el cálculo está desactualizado, primero solve.run. No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json.",
+    "quantities.get": "Cuánto de todo lleva la casa; cada metro cúbico se cuenta una sola vez. part: summary (por omisión): buy, qué comprar (order: con reserva), y pours, el concreto por colados, uno tras otro; pours trae también tie: qué posiciones de varillas, y cuántas, se amarran antes de cada uno; concrete, formwork, walls, openings, roof, terraces, areas, rooms, piles; del acero de design.run, order, rebar, rebar_pours, rebar_steel, rebar_shapes y cutlist; more: lo que sale de números que solo sabe el usuario (open dice cuáles y en qué archivo van). export.all escribe lo mismo en archivos. Da los números con punteros ({{ref:answer/quantities.get/concrete_m3}}).",
+    "export.all": "La entrega en out/: el IFC del modelo con las cantidades de cada elemento; cuando ya están las cargas, model.loads.json: las cargas y su camino hasta los pilotes; cuando la casa ya está calculada, model.results.json: las flechas, las fuerzas y lo que lleva cada pilote. SikkatuCAD los dibuja. En schedules/ está cuánto de todo lleva la casa: archivos CSV, todos juntos en quantities.xlsx y, con el acero de design.run, rebar.abs para las máquinas que doblan varillas. only=ifc: sin tablas ni planos; only=schedules: solo las tablas. left_out en la respuesta dice qué archivo no salió y por qué: si el cálculo está desactualizado, primero solve.run. No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json.",
     "out.publish": "Envía la casa a SikkatuCAD, la app de este dispositivo donde se ve por todos lados: los archivos de la entrega mientras sean de esta casa, si no un borrador; y la lámina de variantes. show es lo que se muestra de inmediato: house la casa, loads qué hay en cada lugar, way el camino del peso hasta los pilotes, columns y piles cuánto cargan, used cuánta resistencia se usa, sag las flechas, moments y slabs los momentos de trabes y losas, roof los cabrios bajo la cubierta, variants la lámina. sheet: un plano que abrir en su lugar, por su número (R-03). ids: qué señalar (ids del modelo, los cabrios por su marca: RA1); storey: el nivel para loads, moments y slabs. answers: lo que se hizo sobre las notas del usuario de edits.fetch; queda bajo la nota y la nota se cierra. shown: false: SikkatuCAD no está en pantalla y la casa espera en su Bandeja de entrada. Después de export.all llámala tú. skipped: no-cad-api: SikkatuCAD no está conectado, no es un error.",
     "edits.fetch": "Trae de SikkatuCAD lo que el usuario hizo ahí y el proyecto aún no tiene: un croquis a inputs/sketch.dxf (lo lee sketch.read), la respuesta a la lámina de variantes a inputs/ (la lee answer.read), el modelo editado a edited/. fetched: qué llegó. changes: qué cambió en el modelo, es decir la acción, el id del elemento y los parámetros en metros; repeat: las llamadas que hacen lo mismo en el proyecto, hazlas tal cual. Un cambio sin op no tiene operación: díselo al usuario. notes: sus notas abiertas sobre la casa, con los ids de los elementos y el texto; cuando atiendas una nota, ciérrala con answers de out.publish. No borra nada en SikkatuCAD."
   },

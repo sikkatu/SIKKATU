@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask chain [NAME...] [--project DIR] [--until STEP] [--report DIR] [--update]`
 //! (PR 4.6): houses taken the whole way, from the words of the client to what their piles
-//! carry, to the bars of all their parts (PR 5.2) and to the rafters of their roofs (PR 5.7),
-//! with the checks an analysis is held to before it is believed ([`crate::look`]) and with the
-//! time and the memory of every step.
+//! carry, to the bars of all their parts (PR 5.2), to the rafters of their roofs (PR 5.7) and to
+//! the schedules of what they take (PR 5.5), with the checks an analysis is held to before it is
+//! believed ([`crate::look`]) and with the time and the memory of every step.
 //!
 //! The houses are those of `second-check` ([`HOUSES`]), an L, three more under a gable, a hip
 //! roof and a hip with two slopes, the same three under snow, three of a U with terraces on the
@@ -77,7 +77,7 @@ const PLAN: &str = "plan";
 const SIZES: &str = "sizes";
 /// The numbers of the houses.
 pub const KEPT: &str = "tests/solve/houses.tsv";
-const HEAD: [&str; 32] = [
+const HEAD: [&str; 36] = [
     "house",
     "run",
     "drawn",
@@ -110,6 +110,10 @@ const HEAD: [&str; 32] = [
     "rafters_kg",
     "rafters_used",
     "rafters_sheets",
+    "concrete_m3",
+    "order_m3",
+    "forms_m2",
+    "schedules",
 ];
 
 /// The time and the memory a step took.
@@ -448,6 +452,10 @@ pub fn row(name: &str, l: &Look) -> String {
         or_none(r.map(|r| r.kg.to_string())),
         or_none(r.map(|r| r.used.to_string())),
         or_none(r.map(|r| format!("{} {}", r.sheets, r.drawn))),
+        l.takes.concrete_m3.to_string(),
+        l.takes.order_m3.to_string(),
+        l.takes.forms_m2.to_string(),
+        format!("{} {}", l.takes.schedules, l.takes.written),
     ]
     .join("\t")
 }
@@ -572,6 +580,26 @@ pub fn page(gone: &[Gone]) -> String {
                 r.kg.to_string(),
                 r.pieces.to_string(),
                 r.used.to_string(),
+            ]
+            .join(" | ")
+        });
+        out.push_str(&format!("| {} | {cells} |\n", g.name));
+    }
+    out.push_str(
+        "\n## What a house takes\n\nThe concrete of its frame, each place of it once, and how much \
+         of it to order; the shuttering; how many files of schedules its release has.\n\n\
+         | house | concrete, m3 | to order, m3 | by a tonne of steel, m3 | shuttering, m2 | files |\n\
+         | --- | --- | --- | --- | --- | --- |\n",
+    );
+    for g in gone {
+        let cells = g.look.as_ref().map_or(["-"; 5].join(" | "), |l| {
+            let t = &l.takes;
+            [
+                t.concrete_m3.to_string(),
+                t.order_m3.to_string(),
+                format!("{:.1}", t.concrete_m3 / (l.bars.kg / 1000.0).max(1e-9)),
+                t.forms_m2.to_string(),
+                t.schedules.to_string(),
             ]
             .join(" | ")
         });
@@ -737,7 +765,7 @@ fn command(exe: &Path, a: &Asked) -> Result<i32, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::look::Rafters;
+    use crate::look::{Rafters, Takes};
 
     fn look() -> Look {
         Look {
@@ -785,6 +813,13 @@ mod tests {
                 sheets: 14,
                 drawn: "def".into(),
             }),
+            takes: Takes {
+                concrete_m3: 39.87,
+                order_m3: 43.5,
+                forms_m2: 300.52,
+                schedules: 19,
+                written: "ghi".into(),
+            },
             unlike: Vec::new(),
             finer: Finer {
                 piles: 0.02,
@@ -824,7 +859,7 @@ mod tests {
         };
         let houses = [gone("house-a"), gone("mine")];
         let text = kept(&houses);
-        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22\t2027\t23\t24\t3.6\troof-1\t1627\t0.913\t14 def";
+        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22\t2027\t23\t24\t3.6\troof-1\t1627\t0.913\t14 def\t39.87\t43.5\t300.52\t19 ghi";
         assert_eq!(text.lines().nth(1), Some(row));
         assert_eq!(text.lines().next().unwrap().split('\t').count(), HEAD.len());
         assert_eq!(other_than(&text, &houses), Vec::<String>::new());

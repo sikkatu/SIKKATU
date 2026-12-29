@@ -14,7 +14,7 @@
 //! * A slab is cut in strips ([`crate::slabs`]), and the laps of its nets are measured.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use sikkatu_model::design::{LineBars, PlateBars};
 use sikkatu_model::rebar::{BarShape, Role};
@@ -550,22 +550,31 @@ fn laps(j: &Judge, ropes: &[Rope], k: usize, face: impl Fn(&Rope) -> Role) -> Ve
         let id = ropes[l.bars[0].min(l.bars[1])].solid.id();
         out.push(broken(&id, "lap", &texts().lap, l.long, l.needs));
     }
+    // How many bars end in the laps `which` holds for: one bar is not lapped twice in one place.
+    let lapped = |of: Role, which: &dyn Fn(&Lap) -> bool| {
+        let own = || {
+            all.iter()
+                .filter(|q| face(&ropes[q.bars[0]]) == of && which(q))
+        };
+        let ends = |k: usize| own().map(|q| q.bars[k]).collect::<BTreeSet<_>>().len();
+        ends(0).min(ends(1)) as f64
+    };
     for Lap { at, long, bars, .. } in &all {
         let m = bars[0].min(bars[1]);
         let of = face(&ropes[m]);
-        let bars = ropes.iter().filter(|q| {
+        // The bars in the section at its middle; two that are lapped there count for one.
+        let there = ropes.iter().filter(|q| {
             let [low, high] = q.reach(k);
-            face(q) == of && low < at - 0.5 * long + 1.0 && *at + 0.5 * long - 1.0 < high
+            face(q) == of && low < *at && *at < high
         });
-        // Every lap has two bars in it at its middle.
-        let same = all.iter().filter(|q| {
-            face(&ropes[q.bars[0]]) == of && (q.at - at).abs() < r.lap.zone * long - WRITTEN
-        });
-        let same = same.count() as f64;
-        let bars = bars.count() as f64;
-        // More of them have to be so much longer.
+        let two = lapped(of, &|q| (q.at - at).abs() < 0.5 * q.long);
+        let bars = there.count() as f64 - two;
+        let same = lapped(of, &|q| (q.at - at).abs() < r.lap.zone * long - WRITTEN);
+        // More of them have to be so much longer. Of an odd number of bars, lapped by turns in two
+        // places, one more is in the one than in the other.
         let needs = r.lap.all * ropes[m].whole;
-        if same > r.lap.share * bars.max(1.0) + 1e-9 && *long < needs - WRITTEN {
+        let most = (r.lap.share * bars).ceil().max(1.0);
+        if same > most && *long < needs - WRITTEN {
             let id = ropes[m].solid.id();
             out.push(broken(&id, "lap", &texts().lap, *long, needs));
             break;

@@ -16,8 +16,8 @@
 //! products ([`mep`]). Every end is a port that says what flows there and which way, and two
 //! ends that are joined in the model are joined in the file.
 //! True north and, for a plot with a place on the map, the conversion to UTM go with the
-//! project. Bars arrive with phase 5, the other quantities with the schedules; the
-//! analysis model is not written.
+//! project. The quantities of the elements (`Qto_...`, PR 5.5) are those of the schedules, given
+//! with [`IfcOptions`]. Bars arrive with PR 5.6; the analysis model is not written.
 //!
 //! [`expected`] and [`read_census`] count products per class and their `GlobalId`s,
 //! the model's and the file's: the release check `ifc-roundtrip-mismatch` holds one
@@ -30,4 +30,4 @@ mod writer;
 
 pub use census::{census_of, expected, expected_with, mismatch_issue, read_census, Census};
 pub use ifc_map::{guid, planned, planned_with, Planned};
-pub use writer::{build, export, schema, IfcError, IfcOptions, Rebar};
+pub use writer::{build, export, schema, IfcError, IfcOptions, Quantity, QuantityOf, Rebar};

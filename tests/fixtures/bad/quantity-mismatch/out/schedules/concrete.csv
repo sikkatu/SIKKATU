@@ -1,0 +1,19 @@
+﻿mark;kind;grade;class;section;count;volume_each_m3;volume_m3;ids
+;cap;fc' 240 ksc;B25;1150×1060×600;3;0,724;2,172;ftg-3 ftg-6 ftg-8
+;cap;fc' 240 ksc;B25;1150×1150×600;1;0,784;0,784;ftg-7
+;cap;fc' 240 ksc;B25;1150×450×600;8;0,306;2,445;ftg-1 ftg-2 ftg-4 ftg-5 ftg-9 ftg-10 ftg-11 ftg-12
+;grade_beam;fc' 240 ksc;B25;250×400;6;0,270;1,620;ftg-21 ftg-23 ftg-24 ftg-26 ftg-27 ftg-29
+;grade_beam;fc' 240 ksc;B25;250×400;11;0,330;3,630;ftg-13 ftg-14 ftg-15 ftg-16 ftg-17 ftg-18 ftg-19 ftg-20 ftg-22 ftg-25 ftg-28
+;ground;fc' 240 ksc;B25;120;1;7,579;7,579;lvl-1
+;column;fc' 240 ksc;B25;300×300;12;0,603;6,236;col-1 col-2 col-3 col-4 col-5 col-6 col-7 col-8 col-9 col-10 col-11 col-12
+;beam;fc' 240 ksc;B25;200×300;12;0,162;1,944;bem-1 bem-3 bem-4 bem-6 bem-7 bem-9 bem-18 bem-20 bem-21 bem-23 bem-24 bem-26
+;beam;fc' 240 ksc;B25;200×300;22;0,198;4,356;bem-2 bem-5 bem-8 bem-10 bem-11 bem-12 bem-13 bem-14 bem-15 bem-16 bem-17 bem-19 bem-22 bem-25 bem-27 bem-28 bem-29 bem-30 bem-31 bem-32 bem-33 bem-34
+;slab;fc' 240 ksc;B25;120;1;0,725;0,725;slb-5
+;slab;fc' 240 ksc;B25;120;4;1,141;4,565;slb-1 slb-3 slb-4 slb-6
+;slab;fc' 240 ksc;B25;120;1;1,386;1,386;slb-2
+;stair;fc' 240 ksc;B25;;1;1,428;1,428;str-1
+class;;fc' 240 ksc;B25;;;;39,870;
+foundation;;;;;;;18,662;
+storey;Этаж 1;;;;;;14,710;
+storey;Этаж 2;;;;;;6,498;
+all;;;;;;;39,870;

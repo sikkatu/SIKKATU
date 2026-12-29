@@ -8,6 +8,7 @@
 //! * what its columns and beams are reinforced with, how much of the strength is used and
 //!   what the worst mistake on the site leaves (PR 5.2);
 //! * what the rafters of its roof weigh and how much of their strength is used (PR 5.7);
+//! * how much concrete and shuttering its release says it takes, and its schedules (PR 5.5);
 //! * the same project taken the same way once more has the same files, byte for byte;
 //! * with every rectangle of its slabs cut into four the numbers stay where they are.
 //!
@@ -19,6 +20,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sikkatu_model::design::{CapKind, Design, NetKind, DESIGN, DESIGN_PREFIX};
 use sikkatu_model::rafters::{RoofFrame, ROOF, ROOF_PREFIX};
 use sikkatu_model::rebar::{Rebar, REBAR};
@@ -76,6 +78,17 @@ pub struct Rafters {
     pub drawn: String,
 }
 
+/// What it is made of (PR 5.5): the concrete and the shuttering by the manifest of its release, and
+/// how many schedules there are with the hash of them all.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Takes {
+    pub concrete_m3: f64,
+    pub order_m3: f64,
+    pub forms_m2: f64,
+    pub schedules: usize,
+    pub written: String,
+}
+
 /// What was found of a house.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Look {
@@ -103,6 +116,7 @@ pub struct Look {
     pub bars: Bars,
     /// None under a flat roof.
     pub rafters: Option<Rafters>,
+    pub takes: Takes,
     /// The files that are not the same when the house goes the same way once more.
     pub unlike: Vec<String>,
     pub finer: Finer,
@@ -210,6 +224,31 @@ fn drawn(p: &Project, f: &RoofFrame) -> Result<(usize, String), String> {
     Ok((all.len(), hash))
 }
 
+/// What the release of a house, its files `made`, says it is made of.
+fn takes(made: &BTreeMap<String, Vec<u8>>) -> Result<Takes, String> {
+    let of = |path: &str| made.get(path).map_or(&[][..], |b| b);
+    let manifest: Value =
+        serde_json::from_slice(of("out/manifest.json")).map_err(|e| e.to_string())?;
+    let q = &manifest["quantities"];
+    let number = |v: &Value| v.as_f64().ok_or("a manifest without quantities");
+    let concrete = q["concrete"].as_array().into_iter().flatten();
+    let order: Result<Vec<f64>, _> = concrete.map(|c| number(&c["order_m3"])).collect();
+    let all = made
+        .iter()
+        .filter(|(path, _)| path.starts_with("out/schedules/"));
+    let all: Vec<(&String, &Vec<u8>)> = all.collect();
+    let bytes = all
+        .iter()
+        .flat_map(|(path, b)| path.bytes().chain(b.iter().copied()));
+    Ok(Takes {
+        concrete_m3: number(&q["concrete_m3"])?,
+        order_m3: order?.iter().sum(),
+        forms_m2: number(&q["formwork_m2"])?,
+        schedules: all.len(),
+        written: sha256_hex(&bytes.collect::<Vec<u8>>()).as_str()[..12].to_string(),
+    })
+}
+
 /// Looks at the project at `p` and at the same one that went the same way `again`.
 pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
     let run = run_of(p, RUN_PREFIX)?;
@@ -311,6 +350,7 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
             left_pct: every.summary.waste_pct.0,
         },
         rafters,
+        takes: takes(&first)?,
         unlike,
         finer: finer(&results, &forces, &cut),
         run,

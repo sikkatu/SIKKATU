@@ -538,6 +538,7 @@ fn the_house_on_the_earth() {
         let files = m["files"].as_array().unwrap().iter();
         files
             .map(|f| f["path"].as_str().unwrap().to_string())
+            .filter(|f| !f.starts_with("schedules/"))
             .collect()
     };
     assert_eq!(paths(&m), ["model.ifc", "model.kml"]);

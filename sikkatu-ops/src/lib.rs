@@ -33,6 +33,7 @@ pub mod ops;
 pub mod packs;
 pub mod plan;
 pub mod plot;
+pub mod quantities;
 pub mod rafters;
 pub mod registry;
 pub mod release;

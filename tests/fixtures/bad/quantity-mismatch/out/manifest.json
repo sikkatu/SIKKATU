@@ -1,0 +1,169 @@
+{
+  "counts": {},
+  "engine": {
+    "commit": null,
+    "version": "0.0.0"
+  },
+  "files": [
+    {
+      "bytes": 479,
+      "path": "schedules/pours.csv",
+      "phase": 5,
+      "sha256": "86393b6ab6a865fffa2640f65c5d038fe85dc0c3bb75322be90f1eac0167409a"
+    },
+    {
+      "bytes": 1347,
+      "path": "schedules/concrete.csv",
+      "phase": 5,
+      "sha256": "90401857f63ac9409af9a71f3ff33d582cc0de693349811b383275ad0f143af9"
+    },
+    {
+      "bytes": 492,
+      "path": "schedules/formwork.csv",
+      "phase": 5,
+      "sha256": "6465194e76d7917457a854f92e9cfeac1ff2385d048b54b4b3430fba9d9842ea"
+    },
+    {
+      "bytes": 279,
+      "path": "schedules/areas.csv",
+      "phase": 5,
+      "sha256": "cd84ff297de9f932bd50a24f110604cce583b7eb34ecf0a889d1d0b36e0eff41"
+    }
+  ],
+  "generated_from": "2026-12-28T21:31:44Z",
+  "left_out": [
+    {
+      "code": "no-design",
+      "message": "арматура дома, каким он стоит сейчас, ещё не подобрана: сначала design.run",
+      "path": "schedules/order.csv"
+    },
+    {
+      "code": "no-design",
+      "message": "арматура дома, каким он стоит сейчас, ещё не подобрана: сначала design.run",
+      "path": "schedules/rebar.csv"
+    },
+    {
+      "code": "no-design",
+      "message": "арматура дома, каким он стоит сейчас, ещё не подобрана: сначала design.run",
+      "path": "schedules/rebar_pours.csv"
+    },
+    {
+      "code": "no-design",
+      "message": "арматура дома, каким он стоит сейчас, ещё не подобрана: сначала design.run",
+      "path": "schedules/rebar_steel.csv"
+    },
+    {
+      "code": "no-design",
+      "message": "арматура дома, каким он стоит сейчас, ещё не подобрана: сначала design.run",
+      "path": "schedules/rebar_shapes.csv"
+    },
+    {
+      "code": "no-design",
+      "message": "арматура дома, каким он стоит сейчас, ещё не подобрана: сначала design.run",
+      "path": "schedules/cutlist.csv"
+    },
+    {
+      "code": "no-design",
+      "message": "арматура дома, каким он стоит сейчас, ещё не подобрана: сначала design.run",
+      "path": "schedules/rebar.abs"
+    }
+  ],
+  "model_hash": "eb958dda594a342811728d69fb72a1d2ce24908efbabc5a6766f9b4d0d6ef898",
+  "norm_package": {
+    "edition": "2026-12",
+    "hash": "1e163797483c5cfdf7443611b477a52b059314b365a12909f0bf3e3348d437e2",
+    "id": "sp-ru"
+  },
+  "options": {
+    "only": "schedules",
+    "rebar": "full"
+  },
+  "project": {
+    "title": "house-a",
+    "uuid": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "quantities": {
+    "areas": [
+      {
+        "gfa_m2": 72.52,
+        "level": "lvl-1",
+        "nufa_m2": 64.11
+      },
+      {
+        "gfa_m2": 72.52,
+        "level": "lvl-2",
+        "nufa_m2": 63.83
+      }
+    ],
+    "concrete": [
+      {
+        "class": "B25",
+        "grade": "fc' 240 ksc",
+        "m3": 39.87,
+        "order_m3": 43.5
+      }
+    ],
+    "concrete_m3": 39.87,
+    "formwork_m2": 300.52
+  },
+  "rules_hash": "7d89c7ddf0f10329b38eeaf9da8fd5308e88d138c5e4d7e8176a11a632c5f794",
+  "run_id": null,
+  "runs": {
+    "design": null,
+    "roof": null
+  },
+  "schema": 1,
+  "solver": null,
+  "verify": {
+    "checks_run": [
+      "schema",
+      "input",
+      "plan",
+      "stale-plan",
+      "brief",
+      "norm-data",
+      "stale-struct",
+      "load-path",
+      "lateral",
+      "continuity",
+      "piles",
+      "floating",
+      "bearing",
+      "overlap",
+      "relations"
+    ],
+    "checks_skipped": [
+      {
+        "check": "stale-loads",
+        "reason": "no-loads"
+      },
+      {
+        "check": "results",
+        "reason": "no-results"
+      },
+      {
+        "check": "design",
+        "reason": "no-design"
+      },
+      {
+        "check": "bars",
+        "reason": "no-design"
+      },
+      {
+        "check": "rafters",
+        "reason": "no-rafters"
+      },
+      {
+        "check": "export",
+        "reason": "no-release"
+      },
+      {
+        "check": "mesh",
+        "reason": "no-release"
+      }
+    ],
+    "errors": 0,
+    "not_verified": 30,
+    "warnings": 0
+  }
+}

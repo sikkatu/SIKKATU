@@ -1,0 +1,9 @@
+﻿stage;pour;level;grade;class;volume_m3;order_m3;forms_m2;ground_m2;steel_kg
+1;caps;;fc' 240 ksc;B25;5,402;6,0;26,08;7,72;
+2;grade_beams;;fc' 240 ksc;B25;5,682;6,0;44,36;10,21;
+3;ground;Этаж 1;fc' 240 ksc;B25;7,579;8,0;0,42;59,28;
+4;columns;Этаж 1;fc' 240 ksc;B25;3,132;3,5;41,34;;
+5;floor;Этаж 2;fc' 240 ksc;B25;11,578;12,5;103,72;;
+6;columns;Этаж 2;fc' 240 ksc;B25;3,024;3,5;40,32;;
+7;roof;;fc' 240 ksc;B25;3,474;4,0;44,28;;
+all;;;;;39,870;43,5;300,52;77,20;

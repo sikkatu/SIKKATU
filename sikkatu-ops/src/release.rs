@@ -131,23 +131,29 @@ pub struct ManifestParts<'a> {
     /// without them (PR 4.6).
     pub run_id: Value,
     pub solver: Value,
+    /// The runs the bars and the frame of the roof in it are of, `design` and `roof` (PR 5.5).
+    pub runs: Value,
     /// Files that are not in the release though the project has something to make them from,
     /// each with the code and the words of the reason (PR 4.6).
     pub left_out: Vec<Value>,
+    /// What the house is made of, in a release with its schedules (PR 5.5): the check of the
+    /// release holds the schedules and the model against these numbers.
+    pub quantities: Option<Value>,
 }
 
-/// `manifest.json`. `quantities` and `llm` arrive with the schedules and the report. The norm
-/// package is named with the edition and the hash of its data (PR 4.1).
+/// `manifest.json`. `llm` arrives with the report. The norm package is named with the edition and
+/// the hash of its data (PR 4.1).
 pub fn manifest(m: ManifestParts) -> Value {
     let p = m.model;
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str());
-    json!({
+    let mut out = json!({
         "schema": MANIFEST_SCHEMA,
         "project": {"uuid": p.meta.uuid.as_str(), "title": p.meta.title.as_str()},
         "generated_from": p.meta.updated_at.as_str(),
         "model_hash": p.model_hash().map(|h| h.as_str().to_string()).unwrap_or_default(),
         "rules_hash": m.rules_hash,
         "run_id": m.run_id,
+        "runs": m.runs,
         "engine": {
             "version": env!("CARGO_PKG_VERSION"),
             "commit": option_env!("SIKKATU_COMMIT"),
@@ -163,7 +169,11 @@ pub fn manifest(m: ManifestParts) -> Value {
         "left_out": m.left_out,
         "counts": m.counts,
         "verify": m.verify,
-    })
+    });
+    if let Some(q) = m.quantities {
+        out["quantities"] = q;
+    }
+    out
 }
 
 #[cfg(test)]

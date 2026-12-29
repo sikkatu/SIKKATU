@@ -356,6 +356,7 @@ fn the_file_for_a_program_that_draws() {
             .unwrap()
             .iter()
             .map(|f| f["path"].as_str().unwrap())
+            .filter(|f| !f.starts_with("schedules/"))
             .collect();
         let mut want = vec!["model.ifc", "model.loads.json"];
         if model(d).site.utm_origin.is_some() {
@@ -478,10 +479,11 @@ fn the_file_for_a_program_that_draws() {
             .sum();
         assert!((sum - c.total_kn.0).abs() < 0.06, "{name}");
     }
-    // Without loads the model goes out alone, but for its picture on the map.
+    // Without loads the model goes out without them.
     let dir = project("house-a", |_| {});
     let m = ok("export.all", json!({}), dir.path());
     let files = m["files"].as_array().unwrap().iter();
-    let files: Vec<&str> = files.filter_map(|f| f["path"].as_str()).collect();
+    let files = files.filter_map(|f| f["path"].as_str());
+    let files: Vec<&str> = files.filter(|f| !f.starts_with("schedules/")).collect();
     assert_eq!(files, ["model.ifc", "model.kml"]);
 }

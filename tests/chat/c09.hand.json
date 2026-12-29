@@ -254,5 +254,28 @@
     "say": "Дом стал легче: теперь он весит {{ref:/loads/house_t}} т. Солнечные панели с каркасом держатся за стены и опираются на балки дома, поэтому широкие фундаментные балки, которые были под кирпичом, больше не нужны. Самая нагруженная свая несёт {{ref:results/summary/pile/t}} т из {{ref:results/summary/pile/allow_t}} т, осадка {{ref:results/summary/settles/least_mm}}–{{ref:results/summary/settles/most_mm}} мм. Сколько кронштейнов ставить и какими анкерами крепить, зависит от ветра: этого программа пока не считает. Подобрать арматуру?",
     "calls": [],
     "show": []
+  },
+  {},
+  {
+    "say": "Считаю стропила, подбираю арматуру и считаю, сколько всего нужно.",
+    "calls": [
+      {
+        "op": "roof.run",
+        "args": "{\"material\": \"steel\"}"
+      },
+      {
+        "op": "design.run",
+        "args": "{}"
+      },
+      {
+        "op": "quantities.get",
+        "args": "{}"
+      }
+    ]
+  },
+  {
+    "say": "Арматура подобрана: {{ref:design/summary/kg}} кг стали, стержней {{ref:design/rebar/bars}}, а разных из них {{ref:design/rebar/positions}}. Даже если в плите забудут каждый второй нижний стержень, дом свою нагрузку несёт. Стропила стальные, толчок и ветер от крыши учтены.\n\nБетона в доме {{ref:answer/quantities.get/concrete_m3}} м³, заказать нужно {{ref:answer/quantities.get/buy/0/order}} м³: запас уходит в насос и в неровности. Заливок семь, и до каждой вяжут свою арматуру: ростверки — {{ref:answer/quantities.get/pours/0/order_m3}} м³, арматуры {{ref:answer/quantities.get/pours/0/steel_kg}} кг; фундаментные балки — {{ref:answer/quantities.get/pours/1/order_m3}} м³, арматуры {{ref:answer/quantities.get/pours/1/steel_kg}} кг; пол по грунту — {{ref:answer/quantities.get/pours/2/order_m3}} м³, арматуры {{ref:answer/quantities.get/pours/2/steel_kg}} кг; колонны первого этажа — {{ref:answer/quantities.get/pours/3/order_m3}} м³, арматуры {{ref:answer/quantities.get/pours/3/steel_kg}} кг; балки и плита над ним вместе с лестницей — {{ref:answer/quantities.get/pours/4/order_m3}} м³, арматуры {{ref:answer/quantities.get/pours/4/steel_kg}} кг; колонны второго этажа — {{ref:answer/quantities.get/pours/5/order_m3}} м³, арматуры {{ref:answer/quantities.get/pours/5/steel_kg}} кг; верхние балки — {{ref:answer/quantities.get/pours/6/order_m3}} м³, арматуры {{ref:answer/quantities.get/pours/6/steel_kg}} кг.\n\nПрутков купить, с небольшим запасом: {{ref:answer/quantities.get/buy/2/size}} — {{ref:answer/quantities.get/buy/2/order}}; {{ref:answer/quantities.get/buy/3/size}} — {{ref:answer/quantities.get/buy/3/order}}; {{ref:answer/quantities.get/buy/4/size}} — {{ref:answer/quantities.get/buy/4/order}}; {{ref:answer/quantities.get/buy/5/size}} — {{ref:answer/quantities.get/buy/5/order}}; {{ref:answer/quantities.get/buy/6/size}} — {{ref:answer/quantities.get/buy/6/order}}; {{ref:answer/quantities.get/buy/7/size}} — {{ref:answer/quantities.get/buy/7/order}}; {{ref:answer/quantities.get/buy/8/size}} — {{ref:answer/quantities.get/buy/8/order}}; {{ref:answer/quantities.get/buy/9/size}} — {{ref:answer/quantities.get/buy/9/order}}; {{ref:answer/quantities.get/buy/10/size}} — {{ref:answer/quantities.get/buy/10/order}}; {{ref:answer/quantities.get/buy/11/size}} — {{ref:answer/quantities.get/buy/11/order}}; {{ref:answer/quantities.get/buy/12/size}} — {{ref:answer/quantities.get/buy/12/order}}. Последние два — на хомуты. Подставки под верхние сетки согните из обрезков.\n\nПолная ведомость — что купить, как резать и гнуть каждый стержень, вата, солнечные панели, двери и окна — ляжет в файлы при выпуске. Выпустить? И скажу прямо: землетрясения в расчёте и чертежей арматуры ещё нет, строить рано.",
+    "calls": [],
+    "show": []
   }
 ]

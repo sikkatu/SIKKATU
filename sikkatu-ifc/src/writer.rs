@@ -55,6 +55,25 @@ pub struct IfcOptions {
     /// The frame of the roof as it stands (`roof.run`, PR 5.7): its members are drawn, and the
     /// covering over them.
     pub rafters: Option<RoofFrame>,
+    /// The quantities of the elements by their ids, those of a layer in front of a wall by
+    /// `wal-1/1` (PR 5.5). They are reckoned where the schedules are, so that the two agree.
+    pub quantities: BTreeMap<String, Vec<Quantity>>,
+}
+
+/// A quantity by its name in the sets of IFC (`Qto_WallBaseQuantities`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Quantity {
+    pub name: &'static str,
+    /// In metres, square metres, cubic metres.
+    pub value: f64,
+    pub of: QuantityOf,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuantityOf {
+    Length,
+    Area,
+    Volume,
 }
 
 /// Why the model could not be written: an entity the schema refused, or a reference the
@@ -90,6 +109,7 @@ pub fn export(p: &Project, options: &IfcOptions) -> Result<Vec<u8>, IfcError> {
 pub fn build<'p>(p: &'p Project, options: &'p IfcOptions) -> Result<Model, IfcError> {
     let mut w = Writer::new(p);
     w.rafters = options.rafters.as_ref();
+    w.quantities = Some(&options.quantities);
     w.project();
     match w.error {
         Some(e) => Err(IfcError(e)),
@@ -213,6 +233,7 @@ struct Storey {
 struct Writer<'p> {
     p: &'p Project,
     rafters: Option<&'p RoofFrame>,
+    quantities: Option<&'p BTreeMap<String, Vec<Quantity>>>,
     uuid: String,
     m: Model,
     s: &'static Schema,
@@ -260,6 +281,7 @@ impl<'p> Writer<'p> {
         let mut w = Writer {
             p,
             rafters: None,
+            quantities: None,
             uuid: p.meta.uuid.as_str().to_string(),
             m,
             s: schema(),
@@ -774,6 +796,43 @@ impl<'p> Writer<'p> {
                 ("GlobalId", t(&self.gid(&["defines", "SKT_Element", id]))),
                 ("RelatedObjects", refs(elements)),
                 ("RelatingPropertyDefinition", r(pset)),
+            ],
+        );
+        self.measures(id, elements);
+    }
+
+    /// The quantities of an element, where they are known.
+    fn measures(&mut self, id: &str, elements: &[EntityId]) {
+        let all = self.quantities.and_then(|q| q.get(id));
+        let (Some(all), Some(set)) = (all, map::quantity_set(self.p, id)) else {
+            return;
+        };
+        let one = |q: &Quantity| {
+            // Lengths are in the unit of the file.
+            let (entity, value, v) = match q.of {
+                QuantityOf::Length => ("IfcQuantityLength", "LengthValue", q.value * 1000.0),
+                QuantityOf::Area => ("IfcQuantityArea", "AreaValue", q.value),
+                QuantityOf::Volume => ("IfcQuantityVolume", "VolumeValue", q.value),
+            };
+            let v = (v * 1e6).round() / 1e6;
+            self.ent(entity, vec![("Name", t(q.name)), (value, f(v))])
+        };
+        let all: Vec<EntityId> = all.iter().map(one).collect();
+        let set = self.ent(
+            "IfcElementQuantity",
+            vec![
+                ("GlobalId", t(&self.gid(&["quantities", id]))),
+                ("Name", t(set)),
+                ("MethodOfMeasurement", t("BaseQuantities")),
+                ("Quantities", refs(&all)),
+            ],
+        );
+        self.ent(
+            "IfcRelDefinesByProperties",
+            vec![
+                ("GlobalId", t(&self.gid(&["measures", id]))),
+                ("RelatedObjects", refs(elements)),
+                ("RelatingPropertyDefinition", r(set)),
             ],
         );
     }

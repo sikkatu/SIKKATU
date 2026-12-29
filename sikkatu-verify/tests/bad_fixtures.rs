@@ -556,13 +556,21 @@ fn bad_release_fixtures() {
         let codes: BTreeSet<&str> = r.issues.iter().map(|i| i.code.as_str()).collect();
         assert_eq!(codes, BTreeSet::from([code.as_str()]), "{name}");
         // The sample has no loads, no analysis, no bars and no rafters: their checks alone do
-        // not run.
+        // not run. A release of schedules alone has no model for the core either.
         let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
-        let runs = ["stale-loads", "results", "design", "bars", "rafters"];
-        assert_eq!(skipped, runs, "{name}");
+        let runs = [
+            "stale-loads",
+            "results",
+            "design",
+            "bars",
+            "rafters",
+            "mesh",
+        ];
+        let model = usize::from(out.join("model.ifc").exists());
+        assert_eq!(skipped, runs[..runs.len() - model], "{name}");
         seen += 1;
     }
-    assert!(seen >= 1, "{seen} spoiled releases");
+    assert!(seen >= 2, "{seen} spoiled releases");
 }
 
 #[test]

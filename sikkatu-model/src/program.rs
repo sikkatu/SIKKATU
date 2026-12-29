@@ -19,6 +19,7 @@ use crate::model::{ProgramRoom, RoomKind, StairKind};
 
 /// One kind of room of `data/room_kinds.json`.
 #[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct KindData {
     pub name_ru: String,
     pub name_en: String,
@@ -33,6 +34,43 @@ pub struct KindData {
     pub area_m2: AreaBand,
     pub min_width_mm: i64,
     pub door_width_mm: Option<i64>,
+    pub use_class: UseClass,
+}
+
+/// Which part of the area of a house a room is in (PR 5.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UseClass {
+    /// Rooms to live in.
+    Living,
+    /// The kitchen, bathrooms, storage.
+    Service,
+    /// What one passes through.
+    Circulation,
+    /// Under the sky or without walls.
+    Open,
+    Other,
+}
+
+impl UseClass {
+    pub const ALL: [UseClass; 5] = [
+        UseClass::Living,
+        UseClass::Service,
+        UseClass::Circulation,
+        UseClass::Open,
+        UseClass::Other,
+    ];
+
+    /// Its name in the data.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UseClass::Living => "living",
+            UseClass::Service => "service",
+            UseClass::Circulation => "circulation",
+            UseClass::Open => "open",
+            UseClass::Other => "other",
+        }
+    }
 }
 
 impl KindData {
@@ -50,6 +88,7 @@ impl KindData {
 
 /// Areas of a kind, m².
 #[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AreaBand {
     pub min: f64,
     pub target: f64,
@@ -57,7 +96,10 @@ pub struct AreaBand {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct KindsFile {
+    #[allow(dead_code)]
+    note: String,
     kinds: BTreeMap<String, KindData>,
 }
 
@@ -66,7 +108,7 @@ pub fn kinds() -> &'static BTreeMap<String, KindData> {
     static K: OnceLock<BTreeMap<String, KindData>> = OnceLock::new();
     K.get_or_init(|| {
         let f: KindsFile = serde_json::from_str(include_str!("../../data/room_kinds.json"))
-            .expect("data/room_kinds.json has kinds");
+            .expect("data/room_kinds.json: note and kinds");
         f.kinds
     })
 }

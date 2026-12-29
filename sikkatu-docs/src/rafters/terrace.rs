@@ -53,6 +53,22 @@ impl Words {
         of(&self.heads, k, &[])
     }
 
+    /// What a drain is, with what belongs to it.
+    pub fn drain(&self, kind: DrainKind) -> String {
+        let r = terrace_rules();
+        let key = match kind {
+            DrainKind::Gully => "gully",
+            DrainKind::Spout => "spout",
+            DrainKind::Overflow => "overflow",
+        };
+        let vars = [
+            ("bore", r.drains.bore_mm.to_string()),
+            ("w", r.overflow.wide_mm.to_string()),
+            ("h", r.overflow.high_mm.to_string()),
+        ];
+        of(&self.water, key, &vars)
+    }
+
     pub fn told(&self, k: &str, vars: Vars) -> [String; 2] {
         let two = self.told.get(k).cloned().unwrap_or_default();
         two.map(|t| fill(&t, vars))
@@ -689,21 +705,12 @@ fn strip(all: &[Deck], p: &mut Paper, wide_mm: f64) {
             (of(&w.columns, "count", &[]), 14.0, true),
         ],
     );
-    let vars = [
-        ("bore", r.drains.bore_mm.to_string()),
-        ("w", r.overflow.wide_mm.to_string()),
-        ("h", r.overflow.high_mm.to_string()),
-    ];
-    for (kind, key) in [
-        (DrainKind::Gully, "gully"),
-        (DrainKind::Spout, "spout"),
-        (DrainKind::Overflow, "overflow"),
-    ] {
+    for kind in [DrainKind::Gully, DrainKind::Spout, DrainKind::Overflow] {
         let n: usize = all.iter().map(|d| d.drains(kind).count()).sum();
         if n > 0 {
             water
                 .rows
-                .push(vec![mark(kind), of(&w.water, key, &vars), n.to_string()]);
+                .push(vec![mark(kind), w.drain(kind), n.to_string()]);
         }
     }
     let water = water.fitted();

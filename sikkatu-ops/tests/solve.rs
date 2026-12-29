@@ -66,8 +66,15 @@ fn released(manifest: &Value) -> Vec<&str> {
     let files = manifest["files"].as_array().unwrap().iter();
     files
         .map(|f| f["path"].as_str().unwrap())
-        .filter(|f| *f != "model.kml")
+        .filter(|f| *f != "model.kml" && !f.starts_with("schedules/"))
         .collect()
+}
+
+/// What it leaves out, but for the schedules of bars nobody has chosen.
+fn left_out(manifest: &Value) -> Vec<&Value> {
+    let all = manifest["left_out"].as_array().unwrap().iter();
+    let bars = |l: &&Value| l["path"].as_str().unwrap().starts_with("schedules/");
+    all.filter(|l| !bars(l)).collect()
 }
 
 /// The results file of the release of a project.
@@ -238,18 +245,14 @@ fn the_results_for_a_program_that_draws() {
         ok("loads.build", json!({}), root);
         let before = ok("export.all", json!({}), root);
         assert_eq!(released(&before), ["model.ifc", "model.loads.json"]);
-        assert_eq!(
-            before["left_out"],
-            json!([]),
-            "{name}: nothing to leave out"
-        );
+        assert!(left_out(&before).is_empty(), "{name}: nothing to leave out");
         let run = ok("solve.run", json!({}), root)["run"].clone();
         let dry = call("export.all", json!({}), root, true).result.unwrap();
         let m = ok("export.all", json!({}), root);
         assert_eq!((&dry["files"], &dry["run_id"]), (&m["files"], &run));
         let files = ["model.ifc", "model.loads.json", "model.results.json"];
         assert_eq!(released(&m), files, "{name}");
-        assert_eq!((&m["run_id"], &m["left_out"]), (&run, &json!([])));
+        assert_eq!((&m["run_id"], left_out(&m).len()), (&run, 0));
         let solver = json!({
             "name": "sikkatu-solve",
             "version": sikkatu_model::results::SOLVER,

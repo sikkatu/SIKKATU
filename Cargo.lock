@@ -3099,6 +3099,8 @@ dependencies = [
  "sikkatu-geom",
  "sikkatu-llm",
  "sikkatu-model",
+ "sikkatu-verify",
+ "zip",
 ]
 
 [[package]]

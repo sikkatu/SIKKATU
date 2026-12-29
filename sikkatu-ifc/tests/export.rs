@@ -11,7 +11,8 @@ use std::path::PathBuf;
 
 use ifc::Value;
 use sikkatu_ifc::{
-    build, expected, expected_with, export, guid, planned, read_census, IfcOptions, Rebar,
+    build, expected, expected_with, export, guid, planned, read_census, IfcOptions, Quantity,
+    QuantityOf, Rebar,
 };
 use sikkatu_model::facade::skins;
 use sikkatu_model::rafters::{bodies, PartKind, RoofFrame};
@@ -19,7 +20,7 @@ use sikkatu_model::solid::Solid;
 use sikkatu_model::walls::{
     lay, made, CoreSaid, Facing, FacingSaid, Insulation, InsulationSaid, LayerOf, WallsSaid,
 };
-use sikkatu_model::{from_json_str, Masonry, Mm, Origin, Project, Source};
+use sikkatu_model::{from_json_str, Masonry, Mm, OpeningKind, Origin, Project, Source};
 
 fn sample(name: &str) -> Project {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -985,6 +986,81 @@ fn the_layers_of_a_wall_are_bodies_of_their_own() {
         other => panic!("{other:?}"),
     };
     assert!((u - walls.u_w_m2k()).abs() < 0.006, "{u}");
+}
+
+/// The quantities of the elements (PR 5.5) stand in the sets IFC has for their kinds, lengths in the
+/// unit of the file: of the product whose id they were given for, and of no other; the file breaks
+/// no rule and has the same products as without them.
+#[test]
+fn quantities_stand_in_the_sets_of_ifc() {
+    let p = sample("house-a");
+    let opening = |kind: OpeningKind| {
+        let of = p.arch.openings.iter().find(|o| o.kind == kind).unwrap();
+        of.id.to_string()
+    };
+    let (door, window) = (opening(OpeningKind::Door), opening(OpeningKind::Window));
+    let sets = [
+        ("lvl-2", "Qto_BuildingStoreyBaseQuantities"),
+        ("wal-3", "Qto_WallBaseQuantities"),
+        (&door, "Qto_DoorBaseQuantities"),
+        (&window, "Qto_WindowBaseQuantities"),
+        ("rof-1", "Qto_RoofBaseQuantities"),
+        ("slb-1", "Qto_SlabBaseQuantities"),
+        ("ftg-1", "Qto_FootingBaseQuantities"),
+        ("col-1", "Qto_ColumnBaseQuantities"),
+        ("bem-1", "Qto_BeamBaseQuantities"),
+        ("pil-1", "Qto_PileBaseQuantities"),
+        ("str-1", "SKT_Quantities"),
+    ];
+    let one = |name, value, of| Quantity { name, value, of };
+    let given = |i: usize| {
+        let v = 1.0 + i as f64 / 8.0;
+        vec![
+            one("Length", v, QuantityOf::Length),
+            one("GrossArea", 2.0 * v, QuantityOf::Area),
+            one("NetVolume", 3.0 * v, QuantityOf::Volume),
+        ]
+    };
+    let all = sets.iter().enumerate();
+    let options = IfcOptions {
+        quantities: all.map(|(i, (id, _))| (id.to_string(), given(i))).collect(),
+        ..IfcOptions::default()
+    };
+    let bytes = export(&p, &options).unwrap();
+    assert_eq!(read_census(&bytes).unwrap(), expected(&p));
+    let m = ifc::from_step_bytes(&bytes).unwrap();
+    let errors = faults(&m);
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+
+    let uuid = p.meta.uuid.as_str();
+    let mut seen = 0;
+    for (_, rel) in m
+        .iter()
+        .filter(|e| &*e.1.type_name == "IFCRELDEFINESBYPROPERTIES")
+    {
+        let set = m.get(refs_of(rel.attribute(5))[0]).unwrap();
+        if &*set.type_name != "IFCELEMENTQUANTITY" || set.text(2) == Some("Qto_SpaceBaseQuantities")
+        {
+            continue;
+        }
+        let of = refs_of(rel.attribute(4));
+        assert_eq!(of.len(), 1);
+        let product = m.get(of[0]).unwrap().text(0).unwrap();
+        let own = |(id, _): &(&str, &str)| product == guid(uuid, &[id]);
+        let i = sets
+            .iter()
+            .position(own)
+            .unwrap_or_else(|| panic!("{product}"));
+        assert_eq!(set.text(2), Some(sets[i].1), "{}", sets[i].0);
+        let values: Vec<f64> = refs_of(set.attribute(5))
+            .into_iter()
+            .flat_map(|q| numbers(&m, m.get(q).unwrap().attribute(3)))
+            .collect();
+        let v = 1.0 + i as f64 / 8.0;
+        assert_eq!(values, [1000.0 * v, 2.0 * v, 3.0 * v], "{}", sets[i].0);
+        seen += 1;
+    }
+    assert_eq!(seen, sets.len());
 }
 
 /// A stair is of the concrete of the floor it leads to (PR 5.4): without a material a program

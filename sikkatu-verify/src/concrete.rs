@@ -9,8 +9,9 @@ use sikkatu_geom::ortho::Rect;
 use sikkatu_model::catalog::{flights, STAIR_WAIST_MM};
 use sikkatu_model::facade::flank_rect;
 use sikkatu_model::landing;
+use sikkatu_model::terrace::parapet_of;
 use sikkatu_model::{
-    FootingKind, GrdId, Node, Project, SecId, Stair, StairHand, StairKind, StairStart, Xy,
+    FootingKind, GrdId, Node, Project, SecId, Stair, StairHand, StairKind, StairStart, Wall, Xy,
 };
 
 pub type P3 = [f64; 3];
@@ -40,6 +41,8 @@ pub(crate) enum Block {
 /// All of it.
 pub struct Concrete {
     blocks: Vec<Block>,
+    /// Which of them are the floor on the ground.
+    ground: std::ops::Range<usize>,
     cells: HashMap<[i32; 2], Vec<u32>>,
 }
 
@@ -85,6 +88,43 @@ impl Block {
                 let u = v[0] * along[0] + v[1] * along[1];
                 let left = v[1] * along[0] - v[0] * along[1];
                 (-SAME..=wide + SAME).contains(&left) && within(contour, [u, p[2]])
+            }
+        }
+    }
+
+    /// From what height to what an upright line over a place of the plan goes through it.
+    fn heights(&self, at: P2) -> Vec<P2> {
+        // Where the line enters a contour and where it leaves it.
+        let across = |contour: &[P2], u: f64| -> Vec<f64> {
+            let mut out = Vec::new();
+            for (i, a) in contour.iter().enumerate() {
+                let b = contour[(i + 1) % contour.len()];
+                if (a[0] > u) != (b[0] > u) {
+                    out.push(a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]));
+                }
+            }
+            out.sort_by(f64::total_cmp);
+            out
+        };
+        let odd = |c: &[P2]| across(c, at[0]).iter().filter(|v| **v < at[1]).count() % 2 == 1;
+        match self {
+            Block::Plan { contour, holes, z } => {
+                let here = odd(contour) && !holes.iter().any(|h| odd(h));
+                here.then_some(*z).into_iter().collect()
+            }
+            Block::Slope {
+                from,
+                along,
+                wide,
+                contour,
+            } => {
+                let v = [at[0] - from[0], at[1] - from[1]];
+                let u = v[0] * along[0] + v[1] * along[1];
+                let left = v[1] * along[0] - v[0] * along[1];
+                if left <= 0.0 || *wide <= left {
+                    return Vec::new();
+                }
+                across(contour, u).as_chunks::<2>().0.to_vec()
             }
         }
     }
@@ -343,17 +383,60 @@ impl Concrete {
             let z = [top - q.thickness_mm.0 as f64, top];
             plan(points(&q.contour), holes.collect(), z);
         }
+        // The parapets of terraces on roofs go from their slab up; at a corner each goes on to the
+        // outer face of the other (PR 5.7).
+        let ends = |w: &Wall| [&w.a, &w.b].map(|q| [q.0 .0 as f64, q.1 .0 as f64]);
+        let guards = p.arch.walls.iter().filter(|w| parapet_of(p, w).is_some());
+        let guards: Vec<&Wall> = guards.collect();
+        for w in &guards {
+            let ty = p.lib.wall_types.iter().find(|t| t.id == w.wall_type);
+            let (Some(ty), Some(l)) = (ty, level(&w.level)) else {
+                continue;
+            };
+            let [a, b] = ends(w);
+            let on = [0, 1].map(|k| (a[k] + b[k]) / 2.0);
+            let mut slabs = s.slabs.iter().filter(|q| q.level == w.level);
+            let slab = slabs.find(|q| within(&points(&q.contour), on));
+            let Some(slab) = slab else { continue };
+            let k = usize::from(a[0] == b[0]);
+            let way = (b[k] - a[k]).signum();
+            let [inside, outside] = ty.faces();
+            // The terrace is on the left of the way from `a` to `b`.
+            let left = if k == 0 { way } else { -way };
+            let past = |q: P2| {
+                let other = |o: &&&Wall| o.id != w.id && ends(o).contains(&q);
+                f64::from(u8::from(guards.iter().any(|o| other(&o)))) * outside
+            };
+            let along = [a[k] - way * past(a), b[k] + way * past(b)];
+            let across = [a[1 - k] + left * inside, a[1 - k] - left * outside];
+            let at = |u: f64, v: f64| if k == 0 { [u, v] } else { [v, u] };
+            let (low, high) = (at(along[0], across[0]), at(along[1], across[1]));
+            let r = [
+                [low[0].min(high[0]), low[1].min(high[1])],
+                [low[0].max(high[0]), low[1].max(high[1])],
+            ];
+            let contour = vec![r[0], [r[1][0], r[0][1]], r[1], [r[0][0], r[1][1]]];
+            let top = (l.elevation_mm.0 + w.least_height().0) as f64;
+            plan(contour, Vec::new(), [slab.top(l).0 as f64, top]);
+        }
+        // None over a raft, nor before there is a foundation.
         let raft = s.footings.iter().any(|f| f.kind == FootingKind::Raft);
+        let bare = raft || s.footings.is_empty();
         let low = p.levels.iter().min_by_key(|l| l.elevation_mm.0);
+        let first = blocks.len();
+        let mut plan = |contour: Vec<P2>, holes: Vec<Vec<P2>>, z: P2| {
+            blocks.push(Block::Plan { contour, holes, z });
+        };
         for r in p
             .arch
             .spaces
             .iter()
-            .filter(|r| !raft && Some(&r.level) == low.map(|l| &l.id))
+            .filter(|r| !bare && Some(&r.level) == low.map(|l| &l.id))
         {
             let top = low.map_or(0.0, |l| l.elevation_mm.0 as f64);
             plan(points(&r.contour), Vec::new(), [top - GROUND, top]);
         }
+        let ground = first..blocks.len();
         blocks.extend(p.arch.stairs.iter().flat_map(|s| stair(p, s)));
         let mut cells: HashMap<[i32; 2], Vec<u32>> = HashMap::new();
         for (i, b) in blocks.iter().enumerate() {
@@ -364,7 +447,11 @@ impl Concrete {
                 }
             }
         }
-        Concrete { blocks, cells }
+        Concrete {
+            blocks,
+            ground,
+            cells,
+        }
     }
 
     /// Whether there is concrete at a place.
@@ -407,4 +494,76 @@ impl Concrete {
         }
         low
     }
+
+    /// How much of it is poured, mm3: upright lines through the middles of the pieces the plan is
+    /// cut into by the edges of its parts, none longer than 20 mm along a flight. What of `made`
+    /// is in it was there before, and what of `over` lies where the floor on the ground would.
+    pub(crate) fn poured(&self, made: &[Block], over: &[Block]) -> f64 {
+        let mut lines = [Vec::new(), Vec::new()];
+        for b in self.blocks.iter().chain(made).chain(over) {
+            match b {
+                Block::Plan { contour, holes, .. } => {
+                    for q in contour.iter().chain(holes.iter().flatten()) {
+                        (0..2).for_each(|k| lines[k].push(q[k]));
+                    }
+                }
+                Block::Slope { along, .. } => {
+                    let [low, high] = b.size();
+                    let k = usize::from(along[1] != 0.0);
+                    let n = ((high[k] - low[k]) / 20.0).ceil().max(1.0) as usize;
+                    let step = (high[k] - low[k]) / n as f64;
+                    lines[k].extend((0..=n).map(|i| low[k] + step * i as f64));
+                    lines[1 - k].extend([low[1 - k], high[1 - k]]);
+                }
+            }
+        }
+        for v in &mut lines {
+            v.sort_by(f64::total_cmp);
+            v.dedup();
+        }
+        let (before, rest) = self.blocks.split_at(self.ground.start);
+        let (floor, after) = rest.split_at(self.ground.len());
+        let frame: Vec<&Block> = before.iter().chain(after).collect();
+        let sets = [
+            frame,
+            floor.iter().collect(),
+            made.iter().collect(),
+            over.iter().collect(),
+        ];
+        let sets = sets.map(|s| s.into_iter().map(|b| (b, b.size())).collect::<Vec<_>>());
+        let mut out = 0.0;
+        for x in lines[0].windows(2) {
+            let u = (x[0] + x[1]) / 2.0;
+            let here = |s: &[P2; 2], k: usize, v: f64| s[0][k] < v && v < s[1][k];
+            let near = sets.each_ref().map(|s| {
+                let near = s.iter().filter(|(_, size)| here(size, 0, u));
+                near.collect::<Vec<_>>()
+            });
+            for y in lines[1].windows(2) {
+                let v = (y[0] + y[1]) / 2.0;
+                let [frame, floor, made, over] = near.each_ref().map(|s| {
+                    let of = s.iter().filter(|(_, size)| here(size, 1, v));
+                    of.flat_map(|(b, _)| b.heights([u, v])).collect::<Vec<P2>>()
+                });
+                let tall = |parts: &[&[P2]]| together(parts.concat());
+                // The frame without what was made elsewhere, and the floor beside all of that.
+                let own = tall(&[&frame, &made]) - tall(&[&made]);
+                let rest = [&frame[..], &made[..], &over[..]];
+                let below = tall(&[&frame, &made, &over, &floor]) - tall(&rest);
+                out += (own + below) * (x[1] - x[0]) * (y[1] - y[0]);
+            }
+        }
+        out
+    }
+}
+
+/// How long pieces of an upright line are together, each place of it once.
+fn together(mut all: Vec<P2>) -> f64 {
+    all.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let (mut top, mut tall) = (f64::NEG_INFINITY, 0.0);
+    for [low, high] in all {
+        tall += (high - low.max(top)).max(0.0);
+        top = top.max(high);
+    }
+    tall
 }

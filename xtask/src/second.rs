@@ -9,8 +9,11 @@
 //! with suanPan at hand: the one of `--suanpan`, or that of the home of the user
 //! (`tools/suanpan-fetch.sh`).
 //!
-//! The exit code is 1 when the two differ by more than they may in any house, or when suanPan
-//! gives no answer. `--report` leaves a folder to read afterwards: the table (`houses.md`), what
+//! `b33`, whose terraces lie lower than its floors (PR 5.7), is on trial: it is calculated and in
+//! the report, and what comes of it does not fail the run.
+//!
+//! The exit code is 1 when the two differ by more than they may in any other house, or when
+//! suanPan gives no answer. `--report` leaves a folder to read afterwards: the table (`houses.md`), what
 //! suanPan has found for `house-a`, and of every house where something is wrong its model, the
 //! words of suanPan and its answers.
 //!
@@ -30,6 +33,8 @@ use crate::brief::TempDir;
 pub const HOUSES: [&str; 12] = [
     "house-a", "house-b", "b01", "b02", "b03", "b04", "b05", "b06", "p01", "p02", "p03", "c02",
 ];
+/// Calculated and reported, but nobody has seen yet how far apart the two are there.
+const ON_TRIAL: [&str; 1] = ["b33"];
 /// The house whose answers are kept, and where.
 const KEPT: (&str, &str) = ("house-a", "tests/solve/house-a.suanpan.txt");
 
@@ -239,6 +244,10 @@ fn row(t: &Twice) -> String {
         (None, Some(true)) => "agree".to_string(),
         (None, _) => "**differ**".to_string(),
     };
+    let result = match ON_TRIAL.contains(&t.name.as_str()) {
+        true => format!("{result} (on trial)"),
+        false => result,
+    };
     format!(
         "| {} | {} | {kinds} | {seconds} | {result} |",
         t.name, t.unknowns
@@ -291,6 +300,10 @@ struct Asked {
     record: bool,
 }
 
+fn every() -> impl Iterator<Item = &'static str> {
+    HOUSES.into_iter().chain(ON_TRIAL)
+}
+
 fn asked(args: &[String]) -> Result<Asked, String> {
     let mut a = Asked {
         names: Vec::new(),
@@ -306,12 +319,15 @@ fn asked(args: &[String]) -> Result<Asked, String> {
             "--suanpan" => suanpan = Some(PathBuf::from(value()?)),
             "--report" => a.report = Some(PathBuf::from(value()?)),
             "--record" => a.record = true,
-            name if HOUSES.contains(&name) => a.names.push(name.to_string()),
-            other => return Err(format!("{other}: not one of {}", HOUSES.join(", "))),
+            name if every().any(|n| n == name) => a.names.push(name.to_string()),
+            other => {
+                let all: Vec<&str> = every().collect();
+                return Err(format!("{other}: not one of {}", all.join(", ")));
+            }
         }
     }
     if a.names.is_empty() {
-        a.names = HOUSES.map(str::to_string).to_vec();
+        a.names = every().map(str::to_string).collect();
     }
     a.suanpan = suanpan.or_else(sikkatu_ops::second::installed).ok_or(
         "no suanPan: --suanpan PATH, or bash tools/suanpan-fetch.sh for the one of this repository",
@@ -338,14 +354,16 @@ pub fn run(args: &[String]) -> i32 {
     let mut rows = Vec::new();
     let mut whole = true;
     for name in &a.names {
+        let sure = !ON_TRIAL.contains(&name.as_str());
         match twice(&root, work.path(), name, &a.suanpan) {
             Ok(t) => {
                 println!("{}", row(&t));
+                whole &= !sure || t.second.agrees() == Some(true);
                 rows.push(t);
             }
             Err(e) => {
                 eprintln!("second-check: {name}: {e}");
-                whole = false;
+                whole &= !sure;
             }
         }
     }
@@ -366,15 +384,14 @@ pub fn run(args: &[String]) -> i32 {
             }
         }
     }
-    let good = whole && rows.iter().all(|t| t.second.agrees() == Some(true));
     println!(
         "second-check: {}",
-        match good {
+        match whole {
             true => "the two calculations agree in every house",
             false => "the two calculations do not agree everywhere, or one of them is missing",
         }
     );
-    i32::from(!good)
+    i32::from(!whole)
 }
 
 #[cfg(test)]
@@ -399,7 +416,8 @@ mod tests {
         assert_eq!(a.report.as_deref(), Some(Path::new("r")));
         assert!(!a.record);
         let a = of(&["--suanpan", "s", "--record"]).unwrap();
-        assert!(a.record && a.names == HOUSES);
+        assert!(a.record && a.names[..HOUSES.len()] == HOUSES);
+        assert_eq!(a.names[HOUSES.len()..], ON_TRIAL);
         for bad in [&["b99"][..], &["--suanpan"], &["--fast"]] {
             assert!(of(bad).is_err(), "{bad:?}");
         }

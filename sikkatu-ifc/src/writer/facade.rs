@@ -81,6 +81,7 @@ impl Writer<'_> {
         let outside = vec![("IsExternal", Prop::Bool(true))];
         self.common(CommonSet::new("Pset_CoveringCommon", outside), e);
         self.contain(w.level.as_str(), e);
+        self.measures(&format!("{}/{}", w.id, s.at + 1), &[e]);
         Some(e)
     }
 }

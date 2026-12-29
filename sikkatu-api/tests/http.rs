@@ -427,6 +427,13 @@ fn http_blobs_files() {
         let tag = format!("\"{}\"", f["sha256"].as_str().unwrap());
         assert_eq!((r.status, &r.headers["etag"]), (200, &tag), "{path}");
         assert_eq!(r.body.len() as u64, f["bytes"].as_u64().unwrap());
+        // Text is read as text, the workbook of the schedules is a workbook (PR 5.5).
+        let kind = match path.rsplit('.').next().unwrap() {
+            "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "kml" => "application/vnd.google-earth.kml+xml",
+            _ => "text/plain; charset=utf-8",
+        };
+        assert_eq!(r.headers["content-type"], kind, "{path}");
         // A client that has it is told so.
         for has in [tag.clone(), format!("\"x\", W/{tag}"), "*".into()] {
             let more = format!("If-None-Match: {has}|");

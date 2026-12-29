@@ -32,7 +32,7 @@ use crate::ops::{op_failed, rules_error};
 use crate::plan::run_name_ok;
 use crate::rafters::{pitched, Framed};
 use crate::release::OUT;
-use crate::sheets::{has_roof, Sheets};
+use crate::sheets::{has_bars, has_roof, Sheets};
 use crate::solve::{released, Released};
 use crate::status::{fresh_plan_runs, Worked};
 use crate::store::snapshot_numbers;
@@ -191,7 +191,7 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
         "sheets": sheets,
         // What the makers of equipment say, and what of it waits for the user (PR 8.3).
         "packs": crate::packs::packs(root, &model),
-        "files": files(root, &model, roof)?,
+        "files": files(root, &model, &worked)?,
         "changes": changes(root),
         // Whether a report on the soil is read and waits for what the user says to it.
         "report": root.join(crate::inputs::DRAFT_FILE).is_file(),
@@ -346,8 +346,8 @@ fn variants(model: &Project, root: &Path) -> Result<Value, CallError> {
 }
 
 /// The files of the release, and whether they are of the house as it stands, with the frame of
-/// its roof. What is in them is not read again: that is the business of `out.list`.
-fn files(root: &Path, model: &Project, roof: Option<&Framed>) -> Result<Value, CallError> {
+/// its roof and its bars. What is in them is not read again: that is the business of `out.list`.
+fn files(root: &Path, model: &Project, worked: &Worked) -> Result<Value, CallError> {
     let text = fs::read_to_string(root.join(OUT).join("manifest.json")).unwrap_or_default();
     let Ok(manifest) = serde_json::from_str::<Value>(&text) else {
         return Ok(Value::Null);
@@ -364,7 +364,9 @@ fn files(root: &Path, model: &Project, roof: Option<&Framed>) -> Result<Value, C
         .filter(there)
         .map(|f| json!({"path": f["path"], "bytes": f["bytes"], "sha256": f["sha256"]}))
         .collect();
-    let fresh = manifest["model_hash"] == now.as_str() && has_roof(&manifest, roof);
+    let fresh = manifest["model_hash"] == now.as_str()
+        && has_roof(&manifest, worked.roof.as_ref())
+        && has_bars(&manifest, worked.design.as_ref());
     Ok(json!({"fresh": fresh, "of": of}))
 }
 

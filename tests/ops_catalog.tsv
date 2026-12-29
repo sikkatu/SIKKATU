@@ -80,6 +80,7 @@ mep.unlock	destructive	none	no	8
 fixtures.place	additive/destructive	none	yes	8
 water.design	additive/destructive	none	yes	8
 sewer.design	additive/destructive	none	yes	8
+quantities.get	read	none	yes	5
 export.all	additive	none	yes	2
 report.set_rationale	additive	optional	yes	6
 out.publish	additive	none	yes	6

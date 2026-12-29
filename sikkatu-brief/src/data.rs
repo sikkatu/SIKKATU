@@ -9,56 +9,9 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 use serde_json::Value;
+use sikkatu_model::program::kind_data;
+pub use sikkatu_model::program::{AreaBand as Areas, KindData};
 use sikkatu_model::RoomKind;
-
-/// The areas of a kind, m².
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Areas {
-    pub min: f64,
-    pub target: f64,
-    pub max: f64,
-}
-
-/// One kind of room.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct KindData {
-    pub name_ru: String,
-    pub name_en: String,
-    #[serde(rename = "name_zh-CN")]
-    pub name_zh_cn: String,
-    pub name_th: String,
-    #[serde(rename = "name_es-MX")]
-    pub name_es_mx: String,
-    pub habitable: bool,
-    pub wet: bool,
-    pub needs_daylight: bool,
-    pub area_m2: Areas,
-    pub min_width_mm: i64,
-    pub door_width_mm: Option<i64>,
-}
-
-impl KindData {
-    /// The name in the language `l` (PR 3.17).
-    pub fn name(&self, l: sikkatu_model::Lang) -> &str {
-        match l {
-            sikkatu_model::Lang::Ru => &self.name_ru,
-            sikkatu_model::Lang::En => &self.name_en,
-            sikkatu_model::Lang::ZhCn => &self.name_zh_cn,
-            sikkatu_model::Lang::Th => &self.name_th,
-            sikkatu_model::Lang::EsMx => &self.name_es_mx,
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct KindsFile {
-    #[allow(dead_code)]
-    note: String,
-    kinds: BTreeMap<String, KindData>,
-}
 
 /// The name of a kind as `data/room_kinds.json` keys it (`bedroom`).
 pub fn kind_key(kind: RoomKind) -> String {
@@ -70,14 +23,7 @@ pub fn kind_key(kind: RoomKind) -> String {
 
 /// The data of `kind`.
 pub fn kind(kind: RoomKind) -> &'static KindData {
-    static K: OnceLock<BTreeMap<String, KindData>> = OnceLock::new();
-    let all = K.get_or_init(|| {
-        let f: KindsFile = serde_json::from_str(include_str!("../../data/room_kinds.json"))
-            .expect("data/room_kinds.json: note and kinds");
-        f.kinds
-    });
-    all.get(&kind_key(kind))
-        .unwrap_or_else(|| panic!("data/room_kinds.json has no {}", kind_key(kind)))
+    kind_data(kind)
 }
 
 #[derive(Deserialize)]

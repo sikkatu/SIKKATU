@@ -302,6 +302,37 @@ pub fn covering_key(s: &Skin) -> Option<[String; 3]> {
     Some([s.wall.id.to_string(), "layer".into(), n])
 }
 
+/// The set of quantities IFC has for the element `id` (PR 5.5): `wal-3`, of a layer in front of it
+/// `wal-3/1`. A stair has none there, and gets one of ours.
+pub fn quantity_set(p: &Project, id: &str) -> Option<&'static str> {
+    if id.contains('/') {
+        return Some("Qto_CoveringBaseQuantities");
+    }
+    let raft = || {
+        let of = p.structure.footings.iter().find(|f| f.id.as_str() == id);
+        of.is_some_and(|f| f.kind == FootingKind::Raft)
+    };
+    let door = || {
+        let of = p.arch.openings.iter().find(|o| o.id.as_str() == id);
+        of.is_some_and(|o| o.kind == OpeningKind::Door)
+    };
+    Some(match sikkatu_model::split_id(id)?.0 {
+        "lvl" => "Qto_BuildingStoreyBaseQuantities",
+        "wal" => "Qto_WallBaseQuantities",
+        "opn" if door() => "Qto_DoorBaseQuantities",
+        "opn" => "Qto_WindowBaseQuantities",
+        "rof" => "Qto_RoofBaseQuantities",
+        "slb" => "Qto_SlabBaseQuantities",
+        "ftg" if raft() => "Qto_SlabBaseQuantities",
+        "ftg" => "Qto_FootingBaseQuantities",
+        "col" => "Qto_ColumnBaseQuantities",
+        "bem" => "Qto_BeamBaseQuantities",
+        "pil" => "Qto_PileBaseQuantities",
+        "str" => "SKT_Quantities",
+        _ => return None,
+    })
+}
+
 /// `INSULATION` for insulation, `CLADDING` for a facing.
 pub fn covering_type(of: LayerOf) -> &'static str {
     match of {

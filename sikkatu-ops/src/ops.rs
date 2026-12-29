@@ -26,6 +26,7 @@ use crate::journal::{Effect, Journal};
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
 };
+use crate::sheets::{has_bars, has_roof};
 
 /// What a project directory may hold (the layout of a project, plus the lock and the
 /// temporary file of a durable write); `project.delete` removes a directory only when it
@@ -311,8 +312,9 @@ impl VerifyScope {
     }
 }
 
-/// The parts of a release `export.all {only}` names. Phase 2 writes `ifc`; the others
-/// arrive with their writers (schedules 5, drawings and report 6, PDF 7).
+/// The parts of a release `export.all {only}` names: `ifc` is the model of the building with
+/// what goes beside it, `schedules` what the house is made of (PR 5.5); the others arrive with
+/// their writers (drawings and report 6, PDF 7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ExportPart {
@@ -357,7 +359,7 @@ pub struct ExportArgs {
 impl Args for ExportArgs {
     fn check(&self) -> Result<(), ArgsError> {
         match self.only {
-            None | Some(ExportPart::Ifc) => Ok(()),
+            None | Some(ExportPart::Ifc | ExportPart::Schedules) => Ok(()),
             Some(_) => Err(ArgsError::new("/only", "export-no-writer")),
         }
     }
@@ -533,6 +535,7 @@ pub fn all() -> Vec<OpDef> {
     ));
     all.extend(crate::vendor::ops());
     all.extend(crate::mep::ops());
+    all.extend(crate::quantities::ops());
     all.push(op!(
         "export.all",
         Fixed(Additive),
@@ -907,9 +910,13 @@ fn out_list(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError>
         };
         files.push(json!({"path": path, "bytes": bytes, "sha256": sha, "state": state}));
     }
+    // Of the bars and the roof as they stand, as well as of the model.
+    let of_now = made_from == now.as_str()
+        && has_roof(&m, crate::rafters::roof_of(ctx.root, model).as_ref())
+        && has_bars(&m, crate::design::design_of(ctx.root, model).as_ref());
     Ok(json!({
         "manifest": true,
-        "fresh": made_from == now.as_str(),
+        "fresh": of_now,
         "model_hash": made_from,
         "files": files,
     }))
@@ -1009,15 +1016,23 @@ pub fn rules_error(op: &str, model: &Project, e: Option<Vec<Issue>>) -> CallErro
 /// that cannot be believed, gives no file: `left_out` says why. A house whose plot has a
 /// place on the map goes out as `model.kml` too (PR 4.8), to be seen where it will stand. The
 /// frame of the roof as it stands (`roof.run`, PR 5.7) is in `model.ifc`; its sheets go into
-/// `drawings/`, its schedule into `schedules/`.
+/// `drawings/`, its schedule into `schedules/`. There are the schedules of the whole house too
+/// (PR 5.5, `crate::quantities`): what it is made of and how much, and what `model.ifc` says of
+/// its elements is the same. Of a house without the bars of a design as it stands those of the
+/// bars are `left_out`.
 fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: ExportArgs = typed(args)?;
+    let roof = crate::rafters::roof_of(ctx.root, model).filter(|f| f.fresh);
+    let counted = crate::quantities::Counted::of("export.all", ctx.root, model, roof.as_ref())?;
+    let bill = counted.bill(model);
     let options = sikkatu_ifc::IfcOptions {
         rebar: a.rebar.ifc(),
-        rafters: crate::rafters::as_it_stands(ctx.root, model),
+        rafters: roof.as_ref().map(|f| f.frame.clone()),
+        quantities: crate::quantities::measures(model),
     };
     let released = crate::solve::released(model, ctx.root)?;
-    let made = files_of("export.all", model, &released, &options)?;
+    let made = made_of(a.only, model, (&counted, &bill), &released, &options)?;
+    let quantities = (a.only != Some(ExportPart::Ifc)).then(|| bill.summary());
     // A replay repeats the line after a crash and touches no file: no outside program.
     let cad = if ctx.replay {
         None
@@ -1035,14 +1050,18 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     };
     // What the analysis finds wrong is counted in the manifest and shown in its file; it does
     // not keep the model back.
+    // The bars and the frame of the roof are judged where they go out.
     let packs = crate::vendor::OnDisk(ctx.root.to_path_buf());
+    let bars = counted.bars.as_ref().filter(|_| quantities.is_some());
     let beside = Beside {
         release: staged.as_deref(),
         cad: cad.as_deref(),
         results: analysis.map(|a| &a.results),
         second: analysis.and_then(|a| a.second.as_ref()),
         packs: Some(&packs),
-        ..Beside::default()
+        rafters: roof.as_ref().map(|f| &f.frame),
+        rafters_rules: roof.as_ref().and_then(|f| f.rules.as_ref()),
+        ..bars.map(|b| b.beside(roof.as_ref())).unwrap_or_default()
     };
     let report = match checked("export.all", model, None, beside, ctx) {
         Ok(r) => r,
@@ -1078,18 +1097,91 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         verify,
         files: &made.files,
         counts: made.counts,
-        options: json!({"rebar": a.rebar}),
+        options: match a.only {
+            Some(only) => json!({"rebar": a.rebar, "only": only}),
+            None => json!({"rebar": a.rebar}),
+        },
+        runs: json!({
+            "design": counted.run.as_ref().filter(|_| quantities.is_some()),
+            "roof": roof.as_ref().map(|f| &f.run),
+        }),
         run_id: made.run_id,
         solver: made.solver,
         left_out: made.left_out,
+        quantities,
     });
-    if staged.is_some() {
+    if let Some(dir) = &staged {
+        // The schedules against the house, measured another way.
+        let of = Some((&*model, bars.map(|b| b.rebar())));
+        let odd = sikkatu_verify::quantities::differences(dir, &manifest, of);
+        if !odd.is_empty() {
+            crate::release::discard(ctx.root).map_err(internal)?;
+            let odd = sikkatu_verify::quantities::mismatch(&odd);
+            return Err(op_failed("export.all", "quantities", &[]).issues(vec![odd]));
+        }
         crate::release::swap_in(ctx.root, &manifest).map_err(internal)?;
     }
     Ok(manifest)
 }
 
+/// The files of a release with all of its parts, or with the part `only`: the model of the
+/// building with what goes beside it, or the schedules.
+fn made_of(
+    only: Option<ExportPart>,
+    model: &Project,
+    (counted, bill): (&crate::quantities::Counted, &sikkatu_docs::quantities::Bill),
+    released: &crate::solve::Released,
+    options: &sikkatu_ifc::IfcOptions,
+) -> Result<Made, CallError> {
+    let mut made = match only {
+        // The schedule of the frame of the roof is among them.
+        Some(ExportPart::Schedules) => Made {
+            files: papers_of(model, options)?,
+            counts: json!({}),
+            ..Made::default()
+        },
+        _ => files_of("export.all", model, released, options)?,
+    };
+    match only {
+        Some(ExportPart::Ifc) => made.files.retain(|f| !f.path.contains('/')),
+        Some(ExportPart::Schedules) => made.files.retain(|f| f.path.ends_with(".csv")),
+        _ => {}
+    }
+    if only != Some(ExportPart::Ifc) {
+        made.files
+            .extend(crate::quantities::files(model, counted, bill)?);
+        made.left_out.extend(counted.left_out(bill));
+    }
+    Ok(made)
+}
+
+/// The sheets and the schedule of the frame of the roof, with those of the terraces on the roofs of
+/// the lower storey; without a frame these alone (PR 5.7).
+fn papers_of(
+    model: &Project,
+    options: &sikkatu_ifc::IfcOptions,
+) -> Result<Vec<crate::release::ReleaseFile>, CallError> {
+    let all = match &options.rafters {
+        Some(frame) => crate::rafters::papers(model, frame)?,
+        None => sikkatu_docs::rafters::of_terraces(model).map_err(internal)?,
+    };
+    let one = |(name, bytes): (String, Vec<u8>)| {
+        let of = if name.ends_with(".csv") {
+            crate::quantities::SCHEDULES
+        } else {
+            "drawings"
+        };
+        crate::release::ReleaseFile {
+            path: format!("{of}/{name}"),
+            phase: 5,
+            bytes,
+        }
+    };
+    Ok(all.into_iter().map(one).collect())
+}
+
 /// The files made of a house, and what the manifest says of them.
+#[derive(Default)]
 pub(crate) struct Made {
     pub files: Vec<crate::release::ReleaseFile>,
     pub counts: Value,
@@ -1174,24 +1266,7 @@ pub(crate) fn files_of(
             bytes,
         });
     }
-    // The sheets and the schedule of the frame of the roof, with those of the terraces on the
-    // roofs of the lower storey; without a frame these alone (PR 5.7).
-    let papers = match &options.rafters {
-        Some(frame) => crate::rafters::papers(model, frame)?,
-        None => sikkatu_docs::rafters::of_terraces(model).map_err(internal)?,
-    };
-    for (name, bytes) in papers {
-        let of = if name.ends_with(".csv") {
-            "schedules"
-        } else {
-            "drawings"
-        };
-        files.push(crate::release::ReleaseFile {
-            path: format!("{of}/{name}"),
-            phase: 5,
-            bytes,
-        });
-    }
+    files.extend(papers_of(model, options)?);
     Ok(Made {
         files,
         counts,

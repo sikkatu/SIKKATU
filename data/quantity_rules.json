@@ -1,0 +1,18 @@
+{
+  "note": "Как Sikkatu считает количества дома (PR 5.5). overlap_priority — чьё место, где накладываются две части: свая уже забита, дальше бетон — колонна, ростверк или плита фундамента, фундаментная балка, балка, плита, бортик террасы, лестница; полу по грунту место уступают и стены, которые стоят на фундаментных балках. Так каждый кубометр посчитан один раз. Опалубка — вся поверхность бетона, за которой в час заливки ничего нет; низ фундамента и пола лежит на земле и в неё не входит. concrete — заказ бетона на одну заливку: loss_pct — сколько остаётся в насосе и лотках и уходит в неровности (ГЭСН 81-02-06-2020 даёт 1,5–2 %, поставщики готовой смеси советуют 5–10 %; у частного дома заливки малы, поэтому 5), step_m3 — шаг заказа. steel — масса стали и запасные прутки сверх раскроя, не меньше одного каждой длины: обрезки, нахлёсты и крюки уже посчитаны, запас — на порчу. chair — подставка под верхнюю сетку: полка top_mm, две стойки и две лапы foot_mm из стержня толщиной d_mm; их гнут из обрезков раскроя. steps — что следует из остального по числам заказчика (inputs/local/<страна>-quantities.json, у каждого числа — откуда оно): формулы из чисел, имён, знаков + − × ÷ и скобок; шаг берёт и то, что дали шаги до него; шаг, для которого числа нет, пропускается и называется. Своих чисел для этих шагов у программы нет. Котлован — дно ростверка, расширенное на dig_side_m с каждой стороны (площадь + периметр × запас + 4 угла).",
+  "overlap_priority": ["pile", "column", "cap", "raft", "grade_beam", "beam", "slab", "parapet", "stair", "wall", "ground"],
+  "concrete": {"loss_pct": 5, "step_m3": 0.5},
+  "steel": {"kg_m3": 7850, "spare_pct": 3, "chair": {"top_mm": 200, "foot_mm": 100, "d_mm": [10, 16]}},
+  "steps": [
+    {"name": "blinding_m3", "unit": "m3", "formula": "foundation_ground_m2 × blinding_m"},
+    {"name": "pits_m2", "unit": "m2", "formula": "caps_m2 + caps_perimeter_m × dig_side_m + 4 × caps_n × dig_side_m × dig_side_m"},
+    {"name": "trenches_m2", "unit": "m2", "formula": "grade_m × (grade_wide_m + 2 × dig_side_m)"},
+    {"name": "dig_m3", "unit": "m3", "formula": "pits_m2 × (caps_deep_m + blinding_m) + trenches_m2 × (grade_deep_m + blinding_m)"},
+    {"name": "backfill_m3", "unit": "m3", "formula": "dig_m3 − buried_m3 − blinding_m3"},
+    {"name": "soil_away_m3", "unit": "m3", "formula": "(buried_m3 + blinding_m3) × (1 + swell_part)"},
+    {"name": "bed_m3", "unit": "m3", "formula": "ground_m2 × bed_m"},
+    {"name": "blocks", "unit": "pieces", "formula": "masonry_m2 × blocks_in_m2 × (1 + blocks_lost_part)"},
+    {"name": "mortar_m3", "unit": "m3", "formula": "masonry_m2 × mortar_m3_in_m2"},
+    {"name": "wire_kg", "unit": "kg", "formula": "steel_kg × wire_part"}
+  ]
+}

@@ -800,6 +800,36 @@ fn cover(q: &mut Project, old: &[Footing], origin: &Origin) {
     }
 }
 
+/// The parapets of the terraces are poured in one with their slabs, so they are of the concrete
+/// `mat` of the frame, whatever it was when the plan was made. What they alone were of before goes.
+fn pour_parapets(q: &mut Project, mat: &MatId, origin: &Origin) {
+    let round = |w: &&sikkatu_model::Wall| sikkatu_model::terrace::parapet_of(q, w).is_some();
+    let (guards, others): (Vec<_>, Vec<_>) = q.arch.walls.iter().partition(round);
+    let own = guards.iter().map(|w| w.wall_type.clone());
+    let own = own.filter(|t| !others.iter().any(|w| w.wall_type == *t));
+    let own: BTreeSet<_> = own.collect();
+    let types = q.lib.wall_types.iter_mut();
+    let types = types.filter(|t| own.contains(&t.id) && t.material != *mat);
+    let mut gone: BTreeSet<MatId> = BTreeSet::new();
+    for t in types {
+        gone.insert(std::mem::replace(&mut t.material, mat.clone()));
+        t.origin = Some(origin.clone());
+    }
+    let s = &q.structure;
+    let frame = (s.columns.iter().map(|x| &x.material))
+        .chain(s.beams.iter().map(|x| &x.material))
+        .chain(s.slabs.iter().map(|x| &x.material))
+        .chain(s.footings.iter().map(|x| &x.material))
+        .chain(s.piles.iter().map(|x| &x.material));
+    let walls = q.lib.wall_types.iter().flat_map(|t| {
+        let outside = t.outside.iter().filter_map(|l| l.material.as_ref());
+        std::iter::once(&t.material).chain(outside)
+    });
+    let held: BTreeSet<&MatId> = frame.chain(walls).collect();
+    gone.retain(|m| !held.contains(m));
+    q.lib.materials.retain(|m| !gone.contains(&m.id));
+}
+
 /// The model with the frame in it.
 fn write(
     p: &Project,
@@ -1202,6 +1232,7 @@ fn write(
         .materials
         .retain(|x| used.1.contains(&x.id) || held.contains(&x.id) || !ours(&x.origin));
     q.meta.next_id = ids.0;
+    pour_parapets(&mut q, &mat, &origin);
     cover(&mut q, &old.footings, &origin);
     let now = SchemaVersion::parse(SCHEMA_VERSION).expect("valid version");
     if q.meta.schema_version.numbers() < now.numbers() {

@@ -16,6 +16,13 @@ pdf_oxide = { version = "=0.3.78", features = ["rendering"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 libm = "0.2"
+# The schedules in one workbook (PR 5.5): the crate that opens the archives of maps in
+# sikkatu-brief, here without packing.
+zip = { version = "9", default-features = false }
+
+[dev-dependencies]
+# Tests only: the concrete of a house measured another way.
+sikkatu-verify.workspace = true
 
 [lints]
 workspace = true

@@ -60,3 +60,9 @@
 {"actor":"agent","after":"e6ed05f0a2aa2adc731210ef715906579813add6ef746be45bfeb52cb72964f0","op":"struct.derive","result":"ok","seq":60}
 {"actor":"agent","after":"2b8ec3c3751550962e24b8f03b618ceb55e7146fc9a24ac4edfbff7db35fd1cf","op":"loads.build","result":"ok","seq":61}
 {"actor":"agent","after":"2b8ec3c3751550962e24b8f03b618ceb55e7146fc9a24ac4edfbff7db35fd1cf","op":"solve.run","result":"ok","seq":62}
+{"actor":"agent","after":"2b8ec3c3751550962e24b8f03b618ceb55e7146fc9a24ac4edfbff7db35fd1cf","op":"project.status","result":"ok","seq":63}
+{"actor":"agent","after":"2b8ec3c3751550962e24b8f03b618ceb55e7146fc9a24ac4edfbff7db35fd1cf","op":"brief.summary","result":"ok","seq":64}
+{"actor":"agent","after":"2b8ec3c3751550962e24b8f03b618ceb55e7146fc9a24ac4edfbff7db35fd1cf","op":"model.summary","result":"ok","seq":65}
+{"actor":"agent","after":"015bd85e30379d48fd930bac244d0b660343b07fdd3bec1ccba1f00f177c57ef","op":"roof.run","result":"ok","seq":66}
+{"actor":"agent","after":"015bd85e30379d48fd930bac244d0b660343b07fdd3bec1ccba1f00f177c57ef","op":"design.run","result":"ok","seq":67}
+{"actor":"agent","after":"015bd85e30379d48fd930bac244d0b660343b07fdd3bec1ccba1f00f177c57ef","op":"quantities.get","result":"ok","seq":68}

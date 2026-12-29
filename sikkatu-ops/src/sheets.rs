@@ -21,6 +21,7 @@ use sikkatu_model::{sha256_hex, Project};
 use sikkatu_verify::cad::has_letter;
 
 use crate::call::CallError;
+use crate::design::Designed;
 use crate::exchange::parsed;
 use crate::lang::{of_project, Scope};
 use crate::ops::safe_relative;
@@ -72,12 +73,23 @@ pub(crate) fn has_roof(manifest: &Value, roof: Option<&Framed>) -> bool {
     let Some(f) = roof.filter(|f| f.fresh) else {
         return true;
     };
+    if manifest["runs"]["roof"] == f.run.as_str() {
+        return true;
+    }
+    // One from before PR 5.5 does not name the run.
     let schedule = sha256_hex(sikkatu_docs::rafters::csv(&f.frame).as_bytes());
     let mut files = manifest["files"].as_array().into_iter().flatten();
     files.any(|of| {
         let path = of["path"].as_str().unwrap_or("");
         path.ends_with(SCHEDULE) && of["sha256"] == schedule.as_str()
     })
+}
+
+/// Whether the schedules in the release of `manifest`, when it has any, are of the bars `design`
+/// of the house as it stands: those that were chosen since then are not in them (PR 5.5).
+pub(crate) fn has_bars(manifest: &Value, design: Option<&Designed>) -> bool {
+    let now = design.filter(|d| d.fresh).map(|d| d.run.as_str());
+    manifest["quantities"].is_null() || manifest["runs"]["design"].as_str() == now
 }
 
 impl Sheet {
@@ -127,11 +139,11 @@ impl Sheets {
         };
         let now = model.model_hash().ok()?;
         let whole = manifest["model_hash"] == now.as_str() && has_roof(&manifest, roof);
-        let first = match roof {
-            _ if whole => of_release(),
-            Some(f) if f.fresh => of_run(),
-            _ => Vec::new(),
-        };
+        let mut first = if whole { of_release() } else { Vec::new() };
+        // A release of schedules alone has no sheets.
+        if first.is_empty() && roof.is_some_and(|f| f.fresh) {
+            first = of_run();
+        }
         let fresh = !first.is_empty();
         let ways: [&dyn Fn() -> Vec<Sheet>; 2] = [&of_release, &of_run];
         let before = || ways.into_iter().map(|all| all()).find(|a| !a.is_empty());

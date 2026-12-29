@@ -26,7 +26,7 @@ mod notes;
 mod parts;
 mod plan;
 mod table;
-mod terrace;
+pub(crate) mod terrace;
 mod terrace_joint;
 mod valley;
 mod whole;

@@ -405,8 +405,8 @@
       "hint": "重新生成成果；若无效，则是程序错误。"
     },
     "quantity-mismatch": {
-      "message": "IFC 与模型的工程量不同：{detail}。",
-      "hint": "重新生成成果。"
+      "message": "成果中的工程量前后不符：{detail}。",
+      "hint": "重新生成成果；如仍不符，则为程序错误。"
     },
     "prices-invalid": {
       "message": "无法读取价格文件：{detail}。",
@@ -762,7 +762,7 @@
     "struct-no-depth": "在勘察报告已知的深度内没有可以作为持力层的土",
     "struct-caps-meet": "柱 {ids} 的承台会互相重叠：请采用桩筏基础（foundation: raft），或让程序选择（foundation: auto）",
     "struct-piles-meet": "柱 {ids} 下的桩之间的距离会小于规范的要求：请把这些柱拉开（它们的位置由旁边的墙决定），或把截面更小的桩放入 inputs/local/<国家代码>-piles.json",
-    "struct-local-file": "本地材料、钢筋或桩的文件无法读取：{file}（error.data.detail）",
+    "struct-local-file": "本地材料、钢筋、桩或用量的文件无法读取：{file}（error.data.detail）",
     "struct-country-language": "没有说明建房所在的国家：根据项目语言采用了 {code} 的混凝土、钢筋和桩。如果房屋建在别的国家，请说明（country）。",
     "struct-shallow-advised": "勘察报告建议采用不用桩的基础（第 {page} 页）。程序目前只能设计桩基础：桩能承住房屋，但这里采用浅基础可能更便宜。",
     "struct-common-piles": "程序不知道这个国家出售哪些桩：采用了常见尺寸的方桩。请说明建房所在的国家（country），或把当地厂家的目录放入 inputs/local/<国家代码>-piles.json。",
@@ -947,10 +947,16 @@
     "manifest-invalid": "out/manifest.json 无法解析",
     "norm-package-unknown": "规范包“{package}”未知；检查未运行",
     "rules-invalid": "规则包“{package}”无法加载；检查结果见 error.issues",
-    "export-no-writer": "本版本中还没有这部分成果（{path}）；目前只输出 ifc",
+    "export-no-writer": "本版本中还没有这部分成果（{path}）；目前只输出 ifc 和 schedules",
     "checks-gate": "模型中有不允许启动的检查问题；见 error.issues",
     "ifc-roundtrip": "读回的 IFC 与模型不符；检查结果见 error.issues",
     "ifc-mesh": "SikkatuCAD 内核未能生成成果的几何；检查结果见 error.issues，out/ 未改动",
+    "quantities": "明细表与用另一种方法量得的房屋不符；检查结果见 error.issues，out/ 未改动；only=ifc 可只输出模型，不含明细表",
+    "schedules-no-parapet-bars": "露台女儿墙的钢筋尚未选定：任何明细表中都没有",
+    "schedules-no-foundation": "不含基础：房屋地基的勘察数据还没有，在 geology.import 和 struct.derive 之前不要据此订货",
+    "schedules-no-bars": "当前房屋的钢筋尚未选定：请先调用 design.run",
+    "schedules-bars-wrong": "独立校核与选定的钢筋不符，不能据此采购：{detail}design.iterate 会加大不足的部分",
+    "bar-over-stock": "编号 {pos} 的钢筋长 {length} mm，而市售钢筋最长为 {stock} mm：市售长度在 inputs/local/ 中，请重新调用 design.run",
     "tools-json-mode": "文件 inputs/local/tools.json 可被你以外的人读取（权限 {mode}）；其中有令牌，请设为 600：chmod 600 inputs/local/tools.json",
     "tools-json-invalid": "文件 inputs/local/tools.json 无法解析（第 {line} 行，第 {column} 个字符）：它是包含键 cad、cadtool、cad_api、publish_keep、suanpan、xc 的 JSON",
     "tools-json-unreadable": "无法读取文件 inputs/local/tools.json（{detail}）",
@@ -1069,7 +1075,8 @@
     "vendor.confirm": "由人对照文件核对后确认数据包：此后按其计算。只能由人操作；有未确定数值的数据包不能确认。",
     "vendor.set": "由人修正数据包中的数值：path—vendor.show给出的位置（items/MV6-R252WV2RN1/gas_mm），value—正确值，null—删除，reason—依据。旧值保留在历史中，数据包重新成为草稿。只能由人操作。",
     "vendor.find": "厂家文件在哪里：已知文件及链接（docs）、网上搜索用词（search）和可信网站（sites）。kind—所需类别，query—品牌、系列或型号。本身不下载。",
-    "export.all": "输出成果到 out/：模型的 IFC（only=ifc）；生成荷载后有 model.loads.json：荷载及其传到桩的路径；房屋计算后有 model.results.json：挠度、内力和桩的荷载。由 SikkatuCAD 绘制。回答中的 left_out 说明哪个文件没有输出及原因：计算过期时先运行 solve.run。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。",
+    "quantities.get": "房屋各种材料的用量，每立方米混凝土只算一次。part：summary（默认）为 buy（要买什么，order 含余量）和 pours（按浇筑先后的混凝土用量）；pours 另有 tie：每次浇筑前要绑好哪些编号的钢筋、各多少根；concrete、formwork、walls、openings、roof、terraces、areas、rooms、piles；design.run 选定的钢筋为 order、rebar、rebar_pours、rebar_steel、rebar_shapes 和 cutlist；more 为由只有用户知道的数字推出的用量（open 说明缺哪些数字、写入哪个文件）。export.all 把同样的内容写成文件。数字用指针给出（{{ref:answer/quantities.get/concrete_m3}}）。",
+    "export.all": "输出成果到 out/：模型的 IFC，含每个元素的工程量；生成荷载后有 model.loads.json：荷载及其传到桩的路径；房屋计算后有 model.results.json：挠度、内力和桩的荷载。由 SikkatuCAD 绘制。schedules/ 中为房屋各种材料的用量：CSV 文件，全部汇总在 quantities.xlsx 中；design.run 选定钢筋后还有供弯筋机使用的 rebar.abs。only=ifc 不含明细表和图纸；only=schedules 只输出明细表。回答中的 left_out 说明哪个文件没有输出及原因：计算过期时先运行 solve.run。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。",
     "out.publish": "把房屋发送到 SikkatuCAD（本设备上的应用，可从各个方向查看房屋）：成果文件与当前房屋一致时发送成果，否则发送草稿；同时发送方案图纸。show 指定立即显示什么：house 房屋，loads 各处的荷载，way 重量传到桩的路径，columns 和 piles 柱和桩的受力，used 强度利用率，sag 挠度，moments 和 slabs 梁和板的弯矩，roof 屋面下的椽子，variants 方案图纸。sheet：改为打开一张图纸，按编号（R-03）。ids：要指出的构件（模型 id，椽子用其编号 RA1）；storey：loads、moments、slabs 所示楼层。answers：对 edits.fetch 中用户备注的处理结果，会写在备注下方并关闭该备注。shown: false 表示 SikkatuCAD 不在屏幕上，房屋在其收件箱中等待。export.all 之后请自行调用。skipped: no-cad-api 表示尚未连接 SikkatuCAD，这不是错误。",
     "edits.fetch": "取回用户在 SikkatuCAD 中完成而项目中还没有的内容：草图放入 inputs/sketch.dxf（由 sketch.read 读取），对方案图纸的答复放入 inputs/（由 answer.read 读取），修改过的模型放入 edited/。fetched：取回了什么。changes：用户对模型做了哪些修改，即动作、元素 id 和以米为单位的参数；repeat：在项目中做同样修改的现成调用，请原样执行。没有 op 的修改没有对应的操作：请告诉用户。notes：用户在房屋上尚未关闭的备注，含元素 id 和文字；处理完一条后，用 out.publish 的 answers 关闭。不删除 SikkatuCAD 中的任何内容。"
   },

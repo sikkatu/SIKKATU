@@ -346,6 +346,19 @@ fn cad_api_shows_what_is_asked_for() {
     assert_eq!(left.as_array().unwrap().len(), 2, "{left}");
 }
 
+/// A release of the schedules alone (PR 5.5) has no house to look at: a draft of it goes there.
+#[test]
+fn cad_api_shows_a_house_released_without_its_model() {
+    let h = House::new();
+    h.ok("export.all", json!({"only": "schedules"}));
+    assert_eq!(h.ok("out.publish", json!({}))["draft"], true);
+    let files = h.cad.json("house/manifest.json")["files"].clone();
+    let model = |f: &Value| f["path"] == "model.ifc";
+    assert!(files.as_array().unwrap().iter().any(model), "{files}");
+    h.ok("export.all", json!({}));
+    assert_eq!(h.ok("out.publish", json!({}))["draft"], false);
+}
+
 /// The rafters are seen under the covering in the colours of how much of their strength they use,
 /// and their sheets are opened by their numbers.
 #[test]

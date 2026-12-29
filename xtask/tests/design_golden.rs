@@ -298,6 +298,16 @@ fn every_bar_of_the_samples_is_right() {
             let mut parted = r.clone();
             parted.sets[j].at_mm[k].0 += 200.0;
             has(&parted, "lap", "parted");
+            // Every second bar of the net is lapped as far from its other end: turned as the bars
+            // beside it lie, all of them are lapped in one place.
+            let along = nets.iter().filter(|(_, s)| s.x[0].0.abs() > 0.5);
+            let along: Vec<usize> = along.map(|(i, _)| *i).take(4).collect();
+            let mut alike = r.clone();
+            for (own, beside) in [(0, 2), (1, 3)] {
+                let (own, beside) = (&r.sets[along[own]], &mut alike.sets[along[beside]]);
+                (beside.x, beside.at_mm[0]) = (own.x, own.at_mm[0]);
+            }
+            has(&alike, "lap", "in one place");
         }
     }
 }

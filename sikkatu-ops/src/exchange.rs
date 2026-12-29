@@ -357,7 +357,9 @@ fn release(
         };
         files.push((name.to_string(), bytes));
     }
-    Ok(Some(files))
+    // One of schedules alone (`only`, PR 5.5) has no house to look at.
+    let house = files.iter().any(|(name, _)| name == MODEL_IFC);
+    Ok(house.then_some(files))
 }
 
 /// The same files made of the house as it stands.
@@ -370,6 +372,7 @@ fn drafted(
 ) -> Result<Files, CallError> {
     let options = sikkatu_ifc::IfcOptions {
         rafters: roof.map(|f| f.frame.clone()),
+        quantities: crate::quantities::measures(model),
         ..Default::default()
     };
     let mut made = files_of(op, model, analysis, &options)?;

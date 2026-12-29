@@ -1847,17 +1847,6 @@
         }
       },
       {
-        "id": "mat-2",
-        "kind": "concrete",
-        "grade": "B25",
-        "norm_class": "B25",
-        "density_kg_m3": 2500,
-        "origin": {
-          "op": 8,
-          "rule": "plan.apply"
-        }
-      },
-      {
         "id": "mat-3",
         "kind": "concrete",
         "grade": "fc' 240 ksc",
@@ -2030,12 +2019,12 @@
         "id": "wtp-3",
         "name": "Бортик террасы 120",
         "thickness_mm": 120,
-        "material": "mat-2",
+        "material": "mat-3",
         "infill_gap": false,
         "core_out_mm": 100,
         "origin": {
-          "op": 8,
-          "rule": "plan.apply"
+          "op": 11,
+          "rule": "struct.derive"
         }
       }
     ],

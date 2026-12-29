@@ -405,8 +405,8 @@
       "hint": "Build the release again; if that does not help, it is a fault of the program."
     },
     "quantity-mismatch": {
-      "message": "The quantities from the IFC and from the model differ: {detail}.",
-      "hint": "Build the release again."
+      "message": "The quantities of the release do not agree: {detail}.",
+      "hint": "Build the release again; if that does not help, it is an error of the program."
     },
     "prices-invalid": {
       "message": "The price file cannot be read: {detail}.",
@@ -762,7 +762,7 @@
     "struct-no-depth": "at the depths the site investigation report knows there is nothing for it to stand on",
     "struct-caps-meet": "the pile caps of columns {ids} would run into each other: take a raft (foundation: raft) or let the program choose (foundation: auto)",
     "struct-piles-meet": "the piles under columns {ids} would stand closer than the norms allow: move these columns apart (the walls beside them hold them) or put thinner piles into inputs/local/<country code>-piles.json",
-    "struct-local-file": "a file of local materials, bars or piles does not read: {file} (error.data.detail)",
+    "struct-local-file": "a file of local materials, bars, piles or quantities does not read: {file} (error.data.detail)",
     "struct-country-language": "The country of the site is not named: the concrete, the steel and the piles of {code} are taken by the language of the project. If the house is built elsewhere, name that country (country).",
     "struct-shallow-advised": "The site investigation report advises a foundation without piles (page {page}). The program designs only piles so far: they will hold the house, but a shallow foundation may be cheaper here.",
     "struct-common-piles": "The program does not know what piles are sold in this country: square piles of common sizes are taken. Name the country of the site (country) or put the catalogue of a local maker into inputs/local/<country code>-piles.json.",
@@ -947,10 +947,16 @@
     "manifest-invalid": "out/manifest.json did not parse",
     "norm-package-unknown": "the norm package “{package}” is unknown; the checks did not run",
     "rules-invalid": "the rule package “{package}” does not load; the findings are in error.issues",
-    "export-no-writer": "this part of the release ({path}) does not exist in this version yet; only ifc is released now",
+    "export-no-writer": "this part of the release ({path}) does not exist in this version yet; only ifc and schedules are released now",
     "checks-gate": "the model has findings it does not start with; they are in error.issues",
     "ifc-roundtrip": "the IFC read back did not match the model; the finding is in error.issues",
     "ifc-mesh": "the core of SikkatuCAD did not build the geometry of the release; the finding is in error.issues, out/ is untouched",
+    "quantities": "the schedules do not match the house measured another way; the finding is in error.issues, out/ is untouched; only=ifc releases the model without them",
+    "schedules-no-parapet-bars": "the bars of the parapets of the terraces have not been chosen yet: no schedule has them",
+    "schedules-no-foundation": "without the foundation, and there are no data on the ground under the house yet: do not order by this before geology.import and struct.derive",
+    "schedules-no-bars": "the bars of the house as it stands have not been chosen yet: design.run comes first",
+    "schedules-bars-wrong": "a separate check does not agree with the bars of this design, so nobody is to buy them: {detail} design.iterate makes larger what is too small",
+    "bar-over-stock": "the bars of position {pos} are {length} mm long, and the longest bar sold is {stock} mm: the lengths sold are in inputs/local/, call design.run again",
     "tools-json-mode": "the file inputs/local/tools.json is readable by others than you (mode {mode}); it holds a token, set mode 600: chmod 600 inputs/local/tools.json",
     "tools-json-invalid": "the file inputs/local/tools.json did not parse (line {line}, character {column}): it is JSON with the keys cad, cadtool, cad_api, publish_keep, suanpan, xc",
     "tools-json-unreadable": "the file inputs/local/tools.json does not read ({detail})",
@@ -1069,7 +1075,8 @@
     "vendor.confirm": "A person has compared the pack with the document and confirms it: from then on things are calculated by it. A person only; a pack with values that are not settled is not confirmed.",
     "vendor.set": "A person puts a value of a pack right: path - its place from vendor.show (items/MV6-R252WV2RN1/gas_mm), value - the right one, null - take it out, reason - where it is from. The old one stays in the history, the pack is a draft again. A person only.",
     "vendor.find": "Where the documents of makers are: known documents with their links (docs), words to search the web by (search) and sites to believe (sites). kind - what is wanted, query - a maker, a series or a model. Downloads nothing itself.",
-    "export.all": "The release into out/: the IFC of the model (only=ifc); once the loads are built, model.loads.json: the loads and their way down to the piles; once the house is analysed, model.results.json: the sags, the forces and what the piles carry. SikkatuCAD draws them. left_out in the answer says which file did not come out and why: an analysis out of date needs solve.run first. Does not start while the model has errors; the file is read back and checked against the model, the core of SikkatuCAD (cadtool or cad-lib, inputs/local/tools.json) builds every element; the answer is manifest.json.",
+    "quantities.get": "How much of everything the house takes, every cubic metre counted once. part: summary (the default): buy, what to buy (order: with a reserve), and pours, the concrete by pours, one after another; pours also with tie: which positions of bars, and how many, have to be tied before each; concrete, formwork, walls, openings, roof, terraces, areas, rooms, piles; of the bars of design.run order, rebar, rebar_pours, rebar_steel, rebar_shapes and cutlist; more: what follows from numbers only the user knows (open says which and in what file). export.all writes the same into files. Give the numbers by pointers ({{ref:answer/quantities.get/concrete_m3}}).",
+    "export.all": "The release into out/: the IFC of the model with the quantities of every element; once the loads are built, model.loads.json: the loads and their way down to the piles; once the house is analysed, model.results.json: the sags, the forces and what the piles carry. SikkatuCAD draws them. In schedules/ stands how much of everything the house takes: CSV files, all of them in quantities.xlsx and, with the bars of design.run, rebar.abs for the machines that bend them. only=ifc: without schedules and sheets; only=schedules: nothing but schedules. left_out in the answer says which file did not come out and why: an analysis out of date needs solve.run first. Does not start while the model has errors; the file is read back and checked against the model, the core of SikkatuCAD (cadtool or cad-lib, inputs/local/tools.json) builds every element; the answer is manifest.json.",
     "out.publish": "Sends the house to SikkatuCAD, the app of this device in which it is seen from all sides: the files of the release while they are of this house, else a draft; and the sheet of the variants. show is what to show at once: house, loads (what lies where), way (the way of the weight to the piles), columns and piles (how much they carry), used (how much of the strength is taken), sag, moments and slabs (the moments of beams and of slabs), roof (the rafters under the covering), variants (the sheet). sheet: a drawing to open instead, by its number (R-03). ids: what to point at (ids of the model, the marks of rafters: RA1); storey: the storey for loads, moments and slabs. answers: what was done about the notes of the user from edits.fetch; it stands under the note, and the note is closed. shown: false means that SikkatuCAD is not on the screen and the house waits in its Inbox. After export.all call it yourself. skipped: no-cad-api means that SikkatuCAD is not linked, which is no error.",
     "edits.fetch": "Takes from SikkatuCAD what the user made there and the project does not have yet: a sketch into inputs/sketch.dxf (sketch.read reads it), the answer to the sheet of the variants into inputs/ (answer.read reads it), an edited model into edited/. fetched: what came. changes: what he changed in the model, that is the action, the id of the element and the parameters in metres; repeat: the calls that do the same in the project, make them as they are. A change without op has no operation: tell the user so. notes: his open notes on the house, with the ids of the elements and the text; when a note is done with, close it by answers of out.publish. Removes nothing in SikkatuCAD."
   },

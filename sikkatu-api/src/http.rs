@@ -1033,7 +1033,8 @@ fn kind_of(name: &str) -> &'static str {
     match name.rsplit_once('.').map(|(_, ext)| ext) {
         Some("json") => "application/json; charset=utf-8",
         Some("kml") => "application/vnd.google-earth.kml+xml",
-        Some("dxf" | "ifc" | "csv" | "md" | "txt") => "text/plain; charset=utf-8",
+        Some("dxf" | "ifc" | "csv" | "abs" | "md" | "txt") => "text/plain; charset=utf-8",
+        Some("xlsx") => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         Some("pdf") => "application/pdf",
         _ => "application/octet-stream",
     }
