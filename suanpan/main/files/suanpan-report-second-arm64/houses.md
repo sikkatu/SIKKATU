@@ -16,3 +16,4 @@ The largest difference of each kind in % of the largest number of the kind in th
 | p02 | 2856 | 0.02 (pil-12 of 12) | 0.04 (ftg-25 of 48) | 0.03 (bem-19 of 106) | 0.47 (ftg-29 of 212) | - | 0.1 | agree |
 | p03 | 2754 | 0.03 (pil-13 of 13) | 0.04 (bem-15 of 41) | 0.02 (col-6 of 91) | 0.21 (ftg-17 of 182) | - | 0.1 | agree |
 | c02 | 26400 | 0.04 (pil-9 of 55) | 0.19 (slb-3 of 160) | 0.04 (bem-7 of 334) | 0.25 (bem-22 of 668) | 3.10 (slb-8 of 96) | 1.2 | agree |
+| b33 | 13290 | 0.04 (pil-7 of 28) | 0.23 (slb-8 of 89) | 0.06 (col-5 of 183) | 0.43 (bem-6 of 366) | 2.86 (slb-7 of 62) | 0.5 | agree (on trial) |
