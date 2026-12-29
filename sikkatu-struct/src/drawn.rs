@@ -27,10 +27,18 @@ use crate::show::{case_of, combinations, places, Place};
 
 /// The words of the file (object `results_file`).
 #[derive(Deserialize)]
-struct Words {
+pub(crate) struct Words {
     names: BTreeMap<String, String>,
     notes: Vec<String>,
+    /// The first of the notes when the bars of the house are chosen (PR 5.6).
+    pub(crate) chosen: Vec<String>,
     summary: Sentences,
+}
+
+/// The words of the file.
+pub(crate) fn words() -> &'static Words {
+    static T: ByLang<Words> = ByLang::new();
+    object(TextFile::Texts, "results_file", &T)
 }
 
 /// The sentences of the summary, `{axes}` and the numbers to be put in.
@@ -392,8 +400,7 @@ pub fn results_file(
     let RunOf {
         results, forces, ..
     } = of;
-    static T: ByLang<Words> = ByLang::new();
-    let words = object(TextFile::Texts, "results_file", &T);
+    let words = words();
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str())?;
     let ends = Ends::new(&p.loads.cases, &forces.rows, norms)?;
     let f = Frame::new(p);
@@ -502,5 +509,6 @@ pub fn results_file(
         bars: bars.collect(),
         slabs: slabs.collect(),
         piles: piles.collect(),
+        design: None,
     })
 }

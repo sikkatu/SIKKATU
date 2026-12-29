@@ -342,8 +342,9 @@ fn cad_api_shows_what_is_asked_for() {
     let r = h.ok("out.publish", json!({}));
     let gone = json!(["model.loads.json", "model.results.json"]);
     assert_eq!(r["deleted"], gone);
+    // Those two, and the bars of the model, that nobody has chosen.
     let left = h.cad.json("house/manifest.json")["left_out"].clone();
-    assert_eq!(left.as_array().unwrap().len(), 2, "{left}");
+    assert_eq!(left.as_array().unwrap().len(), 3, "{left}");
 }
 
 /// A release of the schedules alone (PR 5.5) has no house to look at: a draft of it goes there.

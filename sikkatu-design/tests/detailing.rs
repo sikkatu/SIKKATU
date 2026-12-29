@@ -116,6 +116,8 @@ impl Beam {
             crossed: None,
             busy: false,
             bare: false,
+            under: false,
+            deep: f64::INFINITY,
             width: Beam::WIDTH,
             posts: None,
             studs: Default::default(),
@@ -126,6 +128,7 @@ impl Beam {
             under: self.over,
             over: self.over,
             beside: self.over,
+            thickest: f64::INFINITY,
             row: 50.0,
             lap: None,
         }

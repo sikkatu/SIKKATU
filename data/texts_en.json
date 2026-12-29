@@ -585,13 +585,17 @@
   "things": {"water_tank": "water tank", "hot_tub": "hot tub", "pool": "pool", "aquarium": "aquarium", "piano": "upright piano", "grand_piano": "grand piano", "billiard_table": "billiard table", "safe": "safe", "stove": "brick stove with its chimney", "solar_panels": "solar panels", "green_roof": "green roof", "other": "heavy thing"},
   "combination_names": {"strength": "Strength: {what}", "strength_long": "Strength, long loads: {what}", "sag": "Sag: {what}", "sag_long": "Sag, long loads: {what}", "house": "the weight of the house", "part": "{case} ({pct} %)"},
   "results_file": {
-    "names": {"pile": "Load on the pile", "sag": "Sag", "moment": "Bending moment", "shear": "Shear force", "axial": "Axial force", "twist": "Torsion", "moment_x": "Bending moment along X", "moment_y": "Bending moment along Y", "moment_xy": "Twisting moment of the slab"},
+    "names": {"pile": "Load on the pile", "sag": "Sag", "moment": "Bending moment", "shear": "Shear force", "axial": "Axial force", "twist": "Torsion", "moment_x": "Bending moment along X", "moment_y": "Bending moment along Y", "moment_xy": "Twisting moment of the slab", "strength": "Strength used"},
     "notes": [
       "The strength of beams, columns, slabs and the foundation is not checked here: their reinforcement has not been chosen yet.",
       "Sags are an estimate: the concrete is taken with cracks, its reinforcement is not known yet.",
       "The settlement of the piles is an estimate from what they can carry. A test of a pile tells it better.",
       "There is no wind and no earthquake among the loads yet.",
       "This analysis was made by the program Sikkatu."
+    ],
+    "chosen": [
+      "The strength is checked with the reinforcement that was chosen: how much of it each part uses is said at the part.",
+      "Sags are an estimate: the concrete is taken with cracks, and the reinforcement that was chosen is not in them yet."
     ],
     "summary": {
       "pile": "The most loaded pile ({axes}) carries {t} t of the {allow} t it can carry.",
@@ -667,7 +671,8 @@
     "raft": "R",
     "stair": "ST",
     "cap": "PC",
-    "pile": "P"
+    "pile": "P",
+    "parapet": "PW"
   },
   "contact_check": {
     "length": "{has} mm, and at least {needs} mm are needed",
@@ -1928,8 +1933,7 @@
         "door": "Doors",
         "window": "Windows",
         "roof": "Roofing along the slope",
-        "terrace": "Terraces",
-        "parapet_bars": "Bars for the parapets of the terraces"
+        "terrace": "Terraces"
       },
       "units": {
         "m3": "m³",
@@ -1966,9 +1970,6 @@
         "blocks_lost_part": "what part of the blocks is lost in laying",
         "mortar_m3_in_m2": "how much mortar a square metre of wall takes, m³",
         "wire_part": "how much wire a kilogram of bars takes, kg"
-      },
-      "notes": {
-        "not_chosen": "not chosen yet"
       }
     }
   }

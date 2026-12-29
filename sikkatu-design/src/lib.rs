@@ -18,6 +18,8 @@
 //!   flights and of the floor on the ground;
 //! * [`caps`], [`aside`], [`piles`]: the pile caps, what they bring to the frame when the piles
 //!   are not where they were drawn, and the piles as concrete;
+//! * [`posts`], [`parapets`]: what holds the landing of a stair where no wall does, and the parapets
+//!   of the terraces on roofs;
 //! * [`kinds`], [`house`]: the bars of the whole house, chosen at once;
 //! * [`made`], [`marks`]: the file of the design, and what parts are built alike;
 //! * [`iterate`]: the cycle that makes parts larger until the bars of the house have room;
@@ -45,6 +47,7 @@ pub mod made;
 pub mod marks;
 pub mod mats;
 pub mod net;
+pub mod parapets;
 pub mod piles;
 pub mod plan;
 pub mod plate;

@@ -34,7 +34,8 @@
 //! and of what lies over it, in whole millimetres.
 
 use crate::model::on_line;
-use crate::{FootingKind, Level, Node, Project, SecId, Space, Wall, Xy};
+use crate::{FootingKind, Level, LvlId, Node, Project, SecId, Space, Wall, Xy};
+use sikkatu_geom::ortho::{minus, or, Mask, Raster, Rect};
 use sikkatu_geom::{Location, Poly, Pt};
 
 /// One piece of the body of a wall: from `from_mm` to `to_mm` along the axis, counted
@@ -672,6 +673,156 @@ pub fn free_floor(p: &Project, s: &Space) -> Vec<(Ring, Vec<Ring>)> {
     }
 }
 
+/// The floor of the lowest storey where it lies on the ground (PR 5.6): between the grade beams and
+/// over those no wall stands on, round the columns.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroundFloor {
+    pub level: LvlId,
+    /// The height of its top.
+    pub top_mm: i64,
+    /// Its parts: the outer contour of each, its holes, and how thick it is there.
+    pub parts: Vec<(Ring, Vec<Ring>, i64)>,
+}
+
+/// The floor on the ground, `thick_mm` thick. There is none over a raft, nor where the frame has a
+/// slab for it, nor before there is a foundation.
+pub fn ground_floor(p: &Project, thick_mm: i64) -> Option<GroundFloor> {
+    let low = p.levels.iter().min_by_key(|l| l.elevation_mm.0)?;
+    let top = low.elevation_mm.0;
+    let footings = &p.structure.footings;
+    let raft = footings.iter().any(|f| f.kind == FootingKind::Raft);
+    let deck = p.structure.slabs.iter().any(|s| s.level == low.id);
+    if raft || deck || footings.is_empty() {
+        return None;
+    }
+    let rooms = p.arch.spaces.iter().filter(|s| s.level == low.id);
+    let points = |c: &[Xy]| Poly::new(c.iter().map(|q| Pt::new(q.0 .0, q.1 .0)).collect());
+    let rooms: Vec<Poly> = rooms.map(|s| points(&s.contour)).collect();
+    let around = |[x, y]: [i64; 2], [w, h]: [i64; 2]| {
+        Rect::new(x - w / 2, y - h / 2, x + (w + 1) / 2, y + (h + 1) / 2)
+    };
+    // The grade beams with how thick the floor is over each.
+    let mut beams: Vec<(Rect, i64)> = Vec::new();
+    for f in footings.iter().filter(|f| f.kind == FootingKind::GradeBeam) {
+        let (Some(a), Some(b), Some(sec)) = (&f.a, &f.b, &f.section) else {
+            continue;
+        };
+        let over = top - f.top_z_mm.0;
+        let ends = node(p, a).zip(node(p, b)).zip(section(p, sec));
+        if let Some(((a, b), (wide, _))) = ends.filter(|_| over < thick_mm) {
+            let half = |along: bool| if along { 0 } else { wide / 2 };
+            let (x, y) = (half(a.1 == b.1), half(a.0 == b.0));
+            let [x0, x1] = [a.0.min(b.0) - x, a.0.max(b.0) + x];
+            let [y0, y1] = [a.1.min(b.1) - y, a.1.max(b.1) + y];
+            beams.push((Rect::new(x0, y0, x1, y1), over));
+        }
+    }
+    // What stands there in its stead: the columns, and the walls on the beams.
+    let mut stands: Vec<Rect> = Vec::new();
+    for c in &p.structure.columns {
+        let here = c.bottom_z_mm.0 < top && c.top_z_mm.0 > top - thick_mm;
+        let at = node(p, &c.node).zip(section(p, &c.section));
+        if let Some(((x, y), (w, h))) = at.filter(|_| here) {
+            let sides = if c.rotation_deg % 180 == 0 {
+                [w, h]
+            } else {
+                [h, w]
+            };
+            stands.push(around([x, y], sides));
+        }
+    }
+    for w in p.arch.walls.iter().filter(|w| w.level == low.id) {
+        let ty = p.lib.wall_types.iter().find(|t| t.id == w.wall_type);
+        let (x, Some(ty)) = (Axis::of(w), ty) else {
+            continue;
+        };
+        let [inside, outside] = ty.faces();
+        for q in wall_left(p, w).iter().filter(|q| q.base_mm < 0) {
+            // Along the axis and to the left of it, where the rooms are.
+            let at = |t: f64, v: f64| {
+                let (dx, dy) = (x.dx as f64 / x.len, x.dy as f64 / x.len);
+                let whole = |v: f64| (v + 0.5).floor() as i64;
+                let (ax, ay) = (x.a.0 as f64, x.a.1 as f64);
+                [whole(ax + dx * t - dy * v), whole(ay + dy * t + dx * v)]
+            };
+            let (a, b) = (at(q.from_mm, -outside), at(q.to_mm, inside));
+            let low = [a[0].min(b[0]), a[1].min(b[1])];
+            stands.push(Rect::new(low[0], low[1], a[0].max(b[0]), a[1].max(b[1])));
+        }
+    }
+    let of = |all: &[Rect]| all.iter().map(Rect::poly).collect::<Vec<Poly>>();
+    let taken = of(&beams.iter().map(|b| b.0).collect::<Vec<Rect>>());
+    let stands = of(&stands);
+    let all: Vec<&Poly> = rooms.iter().chain(&taken).chain(&stands).collect();
+    let raster = Raster::new(&all, &[]);
+    let whole = |of: &[Poly]| {
+        let masks = of.iter().map(|q| raster.mask(q));
+        masks.fold(raster.empty(), |a, b| or(&a, &b))
+    };
+    let free = minus(&whole(&rooms), &whole(&stands));
+    let mut parts = Vec::new();
+    let mut put = |m: &Mask, thick: i64| {
+        parts.extend(
+            contours(&raster, m)
+                .into_iter()
+                .map(|(outer, holes)| (outer, holes, thick)),
+        );
+    };
+    put(&minus(&free, &whole(&taken)), thick_mm);
+    // Over a beam the floor goes on, thinner; where two cross, over the higher one.
+    let mut overs: Vec<i64> = beams.iter().map(|b| b.1).filter(|v| *v > 0).collect();
+    overs.sort_unstable();
+    overs.dedup();
+    let mut before = whole(&of(&beams
+        .iter()
+        .filter(|b| b.1 <= 0)
+        .map(|b| b.0)
+        .collect::<Vec<_>>()));
+    for over in overs {
+        let own = beams.iter().filter(|b| b.1 == over).map(|b| b.0);
+        let own = whole(&of(&own.collect::<Vec<Rect>>()));
+        let new = minus(&own, &before);
+        let here: Mask = free.iter().zip(&new).map(|(a, b)| *a && *b).collect();
+        put(&here, over);
+        before = or(&before, &own);
+    }
+    (!parts.is_empty()).then(|| GroundFloor {
+        level: low.id.clone(),
+        top_mm: top,
+        parts,
+    })
+}
+
+/// The pieces of a set of cells: the outer contour of each and its holes; one that touches itself
+/// at a corner cell by cell.
+fn contours(raster: &Raster, m: &Mask) -> Vec<(Ring, Vec<Ring>)> {
+    let mut left = m.clone();
+    let mut out = Vec::new();
+    while let Some(k) = left.iter().position(|on| *on) {
+        let piece = raster.piece_of(&left, k);
+        left = minus(&left, &piece);
+        let mut open = raster.holes(&piece);
+        let outer = raster.outline(&raster.filled(&piece));
+        let mut holes = Some(Vec::new());
+        while let Some(k) = open.iter().position(|on| *on) {
+            let hole = raster.piece_of(&open, k);
+            open = minus(&open, &hole);
+            holes = holes.and_then(|mut all: Vec<Ring>| {
+                all.push(ring(&raster.outline(&hole)?));
+                Some(all)
+            });
+        }
+        match outer.zip(holes) {
+            Some((outer, holes)) => out.push((ring(&outer), holes)),
+            None => {
+                let cells = piece.iter().enumerate().filter(|(_, on)| **on);
+                out.extend(cells.map(|(k, _)| (ring(&raster.cell(k).poly()), Vec::new())));
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -684,6 +835,39 @@ mod tests {
 
     fn wall<'p>(p: &'p Project, id: &str) -> &'p Wall {
         p.arch.walls.iter().find(|w| w.id.as_str() == id).unwrap()
+    }
+
+    /// The floor on the ground of `house-a` (PR 5.6) by hand, as in its `expected/quantities.md`: the
+    /// rooms to the axes less the columns, 69.12 - 0.54 m2; its upper 100 mm lie between the walls
+    /// on the grade beams, 63.93 m2, its lower 20 mm between these beams, 59.28 m2: 7.5786 m3. It is
+    /// 120 mm thick, and 100 mm over a beam no wall stands on.
+    #[test]
+    fn the_floor_on_the_ground() {
+        let p = house_a();
+        let f = ground_floor(&p, 120).unwrap();
+        assert_eq!((f.level.as_str(), f.top_mm), ("lvl-1", 0));
+        let area = |r: &Ring| {
+            let points = r.iter().map(|q| Pt::new(q.0, q.1)).collect();
+            Poly::new(points).area()
+        };
+        let mm3: i128 = f
+            .parts
+            .iter()
+            .map(|(outer, holes, thick)| {
+                (area(outer) - holes.iter().map(area).sum::<i128>()) * *thick as i128
+            })
+            .sum();
+        assert_eq!(mm3, 7_578_600_000);
+        let mut thick: Vec<i64> = f.parts.iter().map(|q| q.2).collect();
+        thick.sort_unstable();
+        thick.dedup();
+        assert_eq!(thick, [100, 120]);
+        // None over a raft.
+        let mut raft = p.clone();
+        raft.structure.footings[0].kind = FootingKind::Raft;
+        assert_eq!(ground_floor(&raft, 120), None);
+        raft.structure.footings.clear();
+        assert_eq!(ground_floor(&raft, 120), None);
     }
 
     #[test]

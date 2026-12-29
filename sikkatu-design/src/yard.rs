@@ -375,6 +375,9 @@ impl Row<'_> {
     pub fn among(&self, yard: &mut Yard, line: &[P3], at: &[f64]) {
         let (longest, room, start) = self.longest(line);
         let mut found = Vec::new();
+        if self.all_among(yard, &longest, at, &mut found, &mut 0) {
+            return self.told(yard, line, &found, (room, start));
+        }
         for v in at {
             let drawn = longest.iter().map(|q| plus(*q, times(self.along, *v)));
             let body = yard.body(self.d, false, &drawn.collect::<Vec<P3>>(), self.r);
@@ -389,6 +392,45 @@ impl Row<'_> {
             found.push(v + by);
         }
         self.told(yard, line, &found, (room, start));
+    }
+
+    /// Puts all of them where each has that much concrete beside it: where the nearest place of one
+    /// leaves the next none, the first goes farther aside. Those before are at `found`.
+    fn all_among(
+        &self,
+        yard: &mut Yard,
+        line: &[P3],
+        at: &[f64],
+        found: &mut Vec<f64>,
+        tried: &mut usize,
+    ) -> bool {
+        /// So many places are looked at, and no more.
+        const MOST: usize = 400;
+        let Some((v, rest)) = at.split_first() else {
+            return true;
+        };
+        let drawn = line.iter().map(|q| plus(*q, times(self.along, *v)));
+        let body = yard.body(self.d, false, &drawn.collect::<Vec<P3>>(), self.r);
+        let one = std::slice::from_ref(&body);
+        let good = |by: &f64| {
+            let way = times(self.along, *by);
+            yard.free(&moved(&body, way), &[]) && yard.roomy(one, way, false, &[])
+        };
+        let places: Vec<f64> = yard.steps(self.most).filter(good).collect();
+        for by in places {
+            *tried += 1;
+            if *tried > MOST {
+                return false;
+            }
+            let put = yard.space.put(moved(&body, times(self.along, by)));
+            found.push(v + by);
+            if self.all_among(yard, line, rest, found, tried) {
+                return true;
+            }
+            found.pop();
+            yard.space.take(put);
+        }
+        false
     }
 
     /// Tells the bars that have found their places.
@@ -448,6 +490,13 @@ impl Row<'_> {
         let longest = self.longest(line).0;
         at.iter()
             .all(|v| self.finds(yard, &longest, *v, at).1.is_some())
+    }
+
+    /// How many of them have none.
+    pub fn misses(&self, yard: &Yard, line: &[P3], at: &[f64]) -> usize {
+        let longest = self.longest(line).0;
+        let none = |v: &&f64| self.finds(yard, &longest, **v, at).1.is_none();
+        at.iter().filter(none).count()
     }
 
     /// Whether two of the places are nearer to each other than bars beside each other may be.
@@ -607,6 +656,49 @@ mod tests {
         };
         let (_, by) = row.finds(&y, &shorter, 268.0, &[268.0]);
         assert!(by.is_some_and(|v| v > 25.8 && v <= 30.0), "{by:?}");
+    }
+
+    /// Two bars of 12 mm between two of 10 mm that are 150 mm apart, and one that stands in the
+    /// way 100 mm from the first of these. Where they are meant to lie the second one has no room:
+    /// the first gives way to it. By hand: 25 mm of concrete between bars of 12 and of 10 mm is 36
+    /// mm between their middles, between two of 12 mm it is 37 mm, and the one that stands leaves
+    /// nothing from 86.5 to 113.5 mm.
+    #[test]
+    fn a_bar_gives_way_to_the_next_one() {
+        let tie = TieBar {
+            grade: "A240".into(),
+            class: "A240".into(),
+            d: 8.0,
+            ribbed: false,
+            rsw: 170.0,
+        };
+        let mut y = Yard::new(&tie, package("sp-ru").unwrap().details(), 0);
+        for x in [0.0, 150.0] {
+            let bar = y.body(10, false, &[[x, 0.0, 0.0], [x, 1000.0, 0.0]], 0.0);
+            y.space.put(bar);
+        }
+        let stands = [[100.0, 500.0, -500.0], [100.0, 500.0, 500.0]];
+        let stands = y.body(12, false, &stands, 0.0);
+        y.space.put(stands);
+        let row = Row {
+            part: "str-1",
+            role: Role::Edge,
+            d: 12,
+            r: 0.0,
+            along: [1.0, 0.0, 0.0],
+            most: 25.0,
+            out: [0.0; 2],
+            room: [0.0; 2],
+        };
+        row.among(&mut y, &[[0.0; 3], [0.0, 1000.0, 0.0]], &[62.0, 80.0]);
+        let first = y.lays[0].line[0][0];
+        let second = first + y.lays[0].places[1];
+        assert!(
+            first >= 36.0 && second - first >= 37.0 - 0.01,
+            "{first} {second}"
+        );
+        assert!(second <= 86.6, "{second}");
+        assert_eq!(y.tight, 0);
     }
 
     /// The ends of a stirrup go round the bar in its corner: they touch it and come out between

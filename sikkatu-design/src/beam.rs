@@ -173,6 +173,11 @@ pub struct Support {
     /// The top bars of a line that ends over it can turn down only between those in its corners:
     /// there are to be no others there.
     pub bare: bool,
+    /// Those of a higher beam turn down there about the bars in its corners: others lie under these.
+    pub under: bool,
+    /// How much higher than those of a lower beam behind it the top bars that turn down there lie:
+    /// they end over these. Endless where nothing is in their way.
+    pub deep: f64,
     /// The bars of the column that stands there.
     pub posts: Option<Posts>,
     /// The studs of the roof that stand in the beams about it.
@@ -188,6 +193,8 @@ pub struct Line<'a> {
     pub under: f64,
     pub over: f64,
     pub beside: f64,
+    /// How thick the bars along its top may be with their ribs, where the floor steps down.
+    pub thickest: f64,
     /// How much deeper than the first row of a face the second one lies.
     pub row: f64,
     /// How much room there is under the first of its top bars where it is longer than a bar of the
@@ -724,6 +731,28 @@ impl Judge<'_> {
         line.lap.is_none_or(under) || studs.all(|p| p.at().all(clear))
     }
 
+    /// Whether the bars between those in the corners of a face leave room for a piece of one of
+    /// these. Where a line is longer than any bar of the shops its corner bars are of pieces, one
+    /// beside another where they are lapped, and one of them goes on so to the end of the line:
+    /// aslant of the corner, half beside it and half under it, where no bars cross under it there.
+    fn beside_a_piece(&self, line: &Line, b: f64, f: Face, (top, crossed): (bool, bool)) -> bool {
+        let down = if top {
+            2.0 * Self::leg(f.corner as f64)
+        } else {
+            0.0
+        };
+        let stock = self.shop.stock[self.shop.stock.len() - 1] as f64;
+        if line.lap.is_some() || line.length() + down <= stock {
+            return true;
+        }
+        let first = self.rows(line, b, f, top).map_or(0, |r| r[0]);
+        let thick = practice().spacer_mm.ribs * f.corner as f64;
+        let aslant = core::f64::consts::FRAC_1_SQRT_2;
+        let by = if crossed { thick } else { thick * aslant };
+        let fits = |lanes: [f64; 2]| self.first_row(line, (b, f, top), first, lanes).is_some();
+        first == 0 || fits([by, 0.0]) || fits([0.0, by])
+    }
+
     /// The bars of a face about the middle of the beam, where they lie with their ribs in the
     /// round corners of the stirrups, and from the face to their middle. `shares` are how much
     /// of their strength the corner bars and the others have.
@@ -949,7 +978,7 @@ impl Judge<'_> {
     /// How much of its strength a top bar has at the face of the last support: it goes to the
     /// far side of it and down into it as deep as the beam.
     fn at_end(&self, line: &Line, s: &Span, end: &Support, (d, row): (f64, f64)) -> f64 {
-        let down = self.down_room(line, s.h, d) - row;
+        let down = self.down_at(line, end, s.h, d) - row;
         let has = self.ahead(line, end, d).unwrap_or(0.0) + down - self.bent(d);
         (has / self.whole_length(d, s.concrete)).clamp(0.0, 1.0)
     }
@@ -1023,6 +1052,14 @@ impl Judge<'_> {
         h - edge - own.bars.over_mm
     }
 
+    /// The same at a support, where the bars of a lower beam may be in the way.
+    pub fn down_at(&self, line: &Line, end: &Support, h: f64, d: f64) -> f64 {
+        /// Between the end of one and those under it, mm.
+        const OVER: f64 = 5.0;
+        let half = practice().spacer_mm.ribs * d / 2.0;
+        self.down_room(line, h, d).min(end.deep - half - OVER)
+    }
+
     /// How far past a face bars go that end between the supports: to where the others are
     /// enough, further by what an inclined crack shifts the pull, and no less than concrete
     /// needs to hold them.
@@ -1094,7 +1131,9 @@ impl Judge<'_> {
         let ends = [&line.supports[0], &line.supports[last]];
         // Whether it can turn down at the two ends, and has room to go down there.
         let turns = |d: i64| {
-            let deep = [0, all.len() - 1].map(|i| self.down_room(line, line.spans[i].h, d as f64));
+            let deep = [0, all.len() - 1];
+            let deep =
+                [0usize, 1].map(|k| self.down_at(line, ends[k], line.spans[deep[k]].h, d as f64));
             [0usize, 1].map(|k| {
                 let down = deep[k] >= Self::leg(d as f64) || ends[k].width <= 0.0;
                 down && self.ahead(line, ends[k], d as f64).is_some()
@@ -1143,8 +1182,12 @@ impl Judge<'_> {
                     let row = self.second_row(line, span.b, face);
                     let turns = !at_end
                         || row <= 0.0
-                        || self.down_room(line, span.h, d) - row >= Self::leg(d);
-                    let fits = turns && self.rows(line, span.b, face, true).is_some();
+                        || self.down_at(line, support, span.h, d) - row >= Self::leg(d);
+                    let rows = self.rows(line, span.b, face, true);
+                    let under = !support.under || matches!(rows, Some([0, 0 | 2]));
+                    let crossed = support.crossed.is_some();
+                    let laps = !at_end || self.beside_a_piece(line, span.b, face, (true, crossed));
+                    let fits = turns && under && laps && rows.is_some();
                     let cut = fits
                         .then(|| self.cut(line, span, face, true, shares, Some(other)))
                         .flatten();
@@ -1289,7 +1332,9 @@ impl Judge<'_> {
             };
             let spots: Vec<&Spot> = r.spots.iter().collect();
             let holds = |face: Face| {
-                let fits = self.rows(line, r.span.b, face, false).is_some();
+                let at_end = i == 0 || i + 1 == all.len();
+                let laps = !at_end || self.beside_a_piece(line, r.span.b, face, (false, false));
+                let fits = laps && self.rows(line, r.span.b, face, false).is_some();
                 let cut = fits
                     .then(|| self.cut(line, &r.span, face, false, [1.0; 2], Some(self.other())))
                     .flatten();

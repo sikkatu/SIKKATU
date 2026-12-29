@@ -18,7 +18,7 @@ use crate::net::{Judge, More, Netted, Plate};
 use crate::plan::{Axis, Edge, SAME};
 use crate::plate::{BOTTOM, TOP};
 use crate::practice::practice;
-use crate::rod::{length, plus, radius, times, P3};
+use crate::rod::{length, plus, times, P3};
 use crate::space::Body;
 use crate::yard::{moved, Lay, Yard};
 
@@ -32,6 +32,8 @@ pub struct Mat<'m, 'a> {
     pub beams: Vec<Rib>,
     /// How far into a beam bars go that lie in its line beyond its end, to be held there.
     pub into: f64,
+    /// The radius of the middle of its bars where they turn.
+    pub bend: f64,
 }
 
 /// A beam among the bars that lie beside it.
@@ -112,6 +114,16 @@ struct Thread<'m> {
     edges: [Option<&'m Edge>; 2],
 }
 
+impl Thread<'_> {
+    /// Whether the edge at its end is so near to `own`, where the bar is to end, that it goes on
+    /// to the edge; or that is past it.
+    fn near(&self, end: usize, own: f64) -> bool {
+        let sign = if end == 0 { -1.0 } else { 1.0 };
+        let far = |e: &Edge| sign * (e.line.at - own) + e.past;
+        self.edges[end].is_some_and(|e| far(e) <= 2.0 * MORE)
+    }
+}
+
 /// Which bars of a net: of which face, and which way they go.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Layer {
@@ -129,8 +141,8 @@ struct Places {
     had: Vec<([f64; 2], [f64; 2])>,
     /// From where to where all of them go, those too that have no place yet.
     all: Vec<[f64; 2]>,
-    /// From where to where they are lapped.
-    laps: Vec<[f64; 2]>,
+    /// The middles of their laps, and how many of them have one there.
+    laps: Vec<(f64, usize)>,
 }
 
 impl Places {
@@ -156,17 +168,38 @@ impl Places {
         out
     }
 
+    /// One more bar is lapped from one place to another.
+    fn lapped(&mut self, [a, b]: [f64; 2]) {
+        let middle = (a + b) / 2.0;
+        match self
+            .laps
+            .iter_mut()
+            .find(|l| (l.0 - middle).abs() < WRITTEN)
+        {
+            Some(l) => l.1 += 1,
+            None => self.laps.push((middle, 1)),
+        }
+    }
+
     /// Whether more bars than the `share` of them would be lapped side by side with laps of `own`
     /// more bars from one place to another: those are side by side whose middles are nearer than
-    /// `zone` laps.
+    /// `zone` laps. They are counted round the new laps and round each of those beside them, that
+    /// may have others on their other side.
     fn crowded(&self, [a, b]: [f64; 2], own: usize, zone: f64, share: f64) -> bool {
-        let far = |l: &&[f64; 2]| ((l[0] + l[1]) / 2.0 - (a + b) / 2.0).abs();
-        let near = self.laps.iter().filter(|l| far(l) < zone * (b - a));
-        let same = own + near.count();
-        // A bar has two pieces where it is lapped.
-        let two = own + self.laps.iter().filter(|l| far(l) < 1.0).count();
-        let there = self.all.iter().filter(|u| u[0] < a && b < u[1]).count();
-        same as f64 > share * (there + two) as f64
+        let half = (b - a) / 2.0;
+        let near = |at: f64| {
+            let all = self.laps.iter();
+            all.filter(move |l| (l.0 - at).abs() < 2.0 * zone * half)
+        };
+        let over = |at: f64| {
+            let same = own + near(at).map(|l| l.1).sum::<usize>();
+            let there = self.all.iter();
+            let there = there.filter(|u| u[0] < at - half && at + half < u[1]);
+            // Of an odd number of bars one more may be in the one place than in the other.
+            same as f64 > (share * there.count() as f64).ceil().max(1.0)
+        };
+        let middle = (a + b) / 2.0;
+        over(middle) || near(middle).any(|l| over(l.0))
     }
 }
 
@@ -237,8 +270,9 @@ impl<'m> Mat<'m, '_> {
         parts.flat_map(|t| self.beside(l, t, more)).collect()
     }
 
-    /// In parts where the concrete ends right beside it, or an edge there has bars of its own. One
-    /// that lies on the edge ends before the corner this begins at, as those beside it do.
+    /// In parts where the concrete ends right beside it, or an edge there has bars of its own: in a
+    /// strip between a beam and an opening there are no others. One that lies on the edge ends
+    /// before the corner this begins at, as those beside it do.
     fn cut(&self, along_x: bool, t: Thread<'m>) -> Vec<Thread<'m>> {
         let own = &practice().bars;
         let half = practice().spacer_mm.ribs * self.d() as f64 / 2.0;
@@ -250,7 +284,14 @@ impl<'m> Mat<'m, '_> {
                 (true, true) => own.over_mm + half,
                 (true, false) => 0.0,
             };
-            if l.along_x != along_x || (l.at - t.at).abs() >= near {
+            let in_strip = || {
+                let far = e.out * (l.at - t.at);
+                let strip = self
+                    .strip(e)
+                    .filter(|s| *s < self.first(e) + 4.0 * own.over_mm);
+                strip.is_some_and(|s| (0.0..s + own.over_mm).contains(&far))
+            };
+            if l.along_x != along_x || ((l.at - t.at).abs() >= near && !in_strip()) {
                 continue;
             }
             // The other edge of a corner of this one, for a bar that would come out there.
@@ -267,13 +308,15 @@ impl<'m> Mat<'m, '_> {
                 if !l.meets(t.u) {
                     return vec![t];
                 }
+                // Beside the edge are its own bars: this one goes no farther than its corner.
+                let short = ends.map(|e| if e.is_none() { MORE } else { 0.0 });
                 let before = Thread {
-                    u: [t.u[0], l.from],
+                    u: [t.u[0], l.from - short[0]],
                     edges: [t.edges[0], ends[0]],
                     ..t
                 };
                 let after = Thread {
-                    u: [l.to, t.u[1]],
+                    u: [l.to + short[1], t.u[1]],
                     edges: [ends[1], t.edges[1]],
                     ..t
                 };
@@ -283,6 +326,28 @@ impl<'m> Mat<'m, '_> {
             parts = parts.into_iter().flat_map(cut).collect();
         }
         parts
+    }
+
+    /// How far from an edge of an opening that no beam holds the first of the two bars along it is.
+    fn first(&self, e: &Edge) -> f64 {
+        let thick = practice().spacer_mm.ribs * self.d() as f64;
+        thick / 2.0 + self.bend - e.past
+    }
+
+    /// How far from an edge of an opening that no beam holds the face of a beam is that goes beside
+    /// all of it.
+    fn strip(&self, e: &Edge) -> Option<f64> {
+        let l = &e.line;
+        let far = |b: &Rib| e.out * (l.at - b.axis.at) - b.half;
+        let beside = self.beams.iter().filter(|b| {
+            let along = b.axis.along_x == l.along_x && b.axis.meets([l.from, l.to]);
+            !e.held && e.well && along && far(b) > 0.0
+        });
+        let beside: Vec<&Rib> = beside.collect();
+        let face = beside.iter().map(|b| far(b)).reduce(f64::min)?;
+        let on = beside.iter().filter(|b| far(b) <= face + SAME);
+        let on = on.map(|b| b.axis.to.min(l.to) - b.axis.from.max(l.from));
+        (on.sum::<f64>() >= l.to - l.from - SAME).then_some(face)
     }
 
     /// None within a beam that goes the same way under all of it: the beam has bars of its own,
@@ -324,16 +389,16 @@ impl<'m> Mat<'m, '_> {
             return self.beyond(along_x, t, &along);
         }
         t.at = rib.axis.at + by.signum() * outside;
-        // Where the concrete ends beside a part of the beam it ends as well.
-        let part = |n: Thread<'m>| {
-            let mut out = n;
-            if n.u[0] < t.u[0] - SAME {
-                (out.u[0], out.edges[0]) = (t.u[0], t.edges[0]);
+        // Where the concrete ends beside a part of the beam it ends as well; one that is to end in
+        // the concrete goes on to an edge near its end.
+        let part = |mut n: Thread<'m>| {
+            for (end, sign) in [(0, -1.0), (1, 1.0)] {
+                let past = sign * (n.u[end] - t.u[end]) > SAME;
+                if past && !(t.edges[end].is_none() && n.near(end, t.u[end])) {
+                    (n.u[end], n.edges[end]) = (t.u[end], t.edges[end]);
+                }
             }
-            if n.u[1] > t.u[1] + SAME {
-                (out.u[1], out.edges[1]) = (t.u[1], t.edges[1]);
-            }
-            (out.u[1] - out.u[0] > 10.0 * beside).then_some(out)
+            (n.u[1] - n.u[0] > 10.0 * beside).then_some(n)
         };
         let parts = self.inside(along_x, t.at).into_iter().filter_map(part);
         parts.flat_map(|t| self.cut(along_x, t)).collect()
@@ -406,14 +471,28 @@ impl<'m> Mat<'m, '_> {
             let beside = far >= b.leg + (thick + b.tie) / 2.0;
             (inside && (was || either)) || (beside && (!was || either))
         });
+        // Where nothing ends it the bar goes a little farther, and past the corner of an edge.
+        let goes = [(0, -MORE), (1, MORE)].map(|(end, on)| match t.edges[end] {
+            Some(_) => t.u[end],
+            None => t.u[end] + on,
+        });
         let bare =
-            |e: &&Edge| e.line.along_x == l.along_x && e.line.meets(t.u) && (e.well || !e.held);
+            |e: &&Edge| e.line.along_x == l.along_x && e.line.meets(goes) && (e.well || !e.held);
         let mut bare = self.plate.plan.edges.iter().filter(bare);
         legs && bare.all(|e| {
-            let far = e.out * (e.line.at - t.at - by);
-            match e.held {
-                true => far >= thick / 2.0 + r - e.past || far <= -e.past - thick,
-                false => far.abs() >= thick / 2.0 + own.bars.over_mm.max(r - e.past),
+            // From the edge into its concrete; one on the other side of an opening stays there.
+            let was = e.out * (e.line.at - t.at);
+            let far = was - e.out * by;
+            let (inside, beyond) = match e.held {
+                true => (thick / 2.0 + r - e.past, e.past + thick),
+                false => {
+                    let room = thick / 2.0 + own.bars.over_mm.max(r - e.past);
+                    (room, room)
+                }
+            };
+            match was >= 0.0 {
+                true => far >= inside,
+                false => far <= -beyond,
             }
         })
     }
@@ -453,26 +532,12 @@ impl<'m> Mat<'m, '_> {
     /// edge of an opening, `edged`, are there in place of one beside them.
     fn between(&self, m: &More, edged: &[Axis]) -> Vec<Thread<'m>> {
         let step = self.net.net.step as f64;
-        let l = Layer {
-            top: m.top,
-            along_x: m.along_x,
-        };
         let mut out = Vec::new();
         for at in halves(m.across, step) {
             for mut t in self.inside(m.along_x, at) {
                 for end in [0, 1] {
-                    let edge = t.edges[end].map(|e| {
-                        let sign = if end == 0 { -1.0 } else { 1.0 };
-                        e.line.at + sign * e.past
-                    });
                     let own = m.along[end];
-                    // One that ends near an edge goes on to it.
-                    let short = match (end, edge) {
-                        (0, Some(e)) => own > e + 2.0 * MORE,
-                        (_, Some(e)) => own < e - 2.0 * MORE,
-                        _ => false,
-                    };
-                    if short {
+                    if t.edges[end].is_some() && !t.near(end, own) {
                         (t.u[end], t.edges[end]) = (own, None);
                     }
                 }
@@ -484,7 +549,7 @@ impl<'m> Mat<'m, '_> {
                         && common > 0.5 * (t.u[1] - t.u[0])
                 });
                 if t.u[1] - t.u[0] > step && !there {
-                    out.extend(self.wanted(l, t, true));
+                    out.push(t);
                 }
             }
         }
@@ -518,6 +583,46 @@ struct Stop {
     room: f64,
 }
 
+impl Stop {
+    /// The same, no longer than it has to be when it is held so `tight`.
+    fn held(self, tight: bool) -> Stop {
+        Stop {
+            room: if tight { 0.0 } else { self.room },
+            ..self
+        }
+    }
+}
+
+/// Bars of two rectangles with more of them that lie in one line and end beside each other in the
+/// concrete, or side by side, are one: it goes with those of the first rectangle.
+fn meet(all: &mut [Vec<Thread>]) {
+    let near = 10.0 * practice().bars.over_mm;
+    let one = |a: &Thread, b: &Thread| -> bool {
+        let (low, high) = if a.u[0] <= b.u[0] { (a, b) } else { (b, a) };
+        let within = high.u[1] <= low.u[1];
+        let free = low.edges[1].is_none() && high.edges[0].is_none();
+        (a.at - b.at).abs() <= SAME && (within || (free && high.u[0] <= low.u[1] + near))
+    };
+    for i in 0..all.len() {
+        let (had, rest) = all.split_at_mut(i + 1);
+        for t in &mut had[i] {
+            // One that has grown may meet the next.
+            while let Some((o, n)) = rest.iter().enumerate().find_map(|(k, group)| {
+                let n = group.iter().position(|o| one(t, o))?;
+                Some((k, n))
+            }) {
+                let o = rest[o].remove(n);
+                if o.u[0] < t.u[0] {
+                    (t.u[0], t.edges[0]) = (o.u[0], o.edges[0]);
+                }
+                if o.u[1] > t.u[1] {
+                    (t.u[1], t.edges[1]) = (o.u[1], o.edges[1]);
+                }
+            }
+        }
+    }
+}
+
 /// Lays the bars of a slab or of a raft.
 pub fn lay(yard: &mut Yard, judge: &Judge, mat: &Mat) {
     // Those along the edges of openings have their places, the others go past them.
@@ -530,20 +635,19 @@ pub fn lay(yard: &mut Yard, judge: &Judge, mat: &Mat) {
         mat.net(yard, judge, (l, role), mat.threads(l), &mut places);
         let role = if top { Role::MoreTop } else { Role::MoreBottom };
         let same = |m: &&More| (m.top, m.along_x) == (top, along_x);
-        for m in mat.net.more.iter().filter(same) {
-            let more = mat.between(m, &edged);
-            mat.net(yard, judge, (l, role), more, &mut Places::default());
+        let more = mat.net.more.iter().filter(same);
+        let mut more: Vec<Vec<Thread>> = more.map(|m| mat.between(m, &edged)).collect();
+        meet(&mut more);
+        for threads in more {
+            let threads = threads.into_iter().flat_map(|t| mat.wanted(l, t, true));
+            let threads = threads.collect();
+            mat.net(yard, judge, (l, role), threads, &mut Places::default());
         }
     }
     rims.iter().for_each(|r| r.round(yard, judge, mat));
 }
 
 impl<'m> Mat<'m, '_> {
-    fn radius(&self, judge: &Judge) -> f64 {
-        let d = self.d() as f64;
-        radius(d, judge.norms.details().mandrel(d, true))
-    }
-
     /// How a bar of a layer ends, `by` farther in than it could.
     fn stop(&self, l: Layer, t: &Thread, end: usize, by: f64) -> Stop {
         let own = practice();
@@ -567,17 +671,36 @@ impl<'m> Mat<'m, '_> {
             l.top && e.held
         };
         match turns {
-            true => Stop {
-                u: to - out * half,
-                leg: (own.bars.leg_bars * d).max(0.0),
-                room: 5.0 * d,
-            },
+            // As long from the end of the concrete over it as the chooser counts on
+            // (`Judge::holds_at`): what is lost in the bend and beside it, it goes farther down.
+            true => {
+                let lost = half + by + (2.0 - core::f64::consts::FRAC_PI_2) * self.bend;
+                let deep = self.deep(l, t.at, e);
+                let leg = (own.bars.leg_bars * d + lost).min(deep);
+                let more = (5.0 * d - lost).max(own.cut.round_mm as f64 / 2.0);
+                Stop {
+                    u: to - out * half,
+                    leg,
+                    room: more.min(deep - leg),
+                }
+            }
             false => Stop {
                 u: to,
                 leg: 0.0,
                 room: if e.held { SHORT } else { 0.0 },
             },
         }
+    }
+
+    /// How far down a bar at `at` may go in the beam at an edge, that may lie no deeper than the
+    /// slab where it is the side of a higher one.
+    fn deep(&self, l: Layer, at: f64, e: &Edge) -> f64 {
+        let here = self.beams.iter().filter(|b| {
+            let a = &b.axis;
+            a.crosses(l.along_x, at) && (a.at - e.line.at).abs() <= b.half + SAME
+        });
+        let bottom = here.map(|b| b.z[0]).fold(f64::NEG_INFINITY, f64::max);
+        (self.height(l) - bottom - practice().spacer_mm.frame).max(0.0)
     }
 
     /// A bar of a layer as long as it may be, or as short.
@@ -619,7 +742,7 @@ impl<'m> Mat<'m, '_> {
         places: &mut Places,
     ) {
         let own = &practice().bars;
-        let r = self.radius(judge);
+        let r = self.bend;
         let beside = Frame {
             along_x: l.along_x,
             across: 0.0,
@@ -640,13 +763,14 @@ impl<'m> Mat<'m, '_> {
             while !waiting.is_empty() {
                 let mut now: Vec<usize> = (0..waiting.len()).collect();
                 let mut shift: Shift = [0.0; 2];
+                let mut tight = [false; 2];
                 for end in [0usize, 1] {
                     if self.stop(l, &first, end, 0.0).leg <= 0.0 {
                         continue;
                     }
-                    let free = |t: &Thread, by: f64, most: f64| {
+                    let free = |t: &Thread, by: f64, (most, tight): (f64, bool)| {
                         let stops = [0, 1].map(|k| match k == end {
-                            true => self.stop(l, &first, k, by),
+                            true => self.stop(l, &first, k, by).held(tight),
                             // Only this end is looked at.
                             false => Stop {
                                 u: (first.u[0] + first.u[1]) / 2.0,
@@ -660,28 +784,32 @@ impl<'m> Mat<'m, '_> {
                         yard.finds_where(&[body], beside, [-most, most], &clear)
                             .is_some()
                     };
-                    let mut best = (Vec::new(), 0.0);
-                    // One that finds no place near its own goes farther aside.
-                    let shifts = |most: f64| (0..14).map(move |i| (5.0 * f64::from(i), most));
-                    for (by, most) in shifts(1.0).chain(shifts(6.0)) {
-                        if most > 1.0 && !best.0.is_empty() {
+                    let mut best = (Vec::new(), 0.0, false);
+                    // One that finds no place near its own goes down no farther than it has to, or
+                    // goes farther aside.
+                    let ways = [(1.0, false), (1.0, true), (6.0, false), (6.0, true)];
+                    let all = ways
+                        .iter()
+                        .flat_map(|w| (0..14).map(move |i| (5.0 * f64::from(i), *w)));
+                    for (by, way) in all {
+                        if by <= 0.0 && !best.0.is_empty() {
                             break;
                         }
-                        let most = most * own.aside_mm;
-                        let fit = now.iter().filter(|i| free(&waiting[**i], by, most));
+                        let of = (way.0 * own.aside_mm, way.1);
+                        let fit = now.iter().filter(|i| free(&waiting[**i], by, of));
                         let fit: Vec<usize> = fit.copied().collect();
                         if fit.len() > best.0.len() {
-                            best = (fit, by);
+                            best = (fit, by, way.1);
                         }
                         if best.0.len() == now.len() {
                             break;
                         }
                     }
                     if !best.0.is_empty() {
-                        (now, shift[end]) = best;
+                        (now, shift[end], tight[end]) = best;
                     }
                 }
-                let stops = [0, 1].map(|k| self.stop(l, &first, k, shift[k]));
+                let stops = [0, 1].map(|k| self.stop(l, &first, k, shift[k]).held(tight[k]));
                 let these: Vec<Thread> = now.iter().map(|i| waiting[*i]).collect();
                 self.rows(yard, judge, (l, role), (&these, stops), places);
                 let mut i = 0..;
@@ -699,7 +827,7 @@ impl<'m> Mat<'m, '_> {
         (alike, stops): (&[Thread], [Stop; 2]),
         places: &mut Places,
     ) {
-        let (d, r) = (self.d(), self.radius(judge));
+        let (d, r) = (self.d(), self.bend);
         let f = Frame {
             along_x: l.along_x,
             across: 0.0,
@@ -783,6 +911,7 @@ impl<'m> Mat<'m, '_> {
                 (1.0, [false, false, false, false]),
                 (3.0, [false, false, false, false]),
                 (3.0, [true, false, false, false]),
+                (6.0, [true, false, false, false]),
             ];
             let mut found = tried
                 .iter()
@@ -822,10 +951,12 @@ impl<'m> Mat<'m, '_> {
             yard.laps += cut.as_ref().map_or(0, |c| c.ends.len() as u64);
             if let Some(c) = &cut {
                 let [from, to] = self.reach(l, stops);
-                places.laps.extend(c.ends.iter().map(|e| match turned {
-                    false => [e - c.lap, *e],
-                    true => [from + to - e, from + to - e + c.lap],
-                }));
+                for e in &c.ends {
+                    places.lapped(match turned {
+                        false => [e - c.lap, *e],
+                        true => [from + to - e, from + to - e + c.lap],
+                    });
+                }
             }
         }
         yard.lays.extend(rows);
@@ -855,7 +986,7 @@ impl<'m> Mat<'m, '_> {
         let whole = judge.whole_length(d, body.concrete);
         let lap = rules.lapped(d, whole, false) / own.round_mm;
         let lap = lap.ceil() * own.round_mm;
-        let r = self.radius(judge);
+        let r = self.bend;
         let [from, to] = self.reach(l, stops);
         let bent = (2.0 - core::f64::consts::FRAC_PI_2) * r;
         let extra = stops.map(|s| if s.leg > 0.0 { s.leg - bent } else { 0.0 });
@@ -969,15 +1100,14 @@ impl Rim<'_> {
     fn along(&self, yard: &mut Yard, judge: &Judge, mat: &Mat) -> Axis {
         let own = practice();
         let e = &self.edge.line;
-        let (d, r) = (mat.d(), mat.radius(judge));
-        let thick = own.spacer_mm.ribs * d as f64;
+        let (d, r) = (mat.d(), mat.bend);
         let on = self.on(judge, mat);
         let f = Frame {
             along_x: e.along_x,
             across: 0.0,
         };
         let step = 2.0 * own.bars.over_mm;
-        let first = thick / 2.0 + r - self.edge.past;
+        let first = mat.first(self.edge);
         let [_, face] = self.behind(mat);
         let two = face >= first + 2.0 * step;
         for top in [false, true] {
@@ -1042,7 +1172,7 @@ impl Rim<'_> {
         const LEG: f64 = 25.0;
         let own = practice();
         let e = &self.edge.line;
-        let (d, r) = (mat.d(), mat.radius(judge));
+        let (d, r) = (mat.d(), mat.bend);
         let thick = own.spacer_mm.ribs * d as f64;
         // Its parts end in the concrete there is: a strip beside a beam may be narrow.
         let [far, _] = self.behind(mat);
@@ -1162,7 +1292,7 @@ mod tests {
         let middles = [26_382.0, 27_218.0, 15_182.0, 16_018.0];
         let places = Places {
             all: [vec![long; 40], vec![short; 10]].concat(),
-            laps: middles.iter().flat_map(|m| [lap(*m); 20]).collect(),
+            laps: middles.iter().map(|m| (*m, 20)).collect(),
             ..Places::default()
         };
         let crowded = |middle: f64| places.crowded(lap(middle), 5, 1.3, 0.5);
@@ -1174,6 +1304,52 @@ mod tests {
             ..Places::default()
         };
         assert!(!first.crowded(lap(26_382.0), 20, 1.3, 0.5));
+        assert!(first.crowded(lap(26_382.0), 21, 1.3, 0.5));
+        // 28 bars, 14 of them lapped there: not one more.
+        let full = Places {
+            all: vec![long; 28],
+            laps: vec![(26_382.0, 14)],
+            ..Places::default()
+        };
+        assert!(full.crowded(lap(26_732.0), 1, 1.3, 0.5));
+        assert!(!full.crowded(lap(27_082.0), 1, 1.3, 0.5));
+        // One more beside five that have nine others on their other side: round those it is 15.
+        let mut row = Places {
+            all: vec![long; 28],
+            ..Places::default()
+        };
+        [vec![26_382.0; 9], vec![26_832.0; 5]]
+            .concat()
+            .into_iter()
+            .for_each(|m| row.lapped(lap(m)));
+        assert_eq!(row.laps, [(26_382.0, 9), (26_832.0, 5)]);
+        assert!(row.crowded(lap(27_282.0), 1, 1.3, 0.5));
+        assert!(!row.crowded(lap(27_532.0), 1, 1.3, 0.5));
+    }
+
+    /// A stair 17.5 m along the bars: one that is to end 70 mm before it, in the concrete, goes on
+    /// to it, as it would come out there; one that ends 200 mm before it does not (PR 5.6).
+    #[test]
+    fn a_bar_that_ends_near_an_edge_goes_on_to_it() {
+        let edge = Edge {
+            line: Axis {
+                along_x: false,
+                at: 17_500.0,
+                from: 11_600.0,
+                to: 14_500.0,
+            },
+            out: 1.0,
+            past: -20.0,
+            held: true,
+            well: true,
+        };
+        let bar = Thread {
+            at: 14_470.0,
+            u: [16_900.0, 17_500.0],
+            edges: [None, Some(&edge)],
+        };
+        assert!(bar.near(1, 17_430.0) && bar.near(1, 17_600.0));
+        assert!(!bar.near(1, 17_300.0) && !bar.near(0, 16_900.0));
     }
 
     /// More bars lie in the middles between those of a net of 200 mm: two in a strip from 24.41

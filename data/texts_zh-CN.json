@@ -585,13 +585,17 @@
   "things": {"water_tank": "水箱", "hot_tub": "按摩浴缸", "pool": "泳池", "aquarium": "鱼缸", "piano": "立式钢琴", "grand_piano": "三角钢琴", "billiard_table": "台球桌", "safe": "保险柜", "stove": "带烟囱的砖砌炉灶", "solar_panels": "太阳能板", "green_roof": "种植屋面", "other": "重物"},
   "combination_names": {"strength": "承载力：{what}", "strength_long": "承载力（长期荷载）：{what}", "sag": "挠度：{what}", "sag_long": "挠度（长期荷载）：{what}", "house": "房屋自重", "part": "{case}（{pct}%）"},
   "results_file": {
-    "names": {"pile": "桩荷载", "sag": "挠度", "moment": "弯矩", "shear": "剪力", "axial": "轴力", "twist": "扭矩", "moment_x": "X 向弯矩", "moment_y": "Y 向弯矩", "moment_xy": "板的扭矩"},
+    "names": {"pile": "桩荷载", "sag": "挠度", "moment": "弯矩", "shear": "剪力", "axial": "轴力", "twist": "扭矩", "moment_x": "X 向弯矩", "moment_y": "Y 向弯矩", "moment_xy": "板的扭矩", "strength": "强度利用率"},
     "notes": [
       "这里没有验算梁、柱、板和基础的强度：配筋还没有选定。",
       "挠度是估算值：按开裂混凝土计算，配筋尚未确定。",
       "桩的沉降是按其承载力估算的，试桩能给出更准确的数值。",
       "荷载中暂时没有风和地震。",
       "本计算由 Sikkatu 程序完成。"
+    ],
+    "chosen": [
+      "已按选定的配筋验算强度：每个构件的利用率写在该构件处。",
+      "挠度是估算值：按开裂混凝土计算，尚未计入已选定的配筋。"
     ],
     "summary": {
       "pile": "受力最大的桩（{axes}）承担 {t} 吨，它最多能承担 {allow} 吨。",
@@ -667,7 +671,8 @@
     "raft": "BPB",
     "stair": "AT",
     "cap": "CT",
-    "pile": "ZH"
+    "pile": "ZH",
+    "parapet": "NEQ"
   },
   "contact_check": {
     "length": "{has} mm，至少应为 {needs} mm",
@@ -1928,8 +1933,7 @@
         "door": "门",
         "window": "窗",
         "roof": "屋面（按坡面）",
-        "terrace": "露台",
-        "parapet_bars": "露台女儿墙钢筋"
+        "terrace": "露台"
       },
       "units": {
         "m3": "立方米",
@@ -1966,9 +1970,6 @@
         "blocks_lost_part": "砌筑损耗比例",
         "mortar_m3_in_m2": "每平方米墙用砂浆多少立方米",
         "wire_part": "每千克钢筋用铁丝多少千克"
-      },
-      "notes": {
-        "not_chosen": "尚未选定"
       }
     }
   }

@@ -19,7 +19,8 @@
 //! * `lap`: two bars go on in place of each other for too short a way;
 //! * `missing`: a part has fewer bars than the design says, or none where it says there are;
 //! * `loose`: a corner of a stirrup has no bar in it;
-//! * `step`: two stirrups are farther apart than the design and the code let them.
+//! * `step`: two stirrups are farther apart than the design and the code let them;
+//! * `far`: the same of the bars of a net.
 //!
 //! A bar is named by its part and its number there: `bem-3.b1`.
 
@@ -37,6 +38,7 @@ use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::concrete::Concrete;
 use crate::design::{broken, judge, texts, Judge, Lifted, NO_DESIGN};
 use crate::flanks;
+use crate::parapets;
 use crate::posts;
 use crate::structure::NO_FRAME;
 
@@ -280,6 +282,11 @@ pub fn tight(gap: &Gap, all: &[Solid]) -> Vec<(usize, usize, f64, f64)> {
                 if a.position.ties != b.position.ties {
                     continue;
                 }
+                // Those along two parapets lie together at the corner of these.
+                let corner = |s: &Solid| s.set.role == Role::ParapetAlong;
+                if corner(a) && corner(b) && a.set.part() != b.set.part() {
+                    continue;
+                }
                 let (p, q) = ([a.line[*k], a.line[*k + 1]], [b.line[*l], b.line[*l + 1]]);
                 let (long, other) = (far(p[0], p[1]), far(q[0], q[1]));
                 let way = sub(p[1], p[0]).map(|v| v / long);
@@ -488,7 +495,12 @@ fn outside(j: &Judge, all: &[Solid]) -> Vec<Issue> {
         let ground = part.starts_with("ftg");
         // The upper net of a raft is under the floor of the house.
         let inside = matches!(s.set.role, Role::NetTop | Role::MoreTop) && raft(part);
-        let place = if ground && !inside { c.ground } else { c.dry };
+        // A parapet stands in the rain.
+        let place = match (ground && !inside, part.starts_with("wal")) {
+            (true, _) => c.ground,
+            (_, true) => c.outdoor,
+            _ => c.dry,
+        };
         let d = s.position.d_mm as f64;
         let needs = c.over(place, d, s.position.ties) - WRITTEN;
         // Along it, and round its two ends.
@@ -628,6 +640,7 @@ fn issues(ctx: &CheckCtx, d: &Design, r: &Rebar) -> Vec<Issue> {
     out.extend(cages::cages(&j, &all, ctx.forces, roof.as_ref()));
     out.extend(flanks::flanks(&j, &all));
     out.extend(posts::posts(&j, &all));
+    out.extend(parapets::parapets(&j, &all));
     out
 }
 

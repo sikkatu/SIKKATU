@@ -87,9 +87,14 @@ fn export_writes_the_release() {
     let model = Store::new(&dir, &NoReplay).load().unwrap();
     assert_eq!(manifest["model_hash"], model.model_hash().unwrap().as_str());
     assert_eq!(manifest["generated_from"], model.meta.updated_at.as_str());
+    // With the floor on the ground, that is no element of the model (PR 5.6).
+    let house = sikkatu_ifc::IfcOptions {
+        ground_mm: 120,
+        ..Default::default()
+    };
     assert_eq!(
         manifest["counts"]["ifc"],
-        sikkatu_ifc::expected(&model).to_json()
+        sikkatu_ifc::expected_with(&model, &house).to_json()
     );
     assert_eq!(manifest["verify"]["errors"], 0);
     assert_eq!(manifest["options"], json!({"rebar": "full"}));

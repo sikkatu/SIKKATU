@@ -24,6 +24,7 @@ use sikkatu_norms::Duration;
 
 use crate::column::{step_under, Judge as Columns};
 use crate::house::{Chosen, House, Refused};
+use crate::mats::Rib;
 use crate::net::{Body, Judge, Net};
 use crate::plate::{Take, BOTTOM};
 use crate::practice::{area, practice};
@@ -454,8 +455,14 @@ impl Axes {
     }
 }
 
-/// Lays the bars of the posts and those that hold the ledges.
-pub fn lay(yard: &mut Yard, house: &House, c: &Chosen, slabs: &Slabs, all: &[Held]) {
+/// Lays the bars of the posts and those that hold the ledges; `ribs` are the grade beams.
+pub fn lay(
+    yard: &mut Yard,
+    house: &House,
+    c: &Chosen,
+    slabs: &Slabs,
+    (all, ribs): (&[Held], &[Rib]),
+) {
     for h in all {
         let Some(axes) = Axes::of(h.stair) else {
             continue;
@@ -463,7 +470,7 @@ pub fn lay(yard: &mut Yard, house: &House, c: &Chosen, slabs: &Slabs, all: &[Hel
         let columns = house.columns(&c.tie);
         for post in &h.posts {
             let foot = under(house, c, slabs, h, post);
-            upright(yard, &columns, (h, post), &axes, foot);
+            upright(yard, &columns, (h, post), &axes, (foot, ribs));
             if let Foot::Grade(id, Some(_)) = &post.on {
                 if let Some(b) = house.beams.iter().find(|b| b.id == id.as_str()) {
                     round(
@@ -494,7 +501,7 @@ fn upright(
     judge: &Columns,
     (h, post): (&Held, &Post),
     axes: &Axes,
-    [thick, low]: [f64; 2],
+    ([thick, low], ribs): ([f64; 2], &[Rib]),
 ) {
     let own = &practice().bars;
     let side = POST_MM as f64;
@@ -523,8 +530,31 @@ fn upright(
         out: [0.0; 2],
         room: [play; 2],
     };
+    // In a beam that goes along the edge the stirrups come later: a bar that lay in the line of
+    // their sides would leave them no place at all.
+    let legs = ribs.iter().filter(|r| {
+        let a = &r.axis;
+        let [across, on] = if a.along_x { [y, x] } else { [x, y] };
+        let beside = a.along_x == (axes.along[0].abs() > 0.5) && (a.from..=a.to).contains(&on);
+        beside && (a.at - across).abs() < r.half + side && r.z[0] < bottom && bottom < r.z[1]
+    });
+    let legs: Vec<u32> = legs
+        .flat_map(|r| [-r.leg, r.leg].map(|by| (r.axis, by, r.tie)))
+        .map(|(a, by, tie)| {
+            let place = if a.along_x {
+                [x, a.at + by]
+            } else {
+                [a.at + by, y]
+            };
+            let v = axes.own(place)[1];
+            let side = [u - half, u + half].map(|u| axes.at(u, v, bottom));
+            let body = yard.body(tie as i64, true, &side, 0.0);
+            yard.space.put(body)
+        })
+        .collect();
     let before = yard.lays.len();
     row.lay(yard, &line, &[0.0, 2.0 * half]);
+    legs.into_iter().for_each(|b| yard.space.take(b));
     // Where they came to be, from the outer one.
     let found = yard.lays.get(before).map(|l| {
         let to = axes.own([l.line[0][0], l.line[0][1]])[1];

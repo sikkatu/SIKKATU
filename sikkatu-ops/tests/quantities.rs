@@ -3,7 +3,7 @@
 //! (`export.all`, PR 5.5): with the bars of a design and without them, with the numbers of the
 //! owner, alone and beside the model; and the bars nobody is to buy.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -173,12 +173,12 @@ fn a_question_gets_the_quantities() {
     let root = dir.path();
     let a = ok("quantities.get", json!({}), root);
     assert!(a["design"].as_str().unwrap().starts_with("design-"));
-    assert_eq!((&a["steel_kg"], a.get("note")), (&json!(3172.3), None));
+    assert_eq!((&a["steel_kg"], a.get("note")), (&json!(3173.5), None));
     let kg = |a: &Value| -> f64 {
         let all = a["pours"].as_array().unwrap().iter();
         all.map(|p| p["steel_kg"].as_f64().unwrap()).sum()
     };
-    assert!((kg(&a) - 3172.3).abs() < 0.5, "{a}");
+    assert!((kg(&a) - 3173.5).abs() < 0.5, "{a}");
     let a = ok("quantities.get", json!({"part": "pours"}), root);
     let tie = a["tie"].as_object().unwrap();
     assert_eq!(
@@ -296,7 +296,7 @@ fn export_only_schedules_twice_the_same() {
         (&m["options"]["only"], &m["left_out"]),
         (&json!("schedules"), &json!([]))
     );
-    assert_eq!(m["quantities"]["steel_kg"], 3172.3);
+    assert_eq!(m["quantities"]["steel_kg"], 3173.5);
     let first = tree(&root.join("out"));
     assert_eq!(first.len(), want.len() + 1);
     ok("export.all", json!({"only": "schedules"}), root);
@@ -355,10 +355,9 @@ fn a_release_has_the_schedules() {
 
     let m = ok("export.all", json!({"only": "ifc"}), root);
     assert!(paths(&m).iter().all(|p| !p.contains('/')), "{m}");
-    assert_eq!(
-        (m.get("quantities"), &m["runs"]["design"]),
-        (None, &Value::Null)
-    );
+    // Its bars are in the model of the building.
+    assert_eq!(m.get("quantities"), None);
+    assert!(m["runs"]["design"].is_string());
     assert_eq!(ok("out.list", json!({}), root)["fresh"], true);
 
     // Without a design the schedules of the bars are left out, each with the reason.
@@ -369,15 +368,16 @@ fn a_release_has_the_schedules() {
     let left = m["left_out"].as_array().unwrap();
     let mut names: Vec<&str> = left.iter().map(|l| l["path"].as_str().unwrap()).collect();
     names.sort_unstable();
-    let mut want = OF_BARS.to_vec();
+    // The model of the building is there, but for its bars.
+    let mut want = [&["model.ifc"], &OF_BARS[..]].concat();
     want.sort_unstable();
     assert_eq!(names, want);
     assert!(left.iter().all(|l| l["code"] == "no-design"), "{m}");
 }
 
 /// A house with a terrace on the roof of each wing (PR 5.7): the schedules have what lies there, and
-/// the parapets among the concrete of the storey they stand on. Nobody has chosen the bars of these
-/// yet, and every answer about bars says so.
+/// the parapets among the concrete of the storey they stand on, with marks and bars of their own
+/// (PR 5.6).
 #[test]
 fn terraces_have_their_schedule() {
     let dir = tempfile::tempdir().unwrap();
@@ -388,20 +388,19 @@ fn terraces_have_their_schedule() {
         ok(op, json!({}), root);
     }
     let a = ok("quantities.get", json!({}), root);
-    let buy = a["buy"].as_array().unwrap();
-    let bars = buy.iter().find(|b| b["what"] == "parapet_bars").unwrap();
-    assert!(bars.get("amount").is_none() && bars.get("order").is_none());
     let pours = a["pours"].as_array().unwrap();
     assert!(pours.iter().any(|p| p["pour"] == "floor_parapets"), "{a}");
-    let said = |a: &Value| a["note"].as_str().map(str::to_string);
-    let note = said(&a).unwrap();
-    for part in ["pours", "rebar", "order"] {
-        let a = ok("quantities.get", json!({"part": part}), root);
-        assert_eq!(said(&a).as_ref(), Some(&note), "{part}");
-    }
+    assert_eq!(a.get("note"), None);
+    let a = ok("quantities.get", json!({"part": "rebar"}), root);
+    let bars = a["rebar"].as_array().unwrap().iter();
+    let bars: Vec<&Value> = bars.filter(|r| r["kind"] == "parapet").collect();
+    let kg: f64 = bars.iter().map(|r| r["mass_kg"].as_f64().unwrap()).sum();
+    assert!(kg > 200.0, "{kg}");
+    let marks: BTreeSet<&str> = bars.iter().map(|r| r["mark"].as_str().unwrap()).collect();
+    assert_eq!(marks, BTreeSet::from(["PW1", "PW2"]));
     let a = ok("quantities.get", json!({"part": "terraces"}), root);
     assert_eq!(a["terraces"].as_array().unwrap().len(), 18);
-    assert_eq!(said(&a), None);
+    assert_eq!(a.get("note"), None);
 
     let m = ok("export.all", json!({"only": "schedules"}), root);
     assert!(paths(&m).contains(&"schedules/terraces.csv"));
@@ -450,7 +449,13 @@ fn weak_bars_are_not_bought() {
     });
     let m = ok("export.all", json!({}), root);
     let left = m["left_out"].as_array().unwrap();
-    assert_eq!(left.len(), OF_BARS.len(), "{m}");
+    // The schedules of the bars, and the bars of the model of the building.
+    assert_eq!(left.len(), OF_BARS.len() + 1, "{m}");
+    let last = &left[OF_BARS.len()];
+    assert_eq!(
+        (&last["path"], &last["part"]),
+        (&json!("model.ifc"), &json!("rebar"))
+    );
     let code = left[0]["code"].as_str().unwrap();
     assert!(
         ["util-over", "detailing-violation"].contains(&code),

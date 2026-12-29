@@ -4,6 +4,7 @@
 
 mod cases;
 mod derive;
+mod designed;
 mod down;
 mod drawn;
 mod facings;
@@ -26,6 +27,7 @@ use sikkatu_model::{Arch, GridAxis, Level};
 
 pub use cases::{build as build_loads, thing_name, thing_word, LoadsReport, NoLoads};
 pub use derive::{derive, derive_grown, frame_concrete, FixedOn, Refused, Report, Under, ZoneOf};
+pub use designed::designed;
 pub use down::{way_down, Pass, WayDown};
 pub use drawn::{results_file, RunOf};
 pub use facings::facing_floors;

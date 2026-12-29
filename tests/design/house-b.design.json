@@ -1,10 +1,10 @@
 {
   "format": "sikkatu-design",
   "version": 1,
-  "chooser": 6,
+  "chooser": 7,
   "analysis": "solve-eaaaffa64563",
   "scheme_hash": "4ee1e786240cbd2dec5b648fb5c39198180bb1ce7f4cc78a5ab11ac76f5d80a2",
-  "rules_hash": "42e543f9d757ef43dc9a79169f182845de28106d3f29228e7ef1e9f20bd2964a",
+  "rules_hash": "6dc7a7701865a152c763dc87ea0b57c1e3db300dc9ecb0cbfdb618ac01929f04",
   "steel": {
     "grade": "SD40",
     "class": "A400",
@@ -22,24 +22,24 @@
     }
   },
   "summary": {
-    "kg": 5907,
+    "kg": 5914,
     "columns_kg": 791,
     "beams_kg": 1103,
-    "slabs_kg": 4012,
+    "slabs_kg": 4019,
     "caps_kg": 0,
     "hours": 126,
     "by_diameter": [
       {
         "d_mm": 10,
         "ties": false,
-        "m": 2125,
-        "kg": 1310
+        "m": 2129,
+        "kg": 1313
       },
       {
         "d_mm": 12,
         "ties": false,
-        "m": 3965,
-        "kg": 3520
+        "m": 3971,
+        "kg": 3525
       },
       {
         "d_mm": 16,
@@ -496,7 +496,7 @@
       "over_mm": 50,
       "under_mm": 25,
       "beside_mm": 25,
-      "row_mm": 120,
+      "row_mm": 125,
       "spans": [
         {
           "id": "bem-11",
@@ -618,7 +618,7 @@
       "over_mm": 50,
       "under_mm": 25,
       "beside_mm": 25,
-      "row_mm": 120,
+      "row_mm": 125,
       "spans": [
         {
           "id": "bem-13",
@@ -751,7 +751,7 @@
       "over_mm": 50,
       "under_mm": 25,
       "beside_mm": 25,
-      "row_mm": 120,
+      "row_mm": 125,
       "spans": [
         {
           "id": "bem-15",
@@ -920,7 +920,7 @@
       "over_mm": 50,
       "under_mm": 25,
       "beside_mm": 25,
-      "row_mm": 120,
+      "row_mm": 125,
       "spans": [
         {
           "id": "bem-18",
@@ -1034,7 +1034,7 @@
       "over_mm": 25,
       "under_mm": 25,
       "beside_mm": 25,
-      "row_mm": 120,
+      "row_mm": 125,
       "spans": [
         {
           "id": "bem-1",
@@ -1195,7 +1195,7 @@
       "over_mm": 25,
       "under_mm": 25,
       "beside_mm": 25,
-      "row_mm": 120,
+      "row_mm": 125,
       "spans": [
         {
           "id": "bem-4",
@@ -1356,7 +1356,7 @@
       "over_mm": 25,
       "under_mm": 25,
       "beside_mm": 25,
-      "row_mm": 120,
+      "row_mm": 125,
       "spans": [
         {
           "id": "bem-7",
@@ -1470,7 +1470,7 @@
       "over_mm": 25,
       "under_mm": 25,
       "beside_mm": 25,
-      "row_mm": 120,
+      "row_mm": 125,
       "spans": [
         {
           "id": "bem-9",
@@ -3152,7 +3152,7 @@
           }
         }
       ],
-      "kg": 1172
+      "kg": 1174
     },
     {
       "raft": true,
@@ -3231,7 +3231,7 @@
           }
         }
       ],
-      "kg": 2702
+      "kg": 2707
     }
   ],
   "flights": [

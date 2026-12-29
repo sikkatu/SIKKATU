@@ -154,9 +154,25 @@ impl<'p> Bill<'p> {
         poured && self.project.structure.footings.is_empty()
     }
 
-    /// Whether there are parapets round terraces: the design has no bars for these yet.
-    pub fn parapets(&self) -> bool {
-        self.cast.bodies.iter().any(|b| b.sort == Sort::Parapet)
+    /// The mark of every element that has one, as the drawings and the schedules have it (PR 5.6):
+    /// parts that are built alike have the same.
+    pub fn marks(&self) -> BTreeMap<String, String> {
+        let mut out = BTreeMap::new();
+        for k in &self.kinds {
+            let Some(n) = k.mark.filter(|_| k.sort != Sort::Ground) else {
+                continue;
+            };
+            let name = words::mark(k.sort.key(), n);
+            out.extend(k.ids().map(|id| (id.to_string(), name.clone())));
+        }
+        let piles = self.bars.iter().flat_map(|b| &b.design.piles);
+        out.extend(piles.map(|q| (q.id.to_string(), words::mark("pile", q.mark))));
+        out
+    }
+
+    /// How thick the floor on the ground is, mm.
+    pub fn ground_mm(&self) -> i64 {
+        self.ground_mm.round() as i64
     }
 
     /// The schedules of a release.
@@ -245,10 +261,6 @@ impl<'p> Bill<'p> {
         for c in self.bars.map(|b| b.chairs(p)).unwrap_or_default() {
             let of = format!("{}, {}", c.sizes(), metres(c.length_mm));
             put("chairs", of, "pieces", Cell::whole(c.n), Cell::None);
-        }
-        if self.bars.is_some() && self.parapets() {
-            let none = words::words().word("notes", "not_chosen");
-            put("parapet_bars", none, "kg", Cell::None, Cell::None);
         }
         // Walls that are of the same and as thick, whatever type they are of.
         let mut walls: Vec<(&str, String, i64, f64)> = Vec::new();
@@ -487,6 +499,22 @@ fn measures(b: &Bill) -> BTreeMap<String, Vec<Measure>> {
         put(
             s.id.as_str(),
             &slab(area, area - left, m(s.thickness_mm.0), s.id.as_str()),
+        );
+    }
+    // The floor on the ground is an element of the file, not of the model (PR 5.6).
+    if let Some(f) = sikkatu_model::extent::ground_floor(p, b.ground_mm()) {
+        let ring = |r: &[(i64, i64)]| {
+            let points = r.iter().map(|(x, y)| sikkatu_geom::Pt::new(*x, *y));
+            sikkatu_geom::Poly::new(points.collect()).area() as f64 / M2
+        };
+        let parts = f.parts.iter();
+        let area: f64 = parts
+            .map(|(o, h, _)| ring(o) - h.iter().map(|h| ring(h)).sum::<f64>())
+            .sum();
+        let id = f.level.as_str();
+        put(
+            &format!("{id}/ground"),
+            &slab(area, 0.0, m(b.ground_mm()), id),
         );
     }
     for f in &st.footings {

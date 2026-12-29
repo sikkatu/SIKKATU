@@ -17,7 +17,10 @@
 //! ends that are joined in the model are joined in the file.
 //! True north and, for a plot with a place on the map, the conversion to UTM go with the
 //! project. The quantities of the elements (`Qto_...`, PR 5.5) are those of the schedules, given
-//! with [`IfcOptions`]. Bars arrive with PR 5.6; the analysis model is not written.
+//! with [`IfcOptions`]; the marks of the drawings are the tags of the elements. So are given the
+//! bars of the design (PR 5.6): each is a part of the element it lies in, those cut and bent alike
+//! have one type. The floor on the ground they lie in is a slab of its own. The analysis model is
+//! not written.
 //!
 //! [`expected`] and [`read_census`] count products per class and their `GlobalId`s,
 //! the model's and the file's: the release check `ifc-roundtrip-mismatch` holds one
@@ -28,6 +31,8 @@ pub mod ifc_map;
 pub mod mep;
 mod writer;
 
-pub use census::{census_of, expected, expected_with, mismatch_issue, read_census, Census};
+pub use census::{
+    census_of, expected, expected_with, mismatch_issue, read_back, read_census, Census, Measured,
+};
 pub use ifc_map::{guid, planned, planned_with, Planned};
-pub use writer::{build, export, schema, IfcError, IfcOptions, Quantity, QuantityOf, Rebar};
+pub use writer::{build, export, schema, Bars, IfcError, IfcOptions, Quantity, QuantityOf, Rebar};

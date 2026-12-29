@@ -11,13 +11,16 @@
 //! planes of a roof) and the spatial structure get keys of their own words.
 
 use sikkatu_model::facade::{skins, Skin};
-use sikkatu_model::rafters::{Made, PartKind, RoofFrame};
+use sikkatu_model::rafters::{Made, PartKind};
 use sikkatu_model::things::{places, Placed};
 use sikkatu_model::walls::LayerOf;
 use sikkatu_model::{
-    BeamKind, FootingKind, GridAxis, GridDir, Level, OpeningKind, OpeningMaterial, Operation,
-    Project, RoofKind, RoomKind, SlabKind, StairKind, ThingKind, Wall,
+    BeamKind, FootingKind, GridAxis, GridDir, Level, LvlId, OpeningKind, OpeningMaterial,
+    Operation, Project, RoofKind, RoomKind, SlabKind, StairKind, ThingKind, Wall,
 };
+
+use crate::writer::bars::{bar_id, going};
+use crate::writer::IfcOptions;
 
 pub const IFCSITE: &str = "IFCSITE";
 pub const IFCBUILDING: &str = "IFCBUILDING";
@@ -37,6 +40,7 @@ pub const IFCBEAM: &str = "IFCBEAM";
 pub const IFCMEMBER: &str = "IFCMEMBER";
 pub const IFCFOOTING: &str = "IFCFOOTING";
 pub const IFCPILE: &str = "IFCPILE";
+pub const IFCREINFORCINGBAR: &str = "IFCREINFORCINGBAR";
 pub const IFCTANK: &str = "IFCTANK";
 pub const IFCSANITARYTERMINAL: &str = "IFCSANITARYTERMINAL";
 pub const IFCFURNITURE: &str = "IFCFURNITURE";
@@ -140,11 +144,12 @@ pub fn by_number<T>(items: &[T], id: impl Fn(&T) -> &str) -> Vec<&T> {
 
 /// Every product of the file of `p`, in the order the writer writes them.
 pub fn planned(p: &Project) -> Vec<Planned> {
-    planned_with(p, None)
+    planned_with(p, &IfcOptions::default())
 }
 
-/// The same with the members of the frame of its roof (PR 5.7).
-pub fn planned_with(p: &Project, rafters: Option<&RoofFrame>) -> Vec<Planned> {
+/// The same with what `options` add: the members of the frame of its roof (PR 5.7), the floor on
+/// the ground and the bars (PR 5.6).
+pub fn planned_with(p: &Project, options: &IfcOptions) -> Vec<Planned> {
     let u = p.meta.uuid.as_str();
     let element = |class, id: &str| Planned {
         class,
@@ -185,7 +190,7 @@ pub fn planned_with(p: &Project, rafters: Option<&RoofFrame>) -> Vec<Planned> {
             out.push(part(IFCSLAB, &[r.id.as_str(), "plane", &i.to_string()]));
         }
     }
-    if let Some(f) = rafters {
+    if let Some(f) = &options.rafters {
         for (what, n) in [("member", f.members.len()), ("brace", f.braces.len())] {
             for i in 1..=n {
                 let key = [f.roof.as_str(), what, &i.to_string()];
@@ -207,6 +212,18 @@ pub fn planned_with(p: &Project, rafters: Option<&RoofFrame>) -> Vec<Planned> {
     }
     for x in by_number(&p.structure.piles, |x| x.id.as_str()) {
         out.push(element(IFCPILE, x.id.as_str()));
+    }
+    if options.ground_mm > 0 {
+        if let Some(f) = sikkatu_model::extent::ground_floor(p, options.ground_mm) {
+            let [level, own] = ground_key(&f.level);
+            out.push(part(IFCSLAB, &[&level, &own]));
+        }
+    }
+    if let Some(bars) = &options.bars {
+        for (s, _) in going(options.rebar, bars) {
+            let ids = (0..s.places_mm.len()).map(|i| bar_id(s, i));
+            out.extend(ids.map(|id| part(IFCREINFORCINGBAR, &[&id])));
+        }
     }
     for x in placed(p) {
         out.push(element(thing_class(x.thing.kind).0, x.thing.id.as_str()));
@@ -284,10 +301,15 @@ pub fn fill_class(kind: OpeningKind) -> &'static str {
     }
 }
 
-/// `SOLIDWALL` for an outer or a load-bearing wall, `PARTITIONING` for the rest. `SHEAR`
-/// waits for walls that carry lateral load, which the frame of v1 does not have.
-pub fn wall_type(w: &Wall) -> &'static str {
-    if w.external || w.load_bearing {
+/// The wall round a terrace.
+pub const PARAPET: &str = "PARAPET";
+
+/// `PARAPET` round a terrace, `SOLIDWALL` for an outer or a load-bearing wall, `PARTITIONING` for
+/// the rest. `SHEAR` waits for walls that carry lateral load, which the frame of v1 does not have.
+pub fn wall_type(p: &Project, w: &Wall) -> &'static str {
+    if sikkatu_model::terrace::parapet_of(p, w).is_some() {
+        PARAPET
+    } else if w.external || w.load_bearing {
         "SOLIDWALL"
     } else {
         "PARTITIONING"
@@ -302,9 +324,23 @@ pub fn covering_key(s: &Skin) -> Option<[String; 3]> {
     Some([s.wall.id.to_string(), "layer".into(), n])
 }
 
+/// The words the `GlobalId` of the floor on the ground is made of, and its id in the file: that of
+/// its storey with one word more (PR 5.6).
+pub fn ground_key(level: &LvlId) -> [String; 2] {
+    [level.to_string(), "ground".to_string()]
+}
+
+pub fn ground_id(level: &LvlId) -> String {
+    ground_key(level).join("/")
+}
+
 /// The set of quantities IFC has for the element `id` (PR 5.5): `wal-3`, of a layer in front of it
-/// `wal-3/1`. A stair has none there, and gets one of ours.
+/// `wal-3/1`, of the floor on the ground `lvl-1/ground`. A stair has none there, and gets one of
+/// ours.
 pub fn quantity_set(p: &Project, id: &str) -> Option<&'static str> {
+    if id.ends_with("/ground") {
+        return Some("Qto_SlabBaseQuantities");
+    }
     if id.contains('/') {
         return Some("Qto_CoveringBaseQuantities");
     }

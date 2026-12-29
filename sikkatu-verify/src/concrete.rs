@@ -38,6 +38,11 @@ pub(crate) enum Block {
     },
 }
 
+/// The two ends of the axis of a wall, mm.
+pub(crate) fn points_of(w: &Wall) -> [P2; 2] {
+    [&w.a, &w.b].map(|q| [q.0 .0 as f64, q.1 .0 as f64])
+}
+
 /// All of it.
 pub struct Concrete {
     blocks: Vec<Block>,
@@ -385,7 +390,6 @@ impl Concrete {
         }
         // The parapets of terraces on roofs go from their slab up; at a corner each goes on to the
         // outer face of the other (PR 5.7).
-        let ends = |w: &Wall| [&w.a, &w.b].map(|q| [q.0 .0 as f64, q.1 .0 as f64]);
         let guards = p.arch.walls.iter().filter(|w| parapet_of(p, w).is_some());
         let guards: Vec<&Wall> = guards.collect();
         for w in &guards {
@@ -393,7 +397,7 @@ impl Concrete {
             let (Some(ty), Some(l)) = (ty, level(&w.level)) else {
                 continue;
             };
-            let [a, b] = ends(w);
+            let [a, b] = points_of(w);
             let on = [0, 1].map(|k| (a[k] + b[k]) / 2.0);
             let mut slabs = s.slabs.iter().filter(|q| q.level == w.level);
             let slab = slabs.find(|q| within(&points(&q.contour), on));
@@ -404,7 +408,7 @@ impl Concrete {
             // The terrace is on the left of the way from `a` to `b`.
             let left = if k == 0 { way } else { -way };
             let past = |q: P2| {
-                let other = |o: &&&Wall| o.id != w.id && ends(o).contains(&q);
+                let other = |o: &&&Wall| o.id != w.id && points_of(o).contains(&q);
                 f64::from(u8::from(guards.iter().any(|o| other(&o)))) * outside
             };
             let along = [a[k] - way * past(a), b[k] + way * past(b)];

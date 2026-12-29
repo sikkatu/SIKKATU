@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The bars of the samples lie in the concrete of their IFC (PR 5.3): whoever opens the model
-//! beside the list of bars finds none that sticks out of a part. The check `bars` knows the
-//! concrete by a reckoning of its own; here it is read back from the file.
+//! The bars of the samples in their IFC (PR 5.6): every one of the list is there, where the list
+//! has it, with all that is said of it; and all of them lie in the concrete of the same file: whoever
+//! opens the model finds none that sticks out of a part. The check `bars` knows the concrete by a
+//! reckoning of its own; here it is read back from the file, and so are the bars.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
-use ifc::{Entity, Model, Value};
-use sikkatu_ifc::{export, IfcOptions};
-use sikkatu_model::rebar::Rebar;
-use sikkatu_model::{from_json_str, FootingKind, Project};
+use ifc::{Entity, EntityId, Model, Value};
+use sikkatu_ifc::{expected_with, export, guid, read_census, Bars, IfcOptions, Rebar as Which};
+use sikkatu_model::design::Design;
+use sikkatu_model::rebar::{BarShape, Rebar};
+use sikkatu_model::{from_json_str, Project};
 
 type P3 = [f64; 3];
 
@@ -228,47 +231,301 @@ fn concrete(m: &Model) -> Vec<Swept> {
     out
 }
 
+/// A sample with its bars.
+fn house(name: &str) -> (Project, Rebar, IfcOptions) {
+    let p: Project = sample(&format!("fixtures/{name}/project.json"), |t| {
+        from_json_str(t).unwrap()
+    });
+    let list: Rebar = sample(&format!("design/{name}.rebar.json"), |t| {
+        serde_json::from_str(t).unwrap()
+    });
+    let design: Design = sample(&format!("design/{name}.design.json"), |t| {
+        serde_json::from_str(t).unwrap()
+    });
+    let steel = &design.steel;
+    let options = IfcOptions {
+        bars: Some(Bars {
+            list: list.clone(),
+            steel: [
+                [steel.grade.clone(), steel.class.clone()],
+                [steel.ties.grade.clone(), steel.ties.class.clone()],
+            ],
+            records: list
+                .positions
+                .iter()
+                .map(|q| format!("BF2D@p{}", q.pos))
+                .collect(),
+        }),
+        ground_mm: 120,
+        ..IfcOptions::default()
+    };
+    (p, list, options)
+}
+
+/// A bar of a file: its name, its product, and the points of its middle in the house.
+struct Read<'m> {
+    name: &'m str,
+    id: EntityId,
+    product: &'m Entity,
+    middle: Vec<P3>,
+    radius: f64,
+}
+
+fn read(m: &Model) -> Vec<Read<'_>> {
+    let f = File(m);
+    let of = |(id, e): (EntityId, &'_ Entity)| -> Option<Read<'_>> {
+        let product = m.get(id).filter(|_| &*e.type_name == "IFCREINFORCINGBAR")?;
+        let place = f.placed(f.at(product.attribute(5)));
+        let rep = f.all(f.at(product.attribute(6))?.attribute(2))[0];
+        assert_eq!(rep.text(2), Some("MappedRepresentation"));
+        let item = f.all(rep.attribute(3))[0];
+        let shared = f.at(f.at(item.attribute(0))?.attribute(1))?;
+        assert_eq!(shared.text(2), Some("AdvancedSweptSolid"));
+        let solid = f.all(shared.attribute(3))[0];
+        let line = f.at(solid.attribute(0))?;
+        let points = match &*line.type_name {
+            "IFCPOLYLINE" => {
+                let Some(Value::List(l)) = line.attribute(0) else {
+                    panic!()
+                };
+                l.iter().filter_map(|q| f.point(Some(q))).collect()
+            }
+            "IFCINDEXEDPOLYCURVE" => {
+                let list = f.at(line.attribute(0))?;
+                let Some(Value::List(l)) = list.attribute(0) else {
+                    panic!()
+                };
+                let of = |q: &Value| -> P3 {
+                    let Value::List(q) = q else { panic!() };
+                    [0, 1, 2].map(|k| q[k].as_f64().unwrap())
+                };
+                l.iter().map(of).collect::<Vec<P3>>()
+            }
+            other => panic!("{other}"),
+        };
+        Some(Read {
+            name: product.text(2)?,
+            id,
+            product,
+            middle: points.into_iter().map(|q| place.out(q)).collect(),
+            radius: solid.attribute(1)?.as_f64()?,
+        })
+    };
+    m.iter().filter_map(of).collect()
+}
+
+fn far(a: P3, b: P3) -> f64 {
+    dot(sub(a, b), sub(a, b)).sqrt()
+}
+
+/// Every bar of the list is in the file: under its name, by the `GlobalId` of that, with its number
+/// in `Tag`, from where to where the list has it. It is a part of its element and is placed against
+/// that. Its thickness, length, shape and record are those of its type, one for each position, and
+/// its own are empty: IFC4 has given them away.
+#[test]
+fn rebar_in_the_file_is_that_of_the_list() {
+    for name in ["house-a", "house-b"] {
+        let (p, list, options) = house(name);
+        let bytes = export(&p, &options).unwrap();
+        assert_eq!(bytes, export(&p, &options).unwrap(), "{name}: twice");
+        let found = read_census(&bytes).unwrap();
+        assert_eq!(found, expected_with(&p, &options), "{name}");
+        let count = |class: &str| found.products.get(class).copied().unwrap_or(0);
+        assert_eq!(count("IFCREINFORCINGBAR"), list.summary.bars, "{name}");
+        let m = ifc::from_step_bytes(&bytes).unwrap();
+        let all: BTreeMap<&str, Read> = read(&m).into_iter().map(|b| (b.name, b)).collect();
+        assert_eq!(
+            all.len() as u64,
+            list.summary.bars,
+            "{name}: every name once"
+        );
+        // The wholes of the parts, and the types.
+        let mut wholes: BTreeMap<EntityId, &Entity> = BTreeMap::new();
+        let mut types: BTreeMap<EntityId, &Entity> = BTreeMap::new();
+        for (_, e) in m.iter() {
+            let (one, many, into) = match &*e.type_name {
+                "IFCRELAGGREGATES" => (4, 5, &mut wholes),
+                "IFCRELDEFINESBYTYPE" => (5, 4, &mut types),
+                _ => continue,
+            };
+            let one = m.get(e.reference(one).unwrap()).unwrap();
+            let ids = e.attribute(many).and_then(Value::as_list).unwrap();
+            into.extend(ids.iter().filter_map(Value::as_ref_id).map(|id| (id, one)));
+        }
+        let uuid = p.meta.uuid.as_str();
+        for s in &list.sets {
+            let q = list.position(s.pos).unwrap();
+            for i in 0..s.places_mm.len() {
+                let id = format!("{}.b{}", s.part(), s.first() as usize + i);
+                let bar = &all[id.as_str()];
+                let e = bar.product;
+                assert_eq!(e.text(0), Some(guid(uuid, &[&id]).as_str()), "{id}");
+                assert_eq!(e.text(7), Some(s.pos.to_string().as_str()), "{id}");
+                for k in [8, 9, 10, 11, 13] {
+                    assert!(matches!(e.attribute(k), Some(Value::Null)), "{id} {k}");
+                }
+                let axis = s.axis(q, i);
+                let ends = [bar.middle[0], bar.middle[bar.middle.len() - 1]];
+                assert!(far(ends[0], axis[0]) < 0.02, "{id}: {ends:?} {axis:?}");
+                assert!(
+                    far(ends[1], axis[axis.len() - 1]) < 0.02,
+                    "{id}: {ends:?} {axis:?}"
+                );
+                assert_eq!(bar.radius, q.d_mm as f64 / 2.0, "{id}");
+                // Its host by its id, and the placement that is against that of the host.
+                let host = wholes[&bar.id];
+                let part = s.part();
+                let same = host.text(2) == Some(part);
+                assert!(same, "{id} in {:?}", host.text(2));
+                let place = m.get(e.reference(5).unwrap()).unwrap();
+                assert_eq!(place.reference(0), host.reference(5), "{id}");
+                assert_eq!(types[&bar.id].text(2), Some(s.pos.to_string().as_str()));
+            }
+        }
+        let own: BTreeMap<&str, &Entity> = (types.values().copied())
+            .filter(|t| &*t.type_name == "IFCREINFORCINGBARTYPE")
+            .map(|t| (t.text(2).unwrap(), t))
+            .collect();
+        assert_eq!(own.len(), list.positions.len(), "{name}");
+        for q in &list.positions {
+            let t = own[q.pos.to_string().as_str()];
+            assert_eq!(t.number(10), Some(q.d_mm as f64));
+            assert_eq!(t.number(12), Some(q.length_mm as f64));
+            let kind = if q.ties { "LIGATURE" } else { "MAIN" };
+            assert!(matches!(t.attribute(9), Some(Value::Enum(k)) if &**k == kind));
+            let code = serde_json::to_value(q.shape).unwrap();
+            assert_eq!(t.text(14), code.as_str());
+            let sizes = t.attribute(15).and_then(Value::as_list).unwrap();
+            let sizes = sizes
+                .iter()
+                .map(|v| v.unwrap_typed().as_f64().unwrap() as i64);
+            assert_eq!(sizes.collect::<Vec<i64>>(), q.sides_mm);
+        }
+        // A stirrup is bent round, and its corners are arcs.
+        let ring = list.positions.iter().find(|q| q.shape == BarShape::Ring);
+        let ring = ring.unwrap();
+        let set = list.sets.iter().find(|s| s.pos == ring.pos).unwrap();
+        let bar = &all[format!("{}.b{}", set.part(), set.first()).as_str()];
+        let r = (ring.mandrel_mm.unwrap().0 + ring.d_mm as f64) / 2.0;
+        let corner = set.axis(ring, 0)[3];
+        let near = bar
+            .middle
+            .iter()
+            .map(|q| far(*q, corner))
+            .fold(f64::MAX, f64::min);
+        assert!((near - (2f64.sqrt() - 1.0) * r).abs() < 0.02, "{near} {r}");
+    }
+}
+
+/// Neither the schema nor the rules of its geometry have anything against the file with its bars.
+#[test]
+fn rebar_passes_the_validation_of_the_schema() {
+    use ifc::validate::Severity::{Error, EvaluationError};
+    for name in ["house-a", "house-b"] {
+        let (p, _, options) = house(name);
+        let m = ifc::from_step_bytes(&export(&p, &options).unwrap()).unwrap();
+        let report = ifc::validate::validate(&m, sikkatu_ifc::schema());
+        let bad = |s| matches!(s, Error | EvaluationError);
+        let schema = report.findings().iter().filter(|f| bad(f.severity));
+        let schema = schema.map(|f| format!("{}: {}", f.rule, f.message));
+        let geometry = ifc::geometry::rules::validate_model(&m);
+        let geometry = geometry.iter();
+        let geometry = geometry.map(|v| format!("{} {}: {}", v.type_name, v.rule, v.detail));
+        let all: Vec<String> = schema.chain(geometry).take(20).collect();
+        assert!(all.is_empty(), "{name}: {all:#?}");
+    }
+}
+
+/// `main` leaves the stirrups out, and `none` all the bars; the rest of the file stays.
+#[test]
+fn rebar_as_much_of_it_as_is_asked_for() {
+    let (p, list, options) = house("house-a");
+    let ties = |own: bool| -> u64 {
+        let sets = list.sets.iter();
+        let of = sets.filter(|s| list.position(s.pos).is_some_and(|q| q.ties == own));
+        of.map(|s| s.places_mm.len() as u64).sum()
+    };
+    assert!(ties(true) > 500 && ties(false) > 500);
+    let of = |rebar: Which| {
+        let options = IfcOptions {
+            rebar,
+            ..options.clone()
+        };
+        let bytes = export(&p, &options).unwrap();
+        let found = read_census(&bytes).unwrap();
+        assert_eq!(found, expected_with(&p, &options));
+        found.products
+    };
+    let (full, main, none) = (of(Which::Full), of(Which::Main), of(Which::None));
+    assert_eq!(full["IFCREINFORCINGBAR"], ties(true) + ties(false));
+    assert_eq!(main["IFCREINFORCINGBAR"], ties(false));
+    assert_eq!(none.get("IFCREINFORCINGBAR"), None);
+    let rest = |mut all: BTreeMap<String, u64>| {
+        all.remove("IFCREINFORCINGBAR");
+        all
+    };
+    assert_eq!(rest(full), none);
+    assert_eq!(rest(main), none);
+}
+
+/// The marks of the drawings are the tags of the elements, and a void has none.
+#[test]
+fn the_marks_are_the_tags_of_the_elements() {
+    let (p, _, mut options) = house("house-a");
+    options.bars = None;
+    let own = p.arch.openings[0].id.to_string();
+    let marks = [("col-1", "C1"), ("bem-2", "B7"), (own.as_str(), "D1")];
+    options.marks = marks.map(|(a, b)| (a.to_string(), b.to_string())).into();
+    let m = ifc::from_step_bytes(&export(&p, &options).unwrap()).unwrap();
+    let of = |class: &str, name: &str| {
+        let mut all = m.iter().filter(|(_, e)| &*e.type_name == class);
+        let e = all.find(|(_, e)| e.text(2) == Some(name)).unwrap().1;
+        e.text(7).map(str::to_string)
+    };
+    assert_eq!(of("IFCCOLUMN", "col-1").as_deref(), Some("C1"));
+    assert_eq!(of("IFCBEAM", "bem-2").as_deref(), Some("B7"));
+    assert_eq!(of("IFCCOLUMN", "col-2"), None);
+    assert_eq!(of("IFCOPENINGELEMENT", &own), None);
+}
+
 #[test]
 fn the_bars_lie_in_the_concrete_of_the_file() {
     for name in ["house-a", "house-b"] {
-        let p: Project = sample(&format!("fixtures/{name}/project.json"), |t| {
-            from_json_str(t).unwrap()
-        });
-        let bars: Rebar = sample(&format!("design/{name}.rebar.json"), |t| {
-            serde_json::from_str(t).unwrap()
-        });
-        let bytes = export(&p, &IfcOptions::default()).unwrap();
+        let (p, list, options) = house(name);
+        let bytes = export(&p, &options).unwrap();
         let m = ifc::from_step_bytes(&bytes).unwrap();
         let solids = concrete(&m);
-        // The floor on the ground of a house without a raft is not in the file yet: its bars
-        // come with it (PR 5.6).
-        let footings = p.structure.footings.iter();
-        let raft = footings.clone().any(|f| f.kind == FootingKind::Raft);
-        let floor = |q: P3| !raft && (-120.0..=0.0).contains(&q[2]);
         let mut out: Vec<String> = Vec::new();
-        let mut seen = 0;
-        for s in bars.sets.iter().filter(|s| !s.part().starts_with("lvl")) {
-            let position = bars.position(s.pos).unwrap();
-            for i in 0..s.places_mm.len() {
-                let axis = s.axis(position, i);
-                let points = axis.windows(2).flat_map(|w| {
-                    let long = dot(sub(w[1], w[0]), sub(w[1], w[0])).sqrt();
-                    let n = (long / 20.0).ceil().max(1.0) as u32;
-                    let (a, v) = (w[0], sub(w[1], w[0]));
-                    let on = move |i: u32| {
-                        let t = f64::from(i) / f64::from(n);
-                        [0, 1, 2].map(|k| a[k] + v[k] * t)
-                    };
-                    (0..=n).map(on)
-                });
-                seen += 1;
-                let bare = |q: &P3| !floor(*q) && !solids.iter().any(|s| s.has(*q));
-                if let Some(q) = points.into_iter().find(bare) {
-                    out.push(format!("{}.b{} {q:?}", s.part(), s.first() + i as u32));
-                }
+        let mut parts: BTreeSet<&str> = BTreeSet::new();
+        let bars = read(&m);
+        assert_eq!(bars.len() as u64, list.summary.bars, "{name}");
+        for bar in &bars {
+            parts.insert(bar.name.split('-').next().unwrap());
+            let points = bar.middle.windows(2).flat_map(|w| {
+                let n = (far(w[0], w[1]) / 20.0).ceil().max(1.0) as u32;
+                let (a, v) = (w[0], sub(w[1], w[0]));
+                let on = move |i: u32| {
+                    let t = f64::from(i) / f64::from(n);
+                    [0, 1, 2].map(|k| a[k] + v[k] * t)
+                };
+                (0..=n).map(on)
+            });
+            let bare = |q: &P3| !solids.iter().any(|s| s.has(*q));
+            if let Some(q) = points.into_iter().find(bare) {
+                out.push(format!("{} {q:?}", bar.name));
             }
         }
-        assert!(seen > 2000, "{name}: {seen} bars");
-        assert!(out.is_empty(), "{name}: {} of {seen}: {out:#?}", out.len());
+        // Those of the floor on the ground are among them, where there is one.
+        assert_eq!(
+            parts.contains("lvl"),
+            name == "house-a",
+            "{name}: {parts:?}"
+        );
+        assert!(
+            out.is_empty(),
+            "{name}: {} of {}: {out:#?}",
+            out.len(),
+            bars.len()
+        );
     }
 }

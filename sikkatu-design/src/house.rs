@@ -89,10 +89,30 @@ pub struct House<'a> {
     flights: Vec<Option<[f64; 2]>>,
     /// The columns by their nodes.
     at: BTreeMap<(&'a GrdId, &'a GrdId), usize>,
+    /// The columns that the two ends of each beam go into from beside, and how far beside its axis
+    /// they are ([`House::beside_columns`]).
+    aside: Vec<[Option<(usize, f64)>; 2]>,
+}
+
+/// How the top bars of a higher beam end where a line goes straight on into it (PR 5.6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ends {
+    /// Over those of the line, where the step is high enough for that.
+    Over,
+    /// About them, wherever the beam is wide enough.
+    About,
+    /// As they come: they find their places where they are laid, or they do not.
+    Any,
+}
+
+impl Ends {
+    /// The best first.
+    pub const ALL: [Ends; 3] = [Ends::Over, Ends::About, Ends::Any];
 }
 
 /// The bars of the house.
 pub struct Chosen {
+    pub ends: Ends,
     pub set: Vec<i64>,
     pub tie: TieBar,
     pub columns: Vec<Held>,
@@ -114,13 +134,26 @@ const SPACER: f64 = 5.0;
 /// in kilograms of steel: more than any bars that do.
 const MOVED: f64 = 100.0;
 
+/// How the bars of a line keep off those of the others.
+#[derive(Clone, Copy)]
+struct Beside {
+    /// How much concrete there is beside its stirrups, mm.
+    mm: f64,
+    /// How thick its top bars may be with their ribs.
+    thickest: f64,
+    /// Whether these go inside of those of a higher beam behind an end of the line.
+    inside: bool,
+    /// How much higher they lie than those of a lower beam behind its first and its last support.
+    deep: [f64; 2],
+}
+
 /// How much room the thickest bar takes with its ribs, in steps the spacers come in, mm.
 fn passes(d: i64) -> f64 {
     (d as f64 * practice().spacer_mm.ribs / SPACER).ceil() * SPACER
 }
 
 /// The class of a concrete of the project the package has.
-fn concrete_of<'a>(
+pub(crate) fn concrete_of<'a>(
     p: &'a Project,
     norms: &dyn NormPackage,
     id: &sikkatu_model::MatId,
@@ -321,7 +354,9 @@ impl<'a> House<'a> {
             studs: Vec::new(),
             flights: Vec::new(),
             at,
+            aside: Vec::new(),
         };
+        out.aside = out.beside_columns();
         out.lines = out.in_lines();
         out.studs = out.lines.iter().map(|l| out.studs_in(l)).collect();
         out.flights = out.flights_in();
@@ -426,10 +461,10 @@ impl<'a> House<'a> {
         out
     }
 
-    /// Whether a higher beam goes on in the line `l` beyond its first and its last support, with
-    /// the top bars of the line well inside of it: the beams under a terrace on a roof end so at
-    /// the higher ones of the storey beside it (PR 5.7).
-    pub fn behind(&self, l: usize) -> [bool; 2] {
+    /// The higher beam that goes on in the line `l` beyond its first support, and the one beyond its
+    /// last, with the top bars of the line well inside of it: the beams under a terrace on a roof
+    /// end so at the higher ones of the storey beside it (PR 5.7).
+    fn higher(&self, l: usize) -> [Option<usize>; 2] {
         /// Under the top bars there is so much of it at the least, mm.
         const DEEP: i64 = 60;
         let ids = &self.lines[l];
@@ -441,8 +476,157 @@ impl<'a> House<'a> {
                 let higher = o.top > b.top && low + DEEP < b.top - DEEP;
                 line && higher && o.ends[1 - end] == b.ends[end]
             };
-            self.beams.iter().any(on)
+            self.beams.iter().position(on)
         })
+    }
+
+    /// Whether there is one behind each of the two ends of a line.
+    pub fn behind(&self, l: usize) -> [bool; 2] {
+        self.higher(l).map(|b| b.is_some())
+    }
+
+    /// How far under the top of a line the beam behind each of its two ends goes down, mm.
+    pub fn deep_behind(&self, l: usize) -> [Option<f64>; 2] {
+        let top = self.beams[self.lines[l][0]].top as f64;
+        let deep = |i: usize| top - (self.beams[i].top as f64 - self.beams[i].h);
+        self.higher(l).map(|b| b.map(deep))
+    }
+
+    /// How much concrete each line has beside its stirrups. The corner bars pass inside those of
+    /// the columns, wherever the faces are.
+    fn besides(&self, tie: &TieBar, passes: f64, heights: &[[f64; 3]], ends: Ends) -> Vec<Beside> {
+        /// Of so many thicknesses of bars the best is chosen.
+        const ENOUGH: usize = 2;
+        /// The ends of stirrups cross between the bars in the corners of one no narrower, mm.
+        const HOOKS: f64 = 80.0;
+        let spacer = &practice().spacer_mm;
+        // Room for two bars that take so much.
+        let gap = self.norms.details().gap.top;
+        let fits = |b: &Beam, v: f64, thick: f64| b.b - 2.0 * (v + tie.d + thick) >= gap.max(thick);
+        // Past the outer bars of a column that an end of a beam goes into from beside.
+        let past = |b: &Beam, (c, off): (usize, f64), v: f64| {
+            let across = self.posts[c].1.sides[usize::from(b.along_x)];
+            let pair = |half: f64, off: f64| {
+                [
+                    [off - half, off - half + passes],
+                    [off + half - passes, off + half],
+                ]
+            };
+            let posts = pair(across / 2.0 - spacer.frame - tie.d, off);
+            let corners = pair(b.b / 2.0 - v - tie.d, 0.0);
+            corners
+                .iter()
+                .all(|p| posts.iter().all(|q| p[1] <= q[0] || q[1] <= p[0]))
+        };
+        let own = |l: &Vec<usize>| {
+            let near = match self.beams[l[0]].grade {
+                true => spacer.ground,
+                false => spacer.frame,
+            };
+            let of = l.iter().flat_map(|i| {
+                let b = &self.beams[*i];
+                let columns = b.nodes.iter().filter_map(|n| self.column_at(n));
+                columns.map(|c| {
+                    let across = self.posts[c].1.sides[usize::from(b.along_x)];
+                    spacer.frame + passes + spacer.between - (across - b.b) / 2.0
+                })
+            });
+            let had = of.fold(near, f64::max);
+            let clear = |v: &f64| {
+                l.iter().all(|i| {
+                    let mut near = self.aside[*i].iter().flatten();
+                    near.all(|c| past(&self.beams[*i], *c, *v))
+                })
+            };
+            let thin = self.shop.main[0] as f64;
+            let more = (0..).map(|n| had + SPACER * f64::from(n));
+            let mut more = more.take_while(|v| *v <= had || fits(&self.beams[l[0]], *v, thin));
+            Beside {
+                mm: more.find(clear).unwrap_or(had),
+                thickest: f64::INFINITY,
+                inside: false,
+                deep: [f64::INFINITY; 2],
+            }
+        };
+        let mut out: Vec<Beside> = self.lines.iter().map(own).collect();
+        if ends == Ends::Any {
+            return out;
+        }
+        // The bars of a higher beam turn down where those of a line go straight on into it (PR 5.6).
+        // They end over these; or those of the line lie inside of them, nearer to each other from
+        // one end of the line to the other, where the beam is wide enough for that. The higher lines
+        // first.
+        let first = |l: usize| &self.beams[self.lines[l][0]];
+        let level = |l: usize| first(l).top as f64 - heights[l][0];
+        let mut order: Vec<usize> = (0..out.len()).collect();
+        order.sort_by_key(|l| std::cmp::Reverse(first(*l).top));
+        let sizes = (0..).map(|n| passes - SPACER * f64::from(n));
+        let sizes: Vec<f64> = sizes.take_while(|v| *v > 0.0).collect();
+        for l in order {
+            let ends_of = self.higher(l).into_iter().enumerate();
+            let lines = ends_of.filter_map(|(end, b)| {
+                let b = b?;
+                let m = self.lines.iter().position(|m| m.contains(&b))?;
+                Some((m, 1 - end))
+            });
+            let lines: Vec<(usize, usize)> = lines.collect();
+            let steps = lines.iter().map(|(m, _)| level(*m) - level(l));
+            let Some(step) = steps.reduce(f64::min) else {
+                continue;
+            };
+            // Over: the thickest of the bars that have room, where there are some to choose from.
+            let over = |d: &&i64| Beams::leg(**d as f64) + self::passes(**d) <= step;
+            let over: Vec<i64> = self.shop.main.iter().filter(over).copied().collect();
+            let over = over.last().filter(|_| over.len() >= ENOUGH).copied();
+            // About: the thickest about two of the line that are not the thinnest, or else about
+            // these.
+            let wider = |m: usize| (first(m).b - first(l).b) / 2.0;
+            let had = lines.iter().map(|(m, _)| out[*m].mm - wider(*m));
+            let had = had.fold(f64::NEG_INFINITY, f64::max);
+            let inside = |thick: f64| (had + thick + spacer.between).max(out[l].mm);
+            let about = |least: i64| {
+                let least = self::passes(least);
+                sizes.iter().filter(|v| **v >= least).find_map(|thick| {
+                    let v = inside(*thick);
+                    let wide = first(l).b - 2.0 * (v + tie.d) >= HOOKS;
+                    let fit = |own: &&f64| wide && **own >= least && fits(first(l), v, **own);
+                    Some((*thick, *sizes.iter().find(fit)?))
+                })
+            };
+            let main = &self.shop.main;
+            let some = main[1.min(main.len() - 1)];
+            // A line wider than the others has its bars beside them as they are.
+            let past = lines.iter().map(|(m, _)| out[*m].mm - wider(*m));
+            let past = past.fold(f64::INFINITY, f64::min) - out[l].mm - spacer.between;
+            let past = sizes
+                .iter()
+                .find(|v| **v <= past && **v >= self::passes(some));
+            if let Some(own) = past.filter(|_| ends == Ends::About || over.is_none()) {
+                out[l].thickest = out[l].thickest.min(*own);
+                out[l].inside = true;
+                continue;
+            }
+            let about = about(some).or_else(|| about(main[0]));
+            match (over, about) {
+                (Some(d), about) if ends == Ends::Over || about.is_none() => {
+                    for (m, end) in lines {
+                        out[m].thickest = out[m].thickest.min(self::passes(d));
+                        out[m].deep[end] = step;
+                    }
+                }
+                (_, Some((thick, own))) => {
+                    let v = inside(thick);
+                    out[l].mm = v;
+                    out[l].inside = true;
+                    out[l].thickest = out[l].thickest.min(own);
+                    for (m, _) in lines {
+                        out[m].thickest = out[m].thickest.min(thick);
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
     }
 
     /// Whether the beam `b` ends in the side of the beam `o`: at its height, or under a terrace on
@@ -459,6 +643,35 @@ impl<'a> House<'a> {
 
     pub(crate) fn column_at(&self, n: &Node) -> Option<usize> {
         self.at.get(&(&n.x, &n.y)).copied()
+    }
+
+    /// The columns that beams go into without having them for supports: a beam that ends in the
+    /// side of another so near to a column that a part of its width is in that (PR 5.6).
+    fn beside_columns(&self) -> Vec<[Option<(usize, f64)>; 2]> {
+        let axis = |id: &GrdId| self.p.grid.iter().find(|g| &g.id == id);
+        let axis = |id: &GrdId| axis(id).map_or(f64::NAN, |g| g.pos_mm.0 as f64);
+        let columns = self.p.structure.columns.iter().zip(&self.posts);
+        // By the ways along a beam and across it: where each is and how wide.
+        let columns: Vec<_> = columns
+            .map(|(c, (_, post))| {
+                let at = [axis(&c.node.x), axis(&c.node.y)];
+                (at, post.sides, [c.bottom_z_mm.0, c.top_z_mm.0])
+            })
+            .collect();
+        let of = |b: &Beam, end: usize| {
+            let (k, low) = (usize::from(!b.along_x), b.top - b.h.round() as i64);
+            columns.iter().enumerate().find_map(|(i, (at, sides, z))| {
+                let along = (at[k] - b.ends[end] as f64).abs() < sides[k] / 2.0;
+                let off = at[1 - k] - b.across as f64;
+                let in_it = off.abs() < (sides[1 - k] + b.b) / 2.0 - 1.0;
+                (along && in_it && z[0] < low && low < z[1]).then_some((i, off))
+            })
+        };
+        let all = self.beams.iter().map(|b| {
+            let free = |end: &usize| self.column_at(b.nodes[*end]).is_none();
+            [0usize, 1].map(|end| Some(end).filter(free).and_then(|end| of(b, end)))
+        });
+        all.collect()
     }
 
     /// The line of the other direction whose bars are at an end of a beam.
@@ -540,9 +753,23 @@ impl<'a> House<'a> {
 
     /// The lines of the other direction whose bars the line `l` meets.
     fn meets(&self, l: usize) -> Vec<usize> {
+        self.crosses(l, |b, o| o.top == b.top)
+    }
+
+    /// The same of those whose tops are at another height, where the floor steps down (PR 5.6).
+    fn passes(&self, l: usize) -> Vec<usize> {
+        self.crosses(l, |b, o| {
+            let low = |b: &Beam| b.top - b.h.round() as i64;
+            o.top != b.top && low(o) < b.top && low(b) < o.top
+        })
+    }
+
+    /// The lines of the other direction one of whose beams crosses one of the line `l` and is as
+    /// `like` says beside it.
+    fn crosses(&self, l: usize, like: impl Fn(&Beam, &Beam) -> bool) -> Vec<usize> {
         let of = |i: &usize| &self.beams[*i];
         let cross = |b: &Beam, o: &Beam| {
-            let alike = (o.grade, o.top) == (b.grade, b.top) && o.along_x != b.along_x;
+            let alike = o.grade == b.grade && o.along_x != b.along_x && like(b, o);
             let there = (o.ends[0]..=o.ends[1]).contains(&b.across);
             alike && there && (b.ends[0]..=b.ends[1]).contains(&o.across)
         };
@@ -583,6 +810,9 @@ impl<'a> House<'a> {
             false => spacer.frame,
         };
         let meets: Vec<Vec<usize>> = (0..self.lines.len()).map(|l| self.meets(l)).collect();
+        // Where the floor steps down beams of other heights go across too, their undersides near.
+        let past: Vec<Vec<usize>> = (0..self.lines.len()).map(|l| self.passes(l)).collect();
+        let low = |l: usize| first(l).top as f64 - first(l).h;
         let steps = |from: f64, to: f64| {
             let all = (0..).map(move |i| from + SPACER * f64::from(i));
             all.take_while(move |v| *v <= to)
@@ -610,22 +840,26 @@ impl<'a> House<'a> {
                     return [over + self.lower(l, passes), along_y[l], 0.0];
                 }
                 // How much higher than this line has them those across it have their bars.
-                let higher = |m: usize| b.h - first(m).h + along_y[m] - near;
-                let free = |under: &f64| {
-                    let mut of = meets[l].iter().map(|m| higher(*m));
-                    of.all(|higher| clear(higher, under - near))
-                };
+                let higher = |m: &usize| low(*m) - low(l) + along_y[*m] - near;
+                let across = || meets[l].iter().chain(&past[l]).map(higher);
+                let free = |under: &f64| across().all(|higher| clear(higher, under - near));
                 let both = |under: &f64| free(under) && flown(l, *under);
-                let more = near + passes + 2.0 * SPACER + high(l);
-                if let Some(under) = steps(near, more).find(both).filter(|_| high(l) > 0.0) {
+                // Past the bars of two heights it is twice as far.
+                let twice = if past[l].is_empty() {
+                    0.0
+                } else {
+                    2.0 * passes
+                };
+                let most = near + passes + 2.0 * SPACER + twice;
+                let all = steps(near, most + high(l)).find(both);
+                if let Some(under) = all.filter(|_| high(l) > 0.0) {
                     return [over, under, 0.0];
                 }
-                let tried = || steps(near, near + passes + 2.0 * SPACER);
+                let tried = || steps(near, most);
                 // Between beams of three heights there may be no such place: the one farthest
                 // from their bars, and no thicker ones than pass there (`House::unders`).
                 let far = |under: f64| {
-                    let of = meets[l].iter().map(|m| higher(*m));
-                    of.fold(passes, |a, higher| a.min((higher - under + near).abs()))
+                    across().fold(passes, |a, higher| a.min((higher - under + near).abs()))
                 };
                 let farthest = || {
                     let more = |best: (f64, f64), u: f64| match far(u) > best.1 + 1e-6 {
@@ -654,19 +888,40 @@ impl<'a> House<'a> {
             });
             let least = (least / SPACER).ceil() * SPACER;
             let mut apart = vec![lower];
+            let mut behind: Vec<f64> = Vec::new();
             for m in &floor {
                 let level = |i: usize| first(i).h - out[i][1];
                 apart.extend(meets[*m].iter().map(|o| (level(*m) - level(*o)).abs()));
+                // Where the floor steps down a second row goes between the bars of the beams across
+                // it, that lie at another height, and, if it can, past those at the bottom of a
+                // higher beam that goes on in its line.
+                let faces = |i: usize| {
+                    let (b, [over, under, _]) = (first(i), out[i]);
+                    let (top, bar) = (b.top as f64, tie + passes / 2.0);
+                    [top - over - bar, top - b.h + under + bar]
+                };
+                let [high, low] = faces(*m);
+                let on = self.higher(*m).into_iter().flatten();
+                let on = on.filter_map(|b| self.lines.iter().position(|l| l.contains(&b)));
+                let rows = |z: f64| [high - z, z - low].into_iter().filter(|v| *v > 0.0);
+                let across = self.passes(*m).into_iter().flat_map(faces);
+                apart.extend(across.flat_map(rows));
+                behind.extend(on.flat_map(faces).flat_map(rows));
             }
             // As far from them as there is room for, no deeper than for one bar more.
             let near = |row: f64| {
-                let of = apart.iter().map(|v| (row - v).abs());
-                of.fold(passes, f64::min)
+                let of = |all: &[f64]| {
+                    let far = all.iter().map(|v| (row - v).abs());
+                    far.fold(passes, f64::min)
+                };
+                [of(&apart), of(&behind)]
             };
-            let tried = steps(least, least + passes + SPACER);
+            let tried = steps(least, least + 2.0 * passes);
             let best = tried.fold((least, near(least)), |best, row| {
-                match near(row) > best.1 + 1e-6 {
-                    true => (row, near(row)),
+                let [a, b] = near(row);
+                let better = a > best.1[0] + 1e-6 || (a > best.1[0] - 1e-6 && b > best.1[1] + 1e-6);
+                match better {
+                    true => (row, [a, b]),
                     false => best,
                 }
             });
@@ -721,7 +976,8 @@ impl<'a> House<'a> {
     }
 
     /// Which bars of `set` pass along the top of each line over the lower nets of the slabs: in
-    /// a thin slab a thick one would go through the bars that cross it there.
+    /// a thin slab a thick one would go through the bars that cross it there. Where the floor
+    /// steps down none is thicker than those that pass each other there.
     fn over_nets(
         &self,
         tie: &TieBar,
@@ -734,7 +990,10 @@ impl<'a> House<'a> {
             let room = self.over_net(l, &laid.slabs, nets) + TOUCH;
             // The bars between those in the corners lie as deep as these.
             let sits = self.sits(tie, set)[1];
-            let fits = |d: &&i64| line.over + tie.d + sits + ribs * **d as f64 <= room;
+            let fits = |d: &&i64| {
+                let over = line.over + tie.d + sits + ribs * **d as f64 <= room;
+                over && passes(**d) <= line.thickest
+            };
             set.iter().filter(fits).copied().collect()
         };
         lines.iter().enumerate().map(of).collect()
@@ -750,10 +1009,13 @@ impl<'a> House<'a> {
     /// it: beams of three heights may leave less room there than the thickest needs.
     fn unders(&self, tie: &TieBar, lines: &[Line], set: &[i64]) -> Vec<Vec<i64>> {
         let ribs = practice().spacer_mm.ribs;
-        let deep = |l: usize| self.beams[self.lines[l][0]].h - lines[l].under;
+        let low = |l: usize| {
+            let b = &self.beams[self.lines[l][0]];
+            b.top as f64 - b.h + lines[l].under
+        };
         let of = |l: usize| {
-            let across = self.meets(l).into_iter();
-            let room = across.fold(f64::INFINITY, |a, m| a.min((deep(l) - deep(m)).abs()));
+            let across = self.meets(l).into_iter().chain(self.passes(l));
+            let room = across.fold(f64::INFINITY, |a, m| a.min((low(l) - low(m)).abs()));
             // The corners of the two may hold thick bars and thin ones.
             let [least, most] = self.sits(tie, set);
             let passes = |d: &&i64| ribs * **d as f64 + most - least <= room + TOUCH;
@@ -762,39 +1024,32 @@ impl<'a> House<'a> {
         (0..self.lines.len()).map(of).collect()
     }
 
-    /// The bars of a column as the beams along X, or those along Y, meet them; none of one that
-    /// has them in its corners only: these stand outside of the bars of the beams.
-    fn posts_of(&self, tie: &TieBar, c: usize, cage: Cage, along_x: bool) -> Option<Posts> {
+    /// The bars of a column as the beams along X, or those along Y, meet them, its middle `off`
+    /// beside their axis; none of one on the axis that has them in its corners only: these stand
+    /// outside of the bars of the beams.
+    fn posts_of(
+        &self,
+        tie: &TieBar,
+        (c, off): (usize, f64),
+        cage: Cage,
+        along_x: bool,
+    ) -> Option<Posts> {
         let across = self.posts[c].1.sides[usize::from(along_x)];
         let half = practice().spacer_mm.ribs * cage.d as f64 / 2.0;
         let far = across / 2.0 - self.columns(tie).edge(cage.d);
-        (cage.side > 2).then(|| Posts::new(cage.side, [far, half, 0.0]))
+        (cage.side > 2 || off != 0.0).then(|| Posts::new(cage.side, [far, half, off]))
     }
 
     /// The lines with their bars where they are, `passes` between those of the two directions
     /// ([`House::heights`]); `cages` are those of the columns when they are known.
-    fn placed(&self, tie: &TieBar, passes: f64, cages: &[Cage]) -> Vec<Line<'a>> {
+    fn placed(&self, tie: &TieBar, (passes, ends): (f64, Ends), cages: &[Cage]) -> Vec<Line<'a>> {
         type Told<'l> = (usize, ((&'l Vec<usize>, &'l Vec<Studs>), &'l [f64; 3]));
-        let spacer = &practice().spacer_mm;
         let heights = self.heights(tie.d, passes);
-        let near = |l: &Vec<usize>| match self.beams[l[0]].grade {
-            true => spacer.ground,
-            false => spacer.frame,
-        };
-        // The corner bars pass inside those of the columns, wherever the faces are.
-        let beside = |l: &Vec<usize>| {
-            let of = l.iter().flat_map(|i| {
-                let b = &self.beams[*i];
-                let columns = b.nodes.iter().filter_map(|n| self.column_at(n));
-                columns.map(|c| {
-                    let across = self.posts[c].1.sides[usize::from(b.along_x)];
-                    spacer.frame + passes + spacer.between - (across - b.b) / 2.0
-                })
-            });
-            of.fold(near(l), f64::max)
-        };
+        let besides = self.besides(tie, passes, &heights, ends);
         let line = |(n, ((l, studs), [over, under, row])): Told| {
             let mut supports = Vec::new();
+            // Among the bars of a higher beam that turn down there others go straight on in pairs.
+            let behind = self.behind(n).map(|b| b && besides[n].inside);
             for (j, i) in l.iter().enumerate() {
                 let b = &self.beams[*i];
                 let length = (b.ends[1] - b.ends[0]) as f64;
@@ -802,19 +1057,21 @@ impl<'a> House<'a> {
                 let from = free.first().map_or(0.0, |f| f[0]);
                 let to = free.last().map_or(0.0, |f| length - f[1]);
                 let support = |k: usize, half: f64| {
-                    let column = self.column_at(b.nodes[k]);
+                    let column = self.column_at(b.nodes[k]).map(|c| (c, 0.0));
+                    let column = column.or(self.aside[*i][k]);
                     let under = self.crossing(b, k).filter(|_| b.along_x);
-                    let cage = column.and_then(|c| Some((c, *cages.get(c)?)));
+                    let cage = column.and_then(|c| Some((c, *cages.get(c.0)?)));
+                    let last = k == 0 || j + 1 == l.len();
+                    let deep = besides[n].deep[k];
                     Support {
                         width: 2.0 * half,
                         busy: false,
                         bare: false,
+                        under: last && behind[k],
+                        deep: if last { deep } else { f64::INFINITY },
                         crossed: under.map(|l| {
                             let wide = self.beams[self.lines[l][0]].b;
-                            [
-                                wide / 2.0 - beside(&self.lines[l]) - tie.d,
-                                heights[l][0] - over,
-                            ]
+                            [wide / 2.0 - besides[l].mm - tie.d, heights[l][0] - over]
                         }),
                         posts: cage.and_then(|(c, cage)| self.posts_of(tie, c, cage, b.along_x)),
                         studs: studs[j + k],
@@ -831,7 +1088,8 @@ impl<'a> House<'a> {
                     true => self.lower(n, passes),
                     false => f64::INFINITY,
                 }),
-                beside: beside(l),
+                beside: besides[n].mm,
+                thickest: besides[n].thickest,
                 spans: l
                     .iter()
                     .map(|i| {
@@ -901,7 +1159,7 @@ impl<'a> House<'a> {
     pub fn lines(&self, c: &Chosen) -> Vec<Line<'a>> {
         let thick = c.set[c.set.len() - 1];
         let cages: Vec<Cage> = c.columns.iter().map(|h| h.cage).collect();
-        self.placed(&c.tie, passes(thick), &cages)
+        self.placed(&c.tie, (passes(thick), c.ends), &cages)
     }
 
     pub fn beams<'b>(&'b self, tie: &'b TieBar) -> Beams<'b> {
@@ -1143,8 +1401,48 @@ impl<'a> House<'a> {
         self.choose_of(&self.shop.sets())
     }
 
-    /// The cheapest house of these sets of diameters.
+    /// The cheapest house of these sets of diameters. Where the floor steps down the bars of the
+    /// higher beams end over those of the lower ones, or about these when no bars are enough so.
     pub fn choose_of(&self, sets: &[Vec<i64>]) -> Result<Chosen, Refused> {
+        let ways = match self.steps() {
+            true => &Ends::ALL[self.shop.ways[0]..self.shop.ways[1]],
+            false => &Ends::ALL[..1],
+        };
+        let mut out = Err(Refused::TooWeak(Vec::new()));
+        for ends in ways {
+            out = self.choose_with(sets, *ends);
+            // How the bars end at a step makes no odds for a part that is weak elsewhere.
+            if !matches!(&out, Err(Refused::TooWeak(weak)) if self.at_steps(weak)) {
+                break;
+            }
+        }
+        out
+    }
+
+    /// Whether one of these parts is a beam that ends where the floor steps down, or a column there.
+    fn at_steps(&self, ids: &[String]) -> bool {
+        let is = |id: &str| ids.iter().any(|w| w == id);
+        (0..self.lines.len()).any(|l| {
+            let line = &self.lines[l];
+            let higher = self.higher(l);
+            [0usize, 1].iter().any(|end| {
+                let Some(on) = higher[*end] else {
+                    return false;
+                };
+                let own = &self.beams[line[end * (line.len() - 1)]];
+                let post = self.column_at(own.nodes[*end]);
+                let post = post.map(|c| self.posts[c].0.as_str());
+                is(self.beams[on].id) || is(own.id) || post.is_some_and(is)
+            })
+        })
+    }
+
+    /// Whether the floor steps down somewhere.
+    pub fn steps(&self) -> bool {
+        (0..self.lines.len()).any(|l| self.behind(l).contains(&true))
+    }
+
+    fn choose_with(&self, sets: &[Vec<i64>], ends: Ends) -> Result<Chosen, Refused> {
         let mut best: Option<Chosen> = None;
         let mut weak: Vec<String> = Vec::new();
         for tie in &self.shop.ties {
@@ -1172,7 +1470,7 @@ impl<'a> House<'a> {
                     .filter(|s| passes(s[s.len() - 1]) == *height)
                     .collect();
                 let mut least = f64::INFINITY;
-                match self.with(tie, *height, &cages, &laid, &sets) {
+                match self.with(tie, (*height, ends), &cages, &laid, &sets) {
                     Ok(c) => {
                         least = c.price;
                         if best.as_ref().is_none_or(|b| c.price < b.price) {
@@ -1196,13 +1494,13 @@ impl<'a> House<'a> {
     fn with(
         &self,
         tie: &TieBar,
-        height: f64,
+        (height, ends): (f64, Ends),
         cages: &[BTreeMap<Cage, (Held, f64)>],
         laid: &Laid,
         sets: &[&Vec<i64>],
     ) -> Result<Chosen, Vec<String>> {
         let judge = self.beams(tie);
-        let lines = self.placed(tie, height, &[]);
+        let lines = self.placed(tie, (height, ends), &[]);
         let ready: Vec<Vec<Ready>> = lines.iter().map(Line::ready).collect();
         let hold = practice().beam.tie_bars;
         let thin: Vec<i64> = self
@@ -1256,7 +1554,7 @@ impl<'a> House<'a> {
             });
             let mut chosen = Vec::new();
             let held: Vec<Cage> = columns.iter().map(|h: &Held| h.cage).collect();
-            let mut lines = self.placed(tie, height, &held);
+            let mut lines = self.placed(tie, (height, ends), &held);
             let over = match &nets {
                 Some((nets, _)) => self.over_nets(tie, &lines, (laid, nets), set),
                 None => vec![set.clone(); lines.len()],
@@ -1296,6 +1594,7 @@ impl<'a> House<'a> {
             if let (true, Some((nets, more))) = (none.is_empty(), nets) {
                 price += self.shop.kinds.diameter * set.len() as f64 + more;
                 let chosen = Chosen {
+                    ends,
                     set: set.clone(),
                     tie: tie.clone(),
                     columns,
@@ -1313,7 +1612,7 @@ impl<'a> House<'a> {
         for thicker in [false, true] {
             for (c, stuck) in &found {
                 let held: Vec<Cage> = c.columns.iter().map(|h| h.cage).collect();
-                let mut lines = self.placed(tie, height, &held);
+                let mut lines = self.placed(tie, (height, ends), &held);
                 stuck.iter().for_each(|l| lines[*l].forget_studs());
                 let over = self.over_nets(tie, &lines, (laid, &c.nets), &c.set);
                 let under = self.unders(tie, &lines, &c.set);
@@ -1321,6 +1620,7 @@ impl<'a> House<'a> {
                 match self.settled(&judge, &lines, &ready, sets, (c.lines.clone(), thicker)) {
                     Ok((lines, more)) => {
                         return Ok(Chosen {
+                            ends,
                             set: c.set.clone(),
                             tie: c.tie.clone(),
                             columns: c.columns.clone(),

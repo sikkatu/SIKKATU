@@ -585,13 +585,17 @@
   "things": {"water_tank": "tinaco con agua", "hot_tub": "jacuzzi", "pool": "alberca", "aquarium": "acuario", "piano": "piano vertical", "grand_piano": "piano de cola", "billiard_table": "mesa de billar", "safe": "caja fuerte", "stove": "estufa de ladrillo con su chimenea", "solar_panels": "paneles solares", "green_roof": "azotea verde", "other": "objeto pesado"},
   "combination_names": {"strength": "Resistencia: {what}", "strength_long": "Resistencia, cargas de larga duración: {what}", "sag": "Flecha: {what}", "sag_long": "Flecha, cargas de larga duración: {what}", "house": "peso de la casa", "part": "{case} ({pct} %)"},
   "results_file": {
-    "names": {"pile": "Carga en el pilote", "sag": "Flecha", "moment": "Momento flexionante", "shear": "Fuerza cortante", "axial": "Fuerza axial", "twist": "Torsión", "moment_x": "Momento flexionante en X", "moment_y": "Momento flexionante en Y", "moment_xy": "Momento torsionante de la losa"},
+    "names": {"pile": "Carga en el pilote", "sag": "Flecha", "moment": "Momento flexionante", "shear": "Fuerza cortante", "axial": "Fuerza axial", "twist": "Torsión", "moment_x": "Momento flexionante en X", "moment_y": "Momento flexionante en Y", "moment_xy": "Momento torsionante de la losa", "strength": "Resistencia usada"},
     "notes": [
       "Aquí no se revisó la resistencia de vigas, columnas, losas ni cimentación: todavía no se elige el acero de refuerzo.",
       "Las flechas son una estimación: se supone concreto agrietado y todavía no se conoce el acero.",
       "El asentamiento de los pilotes es una estimación a partir de lo que pueden llevar. Una prueba de carga lo dice mejor.",
       "Entre las cargas todavía no hay viento ni sismo.",
       "El cálculo lo hizo el programa Sikkatu."
+    ],
+    "chosen": [
+      "La resistencia se revisó con el acero elegido: cuánta usa cada parte se dice en esa parte.",
+      "Las flechas son una estimación: se supone concreto agrietado y todavía no se toma en cuenta el acero elegido."
     ],
     "summary": {
       "pile": "El pilote más cargado ({axes}) lleva {t} t de las {allow} t que puede llevar.",
@@ -667,7 +671,8 @@
     "raft": "LC",
     "stair": "E",
     "cap": "D",
-    "pile": "P"
+    "pile": "P",
+    "parapet": "M"
   },
   "contact_check": {
     "length": "{has} mm; se necesitan al menos {needs} mm",
@@ -1928,8 +1933,7 @@
         "door": "Puertas",
         "window": "Ventanas",
         "roof": "Cubierta por la pendiente",
-        "terrace": "Terrazas",
-        "parapet_bars": "Acero de los pretiles de las terrazas"
+        "terrace": "Terrazas"
       },
       "units": {
         "m3": "m³",
@@ -1966,9 +1970,6 @@
         "blocks_lost_part": "qué parte de los blocks se pierde",
         "mortar_m3_in_m2": "cuánto mortero lleva un metro cuadrado de muro, m³",
         "wire_part": "cuánto alambre lleva un kilo de varilla, kg"
-      },
-      "notes": {
-        "not_chosen": "todavía sin elegir"
       }
     }
   }

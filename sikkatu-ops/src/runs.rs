@@ -247,6 +247,7 @@ struct Letters {
     stair: String,
     cap: String,
     pile: String,
+    parapet: String,
 }
 
 fn letters() -> &'static Letters {
@@ -271,8 +272,9 @@ fn named<T: Serialize>(
     rows.into_iter().map(one).collect()
 }
 
-/// The bars of a design: of the columns, the lines of beams, the slabs, the flights and the caps
-/// asked for, and how the piles asked for stand; or the steel and the summary alone.
+/// The bars of a design: of the columns, the lines of beams, the slabs, the flights, the parapets of
+/// terraces and the caps asked for, and how the piles asked for stand; or the steel and the summary
+/// alone.
 fn bars_of(d: &Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
     let mut out = json!({"run": d.run, "fresh": d.fresh});
     let Some(ids) = ids else {
@@ -298,6 +300,8 @@ fn bars_of(d: &Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value>
     })?;
     let flights = d.design.flights.iter().filter(|f| asked(f.id.as_str()));
     out["flights"] = named(flights, |_| &l.stair)?;
+    let parapets = d.design.parapets.iter().filter(|w| asked(w.id.as_str()));
+    out["parapets"] = named(parapets, |_| &l.parapet)?;
     let caps = d.design.caps.iter().filter(|c| asked(c.id.as_str()));
     out["caps"] = named(caps, |_| &l.cap)?;
     let piles = d.design.piles.iter().filter(|q| asked(q.id.as_str()));
@@ -640,6 +644,7 @@ mod tests {
                 &l.stair,
                 &l.cap,
                 &l.pile,
+                &l.parapet,
             ];
             for (i, a) in of.iter().enumerate() {
                 assert!(!a.is_empty() && !of[..i].contains(a), "{} {a}", lang.tag());

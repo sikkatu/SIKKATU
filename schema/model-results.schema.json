@@ -24,6 +24,17 @@
         "$ref": "#/$defs/CombinationOf"
       }
     },
+    "design": {
+      "description": "The bars that were chosen for the house as it stands; none before there are any.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DesignOf"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "elements": {
       "description": "Every part of the frame, by its `GlobalId`.",
       "type": "object",
@@ -275,14 +286,14 @@
           ]
         },
         "unit": {
-          "description": "Of the two numbers: `kN`, `mm`.",
+          "description": "Of the two numbers: `kN`, `mm`, `%`.",
           "type": "string"
         },
         "value": {
           "$ref": "#/$defs/Real"
         },
         "what": {
-          "description": "`pile`: what a pile carries; `sag`: how far a beam or a slab goes down between its\nsupports. More will come: a reader needs only `names`, the two numbers and the unit.",
+          "description": "`pile`: what a pile carries; `sag`: how far a beam or a slab goes down between its\nsupports; `strength`: how much of what a part can carry with its bars the loads take\n(PR 5.6). More will come: a reader needs only `names`, the two numbers and the unit.",
           "type": "string"
         }
       },
@@ -334,6 +345,70 @@
         "duration",
         "factors",
         "total_kn"
+      ]
+    },
+    "DesignOf": {
+      "description": "The reinforcement of a house: what it takes and what it forgives.",
+      "type": "object",
+      "properties": {
+        "forgives": {
+          "description": "The mistake that leaves the least of a part, of all the mistakes and all the parts.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WeakPlace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kg": {
+          "description": "All the bars of the house as they are cut, kg.",
+          "$ref": "#/$defs/Real"
+        },
+        "parts": {
+          "description": "The parts by their `GlobalId`.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/PartOf"
+          }
+        },
+        "run": {
+          "description": "The directory `runs/<run>/` of the project.",
+          "type": "string"
+        },
+        "steel": {
+          "description": "The grade in the shops and the class: of the bars that carry, and of the stirrups.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SteelOf"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "stock_mm": {
+          "description": "How long the bars of the shops are.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "watch": {
+          "description": "Where a mistake brings a part down, the worst first: empty in a house that forgives every\none of them. These places are to be looked at twice.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WeakPlace"
+          }
+        }
+      },
+      "required": [
+        "run",
+        "kg",
+        "steel",
+        "stock_mm",
+        "watch",
+        "parts"
       ]
     },
     "ElementResult": {
@@ -594,6 +669,43 @@
         }
       ]
     },
+    "Mistake": {
+      "description": "A mistake of those who build.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "bottom",
+            "top"
+          ]
+        },
+        {
+          "description": "One bar is forgotten, or thinner than it should be: of a column, at the bottom of a\nbeam, at its top over a support, one of a cap over a pile. Of a slab every second bar of\none way, or all those that go between the bars of its net.",
+          "type": "string",
+          "const": "bar"
+        },
+        {
+          "description": "The top bars are trodden down.",
+          "type": "string",
+          "const": "trodden"
+        },
+        {
+          "description": "The stirrups stand twice as far apart.",
+          "type": "string",
+          "const": "ties"
+        },
+        {
+          "description": "The concrete is weaker than was ordered: water was added to it.",
+          "type": "string",
+          "const": "concrete"
+        },
+        {
+          "description": "A pile went down 100 mm away from its place.",
+          "type": "string",
+          "const": "pile"
+        }
+      ]
+    },
     "Mm": {
       "description": "Whole millimetres, at most 10,000,000 in magnitude.",
       "type": "integer",
@@ -660,6 +772,26 @@
         "cases",
         "most",
         "least"
+      ]
+    },
+    "PartOf": {
+      "description": "What the design says of a part.",
+      "type": "object",
+      "properties": {
+        "left": {
+          "description": "What each mistake leaves of it, as `carries` above.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "mark": {
+          "description": "As the drawings, the schedules and the `Tag` of the element have it: parts that are built\nalike have the same.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mark"
       ]
     },
     "Peak": {
@@ -860,6 +992,21 @@
         }
       ]
     },
+    "SteelOf": {
+      "type": "object",
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "grade": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "grade",
+        "class"
+      ]
+    },
     "Units": {
       "description": "The units of the numbers.",
       "type": "object",
@@ -886,6 +1033,32 @@
         "force",
         "moment",
         "slab_moment"
+      ]
+    },
+    "WeakPlace": {
+      "description": "A part of the house and what a mistake on the site leaves of it.",
+      "type": "object",
+      "properties": {
+        "carries": {
+          "description": "How many times all the loads of use it still carries: under one it falls.",
+          "$ref": "#/$defs/Real"
+        },
+        "guid": {
+          "type": "string"
+        },
+        "id": {
+          "description": "Its id in the project and its `GlobalId`.",
+          "type": "string"
+        },
+        "mistake": {
+          "$ref": "#/$defs/Mistake"
+        }
+      },
+      "required": [
+        "id",
+        "guid",
+        "mistake",
+        "carries"
       ]
     },
     "Xyz": {

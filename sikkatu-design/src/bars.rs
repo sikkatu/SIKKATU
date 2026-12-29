@@ -22,10 +22,11 @@ use crate::ground::{self, Floor};
 use crate::house::{Beam, Chosen, House};
 use crate::mats::{self, Mat, Rib};
 use crate::net::{Netted, Plate};
+use crate::parapets;
 use crate::plan::Axis;
 use crate::posts;
 use crate::practice::{kg_m, practice};
-use crate::rod::{cross, dot, minus, size, times, way, P3};
+use crate::rod::{cross, dot, minus, radius, size, times, way, P3};
 use crate::slabs::{Flight, FlightHeld, Slabs};
 use crate::space::Body;
 use crate::stands::{self, Stand};
@@ -41,8 +42,19 @@ pub struct Site<'s, 'a> {
     pub flanks: &'s Flanks<'a>,
     /// What holds the landings of stairs where no wall does.
     pub landings: &'s [posts::Held<'a>],
+    /// The parapets of its terraces.
+    pub guards: &'s [parapets::Guard<'a>],
     /// The marks of the lines of beams.
     pub marks: Vec<(bool, u32)>,
+}
+
+/// The bars of a house where they lie.
+pub struct Placed<'y, 'a> {
+    pub yard: Yard<'y>,
+    /// How many of them have no good places.
+    pub wrong: usize,
+    /// The parapets as their nets came to stand.
+    pub guards: Vec<parapets::Guard<'a>>,
 }
 
 impl<'a> Site<'_, 'a> {
@@ -162,27 +174,24 @@ impl<'a> Site<'_, 'a> {
         }
     }
 
-    /// All the bars of the house, and how many of them have no good places. Where some are in each
-    /// other's way it is laid once more, with places looked for in another order, and then the
-    /// best of these ways is taken.
-    pub fn laid(&self) -> (Yard<'_>, usize) {
+    /// All the bars of the house. Where some are in each other's way it is laid once more, with
+    /// places looked for in another order, and then the best of these ways is taken.
+    pub fn laid(&self) -> Placed<'_, 'a> {
         let mut best = self.laid_in(0);
-        let mut wrong = best.wrong();
         for order in 1..ORDERS.len() {
-            if wrong == 0 {
+            if best.wrong == 0 {
                 break;
             }
             let next = self.laid_in(order);
-            let left = next.wrong();
-            if left < wrong {
-                (best, wrong) = (next, left);
+            if next.wrong < best.wrong {
+                best = next;
             }
         }
-        (best, wrong)
+        best
     }
 
     /// All the bars, one after another, in one of the [`ORDERS`].
-    fn laid_in(&self, order: usize) -> Yard<'_> {
+    fn laid_in(&self, order: usize) -> Placed<'_, 'a> {
         let (house, chosen) = (self.house, self.chosen);
         let tie = &chosen.tie;
         let mut yard = Yard::new(tie, house.norms.details(), order);
@@ -233,7 +242,7 @@ impl<'a> Site<'_, 'a> {
                 tied,
                 ready: line.ready(),
                 net: house.over_net(n, self.slabs, &chosen.nets),
-                behind: house.behind(n),
+                behind: house.deep_behind(n),
             });
         }
         courses.sort_by_key(|c| !c.frame.along_x);
@@ -241,7 +250,6 @@ impl<'a> Site<'_, 'a> {
         flanks::lay(&mut yard, &beams, &courses, self.flanks);
         let stock = house.shop.stock[house.shop.stock.len() - 1] as f64;
         stands::finish(&mut yard, &columns, &stands, &uprights, stock);
-        posts::lay(&mut yard, house, chosen, self.slabs, self.landings);
         let (rules, hook) = (yard.rules, yard.hook()[1]);
         let ribs_of = |grade: bool| -> Vec<Rib> {
             let lines = house.lines.iter().zip(lines.iter().zip(&chosen.lines));
@@ -264,6 +272,14 @@ impl<'a> Site<'_, 'a> {
             };
             ribs.filter(|(b, _)| b.grade == grade).map(rib).collect()
         };
+        let grade = ribs_of(true);
+        posts::lay(
+            &mut yard,
+            house,
+            chosen,
+            self.slabs,
+            (self.landings, &grade),
+        );
         let ribs = ribs_of(false);
         for (stair, bars) in self.stairs() {
             flights::lay(&mut yard, house.p, stair, &bars, &self.floors(stair), &ribs);
@@ -283,6 +299,10 @@ impl<'a> Site<'_, 'a> {
                 net,
                 beams,
                 into: plates.whole_length(net.net.d as f64, plate.slabs[0].body.concrete),
+                bend: {
+                    let d = net.net.d as f64;
+                    radius(d, plates.norms.details().mandrel(d, true))
+                },
             };
             mats::lay(&mut yard, &plates, &mat);
         }
@@ -293,7 +313,7 @@ impl<'a> Site<'_, 'a> {
                 part: level.id.to_string(),
                 net,
                 top: level.elevation_mm.0 as f64,
-                beams: ribs_of(true).iter().map(|r| (r.axis, r.half)).collect(),
+                beams: grade.iter().map(|r| (r.axis, r.half)).collect(),
                 posts: stands
                     .iter()
                     .map(|s| [0, 1].map(|k| [-0.5, 0.5].map(|v| s.at[k] + v * s.post.sides[k])))
@@ -303,6 +323,7 @@ impl<'a> Site<'_, 'a> {
             };
             ground::lay(&mut yard, &floor);
         }
+        let guards = parapets::lay(&mut yard, &plates, self.guards);
         // The stirrups find their places between all of these.
         courses::tie(&mut yard, &beams, &courses);
         flanks::tie(&mut yard, &beams, &courses, self.flanks);
@@ -311,7 +332,11 @@ impl<'a> Site<'_, 'a> {
             .for_each(|s| s.stirrups(&mut yard, &columns, stock));
         pits.iter()
             .for_each(|p| baskets::tie(&mut yard, &plates, p));
-        yard
+        Placed {
+            wrong: yard.wrong(),
+            yard,
+            guards,
+        }
     }
 }
 

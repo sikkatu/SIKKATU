@@ -85,11 +85,13 @@ pub(crate) fn has_roof(manifest: &Value, roof: Option<&Framed>) -> bool {
     })
 }
 
-/// Whether the schedules in the release of `manifest`, when it has any, are of the bars `design`
-/// of the house as it stands: those that were chosen since then are not in them (PR 5.5).
+/// Whether the schedules and the model in the release of `manifest`, when these are of the bars of a
+/// design, are of `design`, that of the house as it stands: bars that were chosen since then are
+/// not in them (PR 5.5).
 pub(crate) fn has_bars(manifest: &Value, design: Option<&Designed>) -> bool {
     let now = design.filter(|d| d.fresh).map(|d| d.run.as_str());
-    manifest["quantities"].is_null() || manifest["runs"]["design"].as_str() == now
+    let own = &manifest["runs"]["design"];
+    (manifest["quantities"].is_null() && own.is_null()) || own.as_str() == now
 }
 
 impl Sheet {

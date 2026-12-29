@@ -14,6 +14,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 use sikkatu_geom::{Poly, Pt};
+use sikkatu_ifc::Measured;
 use sikkatu_model::catalog::flights;
 use sikkatu_model::facade::type_of;
 use sikkatu_model::program::{kind_data, UseClass};
@@ -155,6 +156,32 @@ pub fn differences(dir: &Path, m: &Value, now: Option<(&Project, Option<&Rebar>)
     if let Some(r) = bars.filter(|_| !q["steel_kg"].is_null()) {
         let kg: f64 = r.positions.iter().map(|p| p.kg.0).sum();
         hold("bars kg", said("steel_kg"), Some(kg), REST);
+    }
+    out
+}
+
+/// What the parts of `model.ifc` say they are made of beside the quantities of the manifest `m`: the
+/// concrete, and the steel where all the bars are in the file.
+pub fn in_model(m: &Value, drawn: &Measured) -> Vec<String> {
+    const APART: f64 = 0.001;
+    let q = &m["quantities"];
+    let mut out = Vec::new();
+    let mut hold = |what: &str, said: Option<f64>, found: f64, less: f64| {
+        let Some(said) = said else { return };
+        if (said - found).abs() > APART * said.abs().max(found.abs()) + less {
+            out.push(format!("{what} {said:.3} / {found:.3}"));
+        }
+    };
+    // A house without a foundation has no bill of its concrete.
+    hold(
+        "model.ifc m3",
+        q["concrete_m3"].as_f64(),
+        drawn.concrete_m3,
+        0.02,
+    );
+    if m["options"]["rebar"] == "full" && drawn.steel_kg > 0.0 {
+        // Each position is rounded by itself.
+        hold("model.ifc kg", q["steel_kg"].as_f64(), drawn.steel_kg, 5.0);
     }
     out
 }

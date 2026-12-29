@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{CmbId, ColId, FtgId, PilId, Sha256Hex, StrId};
+use crate::ids::{CmbId, ColId, FtgId, PilId, Sha256Hex, StrId, WalId};
 use crate::units::{Real, Xy};
 
 /// The name of the file in the directory of a run.
@@ -29,7 +29,7 @@ pub const DESIGN_FORMAT: &str = "sikkatu-design";
 pub const DESIGN_VERSION: u32 = 1;
 /// The version of the choice itself: raised when the program begins to choose other bars for
 /// the same forces.
-pub const CHOOSER: u32 = 6;
+pub const CHOOSER: u32 = 7;
 
 /// `design.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -58,6 +58,9 @@ pub struct Design {
     /// The flights of the stairs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub flights: Vec<FlightBars>,
+    /// The parapets of the terraces on roofs (PR 5.6).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parapets: Vec<ParapetBars>,
     /// The floor on the ground, where there is no raft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<GroundBars>,
@@ -517,6 +520,30 @@ pub struct LandingBars {
 pub struct NetOf {
     pub d_mm: i64,
     pub step_mm: i64,
+}
+
+/// The parapet of a terrace on a roof (PR 5.6), of one piece with the slab and with the beam under
+/// it: one net in the middle of it, its upright bars down in that beam. One much thicker than the
+/// beam holds has a second net near its outer face.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ParapetBars {
+    pub id: WalId,
+    pub mark: u32,
+    pub thickness_mm: i64,
+    /// From the slab to its top.
+    pub high_mm: i64,
+    /// Of its upright bars; those along it are as thick.
+    pub net: NetOf,
+    pub along_mm: i64,
+    pub nets: u32,
+    /// How far the upright bars go down into the beam, and how far they go on along it there.
+    pub into_mm: i64,
+    pub leg_mm: i64,
+    /// What the wind and those who lean on it bend its foot with.
+    pub knm_m: Real,
+    pub used: Real,
+    pub crack: Real,
+    pub kg: Real,
 }
 
 /// The floor on the ground: a joint parts it from the frame, and one net keeps its cracks thin.

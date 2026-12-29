@@ -209,6 +209,33 @@ impl Nets {
     }
 }
 
+/// The parapet of a terrace: what bends its foot, and how its bars lie.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Parapets {
+    /// The wind of the windiest region, how much more its gusts are, and what a wall that stands
+    /// alone makes of it; its factor.
+    pub wind_kpa: f64,
+    pub gusts: f64,
+    pub shape: f64,
+    pub wind_gamma: f64,
+    /// Those who lean on its top, and their factor.
+    pub people_kn_m: f64,
+    pub people_gamma: f64,
+    /// Of the second of two loads that do not last.
+    pub second: f64,
+    /// Between its upright bars, and between those along it.
+    pub steps_mm: Vec<i64>,
+    pub along_mm: f64,
+    /// The first of these over the slab, and the last under its top.
+    pub first_mm: f64,
+    pub top_mm: f64,
+    /// How far from its middle a net may go to pass the bars of the beam.
+    pub aside_mm: f64,
+    /// One thicker than this has two nets.
+    pub twice_mm: f64,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Sold {
@@ -238,6 +265,7 @@ pub struct Practice {
     pub round_mm: f64,
     pub bars: Lengths,
     pub cut: Cutting,
+    pub parapet: Parapets,
     pub mistake: Mistake,
     sold: Sold,
 }
@@ -297,6 +325,9 @@ pub struct Shop {
     pub kinds: Kinds,
     /// Diameters a house is not to have together: its bars found no places with them.
     pub but: Vec<Vec<i64>>,
+    /// Which of the ways bars end where a floor steps down ([`crate::house::Ends::ALL`]) are
+    /// tried, one after another: from the first of these up to the second.
+    pub ways: [usize; 2],
 }
 
 impl Shop {
@@ -333,6 +364,7 @@ impl Shop {
                     hour_kg: s.hour_kg.unwrap_or(p.hour_kg),
                     kinds: p.kind_kg,
                     but: Vec::new(),
+                    ways: [0, crate::house::Ends::ALL.len()],
                 }
             }
             None => {
@@ -354,6 +386,7 @@ impl Shop {
                     hour_kg: p.hour_kg,
                     kinds: p.kind_kg,
                     but: Vec::new(),
+                    ways: [0, crate::house::Ends::ALL.len()],
                 }
             }
         };

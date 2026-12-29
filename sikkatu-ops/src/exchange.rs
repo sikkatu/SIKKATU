@@ -39,7 +39,7 @@ use std::time::{Duration, Instant, SystemTime};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use sikkatu_ifc::{guid, planned, planned_with};
+use sikkatu_ifc::{guid, planned, planned_with, IfcOptions};
 use sikkatu_model::loads_file::MODEL_LOADS;
 use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::results_file::MODEL_RESULTS;
@@ -49,12 +49,14 @@ use sikkatu_verify::export::MODEL_IFC;
 use sikkatu_verify::{verify_in, Beside, Scope as Checks};
 
 use crate::call::CallError;
+use crate::design::design_of;
 use crate::edits::{is_users, passports, short};
 use crate::journal::Effect;
 use crate::lang::{of_project, Scope};
 use crate::lock::{lock_project, LockMode};
 use crate::ops::{files_of, op_failed, rules_error, safe_relative};
 use crate::plan::SHEET_FILE;
+use crate::quantities::{dressed, Counted};
 use crate::rafters::{roof_of, Framed};
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
@@ -62,7 +64,7 @@ use crate::registry::{
 use crate::release::{MANIFEST, MANIFEST_SCHEMA, OUT};
 use crate::runs::{internal, RUNS};
 use crate::screen::model_of;
-use crate::sheets::has_roof;
+use crate::sheets::{has_bars, has_roof};
 use crate::solve::{released, Released};
 use crate::tools::{tools_for, CadLink};
 use crate::util::{sync_dir, utc_now};
@@ -295,11 +297,11 @@ pub fn parcel(op: &str, model: &Project, root: &Path) -> Result<Parcel, CallErro
     let now = model.model_hash().map_err(internal)?;
     let analysis = released(model, root)?;
     let roof = roof_of(root, model).filter(|f| f.fresh);
-    let of_release = release(op, root, &now, &analysis, roof.as_ref())?;
+    let of_release = release(op, (model, root), &now, &analysis, roof.as_ref())?;
     let draft = of_release.is_none() && !model.arch.walls.is_empty();
     let mut files = match of_release {
         Some(files) => files,
-        None if draft => drafted(op, model, &now, &analysis, roof.as_ref())?,
+        None if draft => drafted(op, (model, root), &now, &analysis, roof.as_ref())?,
         None => Vec::new(),
     };
     let house = !files.is_empty();
@@ -324,7 +326,7 @@ pub fn parcel(op: &str, model: &Project, root: &Path) -> Result<Parcel, CallErro
 /// name alone: a folder there has no folders in it.
 fn release(
     op: &str,
-    root: &Path,
+    (model, root): (&Project, &Path),
     now: &Sha256Hex,
     analysis: &Released,
     roof: Option<&Framed>,
@@ -337,7 +339,8 @@ fn release(
         _ => Value::Null,
     };
     let of_now = manifest["model_hash"] == now.as_str() && manifest["run_id"] == run;
-    if !(of_now && has_roof(&manifest, roof)) {
+    let design = design_of(root, model);
+    if !(of_now && has_roof(&manifest, roof) && has_bars(&manifest, design.as_ref())) {
         return Ok(None);
     }
     let mut files = vec![(MANIFEST.to_string(), text)];
@@ -365,17 +368,17 @@ fn release(
 /// The same files made of the house as it stands.
 fn drafted(
     op: &str,
-    model: &Project,
+    (model, root): (&Project, &Path),
     now: &Sha256Hex,
     analysis: &Released,
     roof: Option<&Framed>,
 ) -> Result<Files, CallError> {
-    let options = sikkatu_ifc::IfcOptions {
-        rafters: roof.map(|f| f.frame.clone()),
-        quantities: crate::quantities::measures(model),
-        ..Default::default()
-    };
-    let mut made = files_of(op, model, analysis, &options)?;
+    let counted = Counted::of(op, root, model, roof)?;
+    let bill = counted.bill(model);
+    let rebar = sikkatu_ifc::Rebar::Full;
+    let options = dressed(model, (&counted, &bill), roof, rebar);
+    let mut made = files_of(op, model, analysis, &counted, &options)?;
+    made.left_out.extend(counted.no_bars(rebar));
     if let Some(late) = loads_late(op, model)? {
         made.files.retain(|f| f.path != MODEL_LOADS);
         made.left_out
@@ -820,7 +823,13 @@ fn show_request(
         // Here the covering is taken off by naming what stays.
         let covering = covering(model);
         let unseen = ["IFCSPACE", "IFCPILE", "IFCOPENINGELEMENT"];
-        let all = planned_with(model, roof).into_iter();
+        // Without the bars in the concrete.
+        let house = IfcOptions {
+            rafters: roof.cloned(),
+            ground_mm: 1,
+            ..IfcOptions::default()
+        };
+        let all = planned_with(model, &house).into_iter();
         let stays = all.filter(|p| !unseen.contains(&p.class) && !covering.contains(&p.guid));
         request.insert("isolate".into(), stays.map(|p| p.guid).collect());
     }

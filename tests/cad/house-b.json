@@ -12,8 +12,8 @@
     ]
   },
   "failures_by_reason": {},
-  "ifc_sha256": "ea503beb32b853dd5b0d667d51390dc7d632eadca8fa951d0c853a98c1d530fc",
-  "mesh_ms": 11,
+  "ifc_sha256": "1bd70578e6e191d57bf27bbcdb155b15f0b40238f520aed55cbb494c53dfa130",
+  "mesh_ms": 32,
   "products": [],
   "recorded": true,
   "source": "cadtool call house-b.ifc '{\"op\":\"mesh_report\",\"detail\":\"problems\"}', SikkatuCAD 1.5.0 (9bd5b9a), x86_64",

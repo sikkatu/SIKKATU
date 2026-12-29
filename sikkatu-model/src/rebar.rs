@@ -146,6 +146,9 @@ pub enum Role {
     PostTie,
     /// Round such a post in the ledge of a grade beam, and into the beam.
     Ledge,
+    /// Up a parapet of a terrace out of the beam under it (PR 5.6), and along the parapet.
+    Parapet,
+    ParapetAlong,
 }
 
 impl Role {
@@ -153,8 +156,12 @@ impl Role {
     /// more stirrup in a beam does not change those of its other bars.
     pub fn first(self) -> u32 {
         let (kind, numbers) = match self {
-            Role::Column | Role::Top | Role::Basket | Role::Flight => (0, 1000),
-            Role::ColumnTie | Role::Bottom | Role::BasketRing | Role::FlightAcross => (1, 1000),
+            Role::Column | Role::Top | Role::Basket | Role::Flight | Role::Parapet => (0, 1000),
+            Role::ColumnTie
+            | Role::Bottom
+            | Role::BasketRing
+            | Role::FlightAcross
+            | Role::ParapetAlong => (1, 1000),
             Role::OverSupport | Role::Post => (2, 1000),
             Role::InSpan | Role::PostTie => (3, 1000),
             Role::Tie => (4, 1000),

@@ -70,10 +70,12 @@ fn released(manifest: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// What it leaves out, but for the schedules of bars nobody has chosen.
+/// What it leaves out, but for the bars nobody has chosen: their schedules, and they themselves in
+/// the model of the building.
 fn left_out(manifest: &Value) -> Vec<&Value> {
     let all = manifest["left_out"].as_array().unwrap().iter();
-    let bars = |l: &&Value| l["path"].as_str().unwrap().starts_with("schedules/");
+    let bars =
+        |l: &&Value| l["path"].as_str().unwrap().starts_with("schedules/") || l["part"] == "rebar";
     all.filter(|l| !bars(l)).collect()
 }
 

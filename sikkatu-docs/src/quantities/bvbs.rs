@@ -8,7 +8,8 @@
 //! turn after it (to the left above zero, nought after the last one); and `C` is the sum by which
 //! the machine tells that the line came through whole.
 
-use sikkatu_model::rebar::Position;
+use sikkatu_model::canonical::content_hash;
+use sikkatu_model::rebar::{Position, Rebar};
 
 use super::steel::{kg_m, Bars};
 
@@ -47,6 +48,14 @@ pub fn legs(p: &Position) -> Vec<(f64, f64)> {
             (long, turns.get(i).map_or(0.0, |t| t.to_degrees()))
         })
         .collect()
+}
+
+/// The name of the schedule in the records: by the bars and where they lie, whatever run they were
+/// chosen in, so the same bars have the same records.
+pub fn schedule(r: &Rebar) -> String {
+    let hash = content_hash(&(&r.positions, &r.sets));
+    let hash = hash.map(|h| h.as_str()[..12].to_string());
+    format!("rebar-{}", hash.unwrap_or_default())
 }
 
 /// Letters a machine reads, none of those that part the fields.

@@ -4,17 +4,14 @@
 //!
 //! Every house goes the way of a house of the user, through the operations: the two samples
 //! (`house-a` on pile caps, `house-b` on a raft), the first variant of the plans of `b01`-`b06`,
-//! the plans of the sketches `p01`-`p03` and the first variant of the dialogue `c02`; the plans
-//! get the soil of `tests/geology/th01`, a frame and its loads. Then `solve.run` calculates them
+//! the plans of the sketches `p01`-`p03`, the first variant of the dialogue `c02` and that of
+//! `b33`, whose terraces lie lower than its floors (PR 5.7); the plans get the soil of `tests/geology/th01`, a frame and its loads. Then `solve.run` calculates them
 //! with suanPan at hand: the one of `--suanpan`, or that of the home of the user
 //! (`tools/suanpan-fetch.sh`). It calculates each twice: under its loads, and pushed in the modes
 //! it sways in by itself (PR 6.1).
 //!
-//! `b33`, whose terraces lie lower than its floors (PR 5.7), is on trial: it is calculated and in
-//! the report, and what comes of it does not fail the run.
-//!
-//! The exit code is 1 when the two differ by more than they may in any other house, or when
-//! suanPan gives no answer. `--report` leaves a folder to read afterwards: the table (`houses.md`), what
+//! The exit code is 1 when the two differ by more than they may in any house, or when suanPan
+//! gives no answer. `--report` leaves a folder to read afterwards: the table (`houses.md`), what
 //! suanPan has found for `house-a`, and of every house where something is wrong its model, the
 //! words of suanPan and its answers.
 //!
@@ -32,11 +29,10 @@ use sikkatu_ops::{dispatch, LlmMode, Reply, Store};
 use crate::brief::TempDir;
 
 /// The houses in the order of the report.
-pub const HOUSES: [&str; 12] = [
+pub const HOUSES: [&str; 13] = [
     "house-a", "house-b", "b01", "b02", "b03", "b04", "b05", "b06", "p01", "p02", "p03", "c02",
+    "b33",
 ];
-/// Calculated and reported, but nobody has seen yet how far apart the two are there.
-const ON_TRIAL: [&str; 1] = ["b33"];
 /// The house whose answers are kept, and which of them where.
 const KEPT: &str = "house-a";
 const KEPT_IN: [(&str, &str); 2] = [
@@ -253,10 +249,6 @@ fn row(t: &Twice) -> String {
         (None, Some(true)) => "agree".to_string(),
         (None, _) => "**differ**".to_string(),
     };
-    let result = match ON_TRIAL.contains(&t.name.as_str()) {
-        true => format!("{result} (on trial)"),
-        false => result,
-    };
     format!(
         "| {} | {} | {kinds} | {seconds} | {result} |",
         t.name, t.unknowns
@@ -312,10 +304,6 @@ struct Asked {
     record: bool,
 }
 
-fn every() -> impl Iterator<Item = &'static str> {
-    HOUSES.into_iter().chain(ON_TRIAL)
-}
-
 fn asked(args: &[String]) -> Result<Asked, String> {
     let mut a = Asked {
         names: Vec::new(),
@@ -331,15 +319,14 @@ fn asked(args: &[String]) -> Result<Asked, String> {
             "--suanpan" => suanpan = Some(PathBuf::from(value()?)),
             "--report" => a.report = Some(PathBuf::from(value()?)),
             "--record" => a.record = true,
-            name if every().any(|n| n == name) => a.names.push(name.to_string()),
+            name if HOUSES.contains(&name) => a.names.push(name.to_string()),
             other => {
-                let all: Vec<&str> = every().collect();
-                return Err(format!("{other}: not one of {}", all.join(", ")));
+                return Err(format!("{other}: not one of {}", HOUSES.join(", ")));
             }
         }
     }
     if a.names.is_empty() {
-        a.names = every().map(str::to_string).collect();
+        a.names = HOUSES.map(str::to_string).to_vec();
     }
     a.suanpan = suanpan.or_else(sikkatu_ops::second::installed).ok_or(
         "no suanPan: --suanpan PATH, or bash tools/suanpan-fetch.sh for the one of this repository",
@@ -366,16 +353,15 @@ pub fn run(args: &[String]) -> i32 {
     let mut rows = Vec::new();
     let mut whole = true;
     for name in &a.names {
-        let sure = !ON_TRIAL.contains(&name.as_str());
         match twice(&root, work.path(), name, &a.suanpan) {
             Ok(t) => {
                 println!("{}", row(&t));
-                whole &= !sure || t.second.agrees() == Some(true);
+                whole &= t.second.agrees() == Some(true);
                 rows.push(t);
             }
             Err(e) => {
                 eprintln!("second-check: {name}: {e}");
-                whole &= !sure;
+                whole = false;
             }
         }
     }
@@ -428,8 +414,7 @@ mod tests {
         assert_eq!(a.report.as_deref(), Some(Path::new("r")));
         assert!(!a.record);
         let a = of(&["--suanpan", "s", "--record"]).unwrap();
-        assert!(a.record && a.names[..HOUSES.len()] == HOUSES);
-        assert_eq!(a.names[HOUSES.len()..], ON_TRIAL);
+        assert!(a.record && a.names == HOUSES);
         for bad in [&["b99"][..], &["--suanpan"], &["--fast"]] {
             assert!(of(bad).is_err(), "{bad:?}");
         }

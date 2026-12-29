@@ -1,6 +1,6 @@
 # The analysis of the samples
 
-Who: written with sikkatu in PR 4.4, PR 4.6 and PR 6.1
+Who: written with sikkatu in PR 4.4, PR 4.6, PR 5.6 and PR 6.1
 Date: 2026-12-29
 Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with the loads `loads.build` gives them; the stiffness, the combinations and the limits of sags of the norm package `sp-ru` (`data/norms/sp-ru/analysis.json`, `loads.json`).
 
@@ -52,13 +52,12 @@ Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with th
   the run 51524025862 of `.github/workflows/suanpan.yml` (branch `ci-evidence`,
   `suanpan/main/files/suanpan-report-second-amd64/house-a.answers.txt`); the build for ARM64
   answers the same to 6e-6 of each number. `cargo xtask second-check --record` writes the file
-  anew. In every run of that workflow suanPan calculates `house-a` and eleven more houses beside
+  anew. In every run of that workflow suanPan calculates `house-a` and twelve more houses beside
   sikkatu.
-- `house-a.sways.txt`: the same of `house-a` pushed in its modes (PR 6.1). This one is not from
-  suanPan yet: it is worked out by the formulas of its elements (`EB31OS`, `SGCMS`), written anew in
-  Python. Under the loads of `house-a` that program gives what suanPan has answered in
-  `house-a.suanpan.txt` to 4e-6 mm. `cargo xtask second-check --record` puts the answers of suanPan
-  itself in its place.
+- `house-a.sways.txt`: the same of `house-a` pushed in its modes (PR 6.1), from the run 52496783621
+  of the same workflow (`house-a.sways.answers.txt` beside the other); the build for ARM64 answers
+  the same to 2e-8 mm. Before that run it was worked out by the formulas of the elements of suanPan
+  (`EB31OS`, `SGCMS`), written anew in Python, and that agreed with suanPan to 2e-6 mm.
 
 `house-a` stands on separate pile caps with grade beams, `house-b` on a raft.
 

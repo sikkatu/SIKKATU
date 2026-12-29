@@ -1027,13 +1027,13 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     let roof = crate::rafters::roof_of(ctx.root, model).filter(|f| f.fresh);
     let counted = crate::quantities::Counted::of("export.all", ctx.root, model, roof.as_ref())?;
     let bill = counted.bill(model);
-    let options = sikkatu_ifc::IfcOptions {
-        rebar: a.rebar.ifc(),
-        rafters: roof.as_ref().map(|f| f.frame.clone()),
-        quantities: crate::quantities::measures(model),
-    };
+    let rebar = a.rebar.ifc();
+    let options = crate::quantities::dressed(model, (&counted, &bill), roof.as_ref(), rebar);
     let released = crate::solve::released(model, ctx.root)?;
-    let made = made_of(a.only, model, (&counted, &bill), &released, &options)?;
+    let mut made = made_of(a.only, model, (&counted, &bill), &released, &options)?;
+    if a.only != Some(ExportPart::Schedules) {
+        made.left_out.extend(counted.no_bars(rebar));
+    }
     let quantities = (a.only != Some(ExportPart::Ifc)).then(|| bill.summary());
     // A replay repeats the line after a crash and touches no file: no outside program.
     let cad = if ctx.replay {
@@ -1094,6 +1094,9 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         "warnings": report.score().warnings,
         "not_verified": report.not_verified.len(),
     });
+    // The bars are in the schedules, in the model of the building, or in both.
+    let drawn = options.bars.is_some() && a.only != Some(ExportPart::Schedules);
+    let drawn = drawn && rebar != sikkatu_ifc::Rebar::None;
     let manifest = crate::release::manifest(crate::release::ManifestParts {
         model,
         rules_hash: report.rules_hash.as_str(),
@@ -1105,7 +1108,7 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
             None => json!({"rebar": a.rebar}),
         },
         runs: json!({
-            "design": counted.run.as_ref().filter(|_| quantities.is_some()),
+            "design": counted.run.as_ref().filter(|_| quantities.is_some() || drawn),
             "roof": roof.as_ref().map(|f| &f.run),
         }),
         run_id: made.run_id,
@@ -1143,7 +1146,7 @@ fn made_of(
             counts: json!({}),
             ..Made::default()
         },
-        _ => files_of("export.all", model, released, options)?,
+        _ => files_of("export.all", model, released, counted, options)?,
     };
     match only {
         Some(ExportPart::Ifc) => made.files.retain(|f| !f.path.contains('/')),
@@ -1200,10 +1203,11 @@ pub(crate) fn files_of(
     op: &str,
     model: &Project,
     released: &crate::solve::Released,
+    counted: &crate::quantities::Counted,
     options: &sikkatu_ifc::IfcOptions,
 ) -> Result<Made, CallError> {
     let bytes = sikkatu_ifc::export(model, options).map_err(internal)?;
-    let want = sikkatu_ifc::expected_with(model, options.rafters.as_ref());
+    let want = sikkatu_ifc::expected_with(model, options);
     let found = sikkatu_ifc::read_census(&bytes).map_err(internal)?;
     if let Some(issue) = want.mismatch(&found) {
         return Err(op_failed(op, "ifc-roundtrip", &[]).issues(vec![issue]));
@@ -1246,8 +1250,9 @@ pub(crate) fn files_of(
             "message": issue.message,
         })),
         crate::solve::Released::Run(r) => {
-            let file = sikkatu_struct::results_file(model, r.of(), of, &name)
+            let mut file = sikkatu_struct::results_file(model, r.of(), of, &name)
                 .ok_or_else(|| internal("another norm package"))?;
+            counted.told(&mut file, &options.marks, &name);
             counts["results"] = json!({
                 "bars": file.bars.len(),
                 "slabs": file.slabs.len(),

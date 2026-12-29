@@ -414,6 +414,58 @@ pub fn water_mm(s: &Space, sky: &OpenSky) -> i64 {
     }
 }
 
+/// Where the water of a terrace goes out through a parapet: a spout or an overflow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Through {
+    /// Its middle, by the coordinate that changes along the parapet.
+    pub at: i64,
+    pub wide_mm: i64,
+    /// From its foot to its top, over the level of the storey.
+    pub z: [i64; 2],
+}
+
+/// The ways of the water through the parapet `w`.
+pub fn through(p: &Project, w: &Wall) -> Vec<Through> {
+    let of = parapet_of(p, w).and_then(|s| Some((s, s.open_sky.as_ref()?)));
+    let Some((s, sky)) = of else {
+        return Vec::new();
+    };
+    let r = terrace_rules();
+    let falls = Falls::of(&poly(&s.contour).to_ccw(), &sky.drains);
+    let (laid, down) = (buildup(s, sky), drop_mm(s, sky));
+    let wet = |q: (i64, i64)| laid.wet_mm(falls.at(q)) - down;
+    let place = |d: &Drain| (d.at.0 .0, d.at.1 .0);
+    let low = sky.drains.iter().filter(|d| d.kind != DrainKind::Overflow);
+    let low = low.map(|d| wet(place(d))).min().unwrap_or(0);
+    let [a, b] = [(w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0)];
+    let along_x = a.1 == b.1;
+    let turned = |q: (i64, i64)| if along_x { q } else { (q.1, q.0) };
+    let ([a, b], mut out) = ([a, b].map(turned), Vec::new());
+    for d in &sky.drains {
+        let (at, across) = turned(place(d));
+        if across != a.1 || at < a.0.min(b.0) || at > a.0.max(b.0) {
+            continue;
+        }
+        let (wide_mm, foot, high) = match d.kind {
+            DrainKind::Gully => continue,
+            DrainKind::Spout => {
+                let bore = r.drains.bore_mm;
+                (bore, wet(place(d)) - r.membrane.mm, bore)
+            }
+            DrainKind::Overflow => {
+                let o = &r.overflow;
+                (o.wide_mm, low + overflow_mm(s, sky), o.high_mm)
+            }
+        };
+        out.push(Through {
+            at,
+            wide_mm,
+            z: [foot, foot + high],
+        });
+    }
+    out
+}
+
 /// The room under the slab of a terrace, mm: from the floor of the storey `below` to the ceiling
 /// under a slab `slab_mm` thick, both with what lies on them.
 pub fn room_under(below: &Level, drop: i64, slab_mm: i64, ceiling_mm: i64) -> i64 {

@@ -5,7 +5,8 @@
 //! wrote from the model (and which `export.all` itself held against the model before it
 //! published the release). Anything else is `ifc-roundtrip-mismatch`. The schedules have to sum
 //! up to the `quantities` of the manifest, and those to the house ([`crate::quantities`],
-//! PR 5.5), else it is `quantity-mismatch`.
+//! PR 5.5) and to what the parts and the bars of `model.ifc` say they are made of (PR 5.6), else it
+//! is `quantity-mismatch`.
 //!
 //! Without a release (no `out/manifest.json`, or a manifest with neither) the check does not
 //! run: `checks_skipped` says `no-release`. The release of an older model is checked all the same:
@@ -17,11 +18,11 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::{json, Value};
-use sikkatu_ifc::{mismatch_issue, read_census, Census};
+use sikkatu_ifc::{mismatch_issue, read_back, Census, Measured};
 use sikkatu_model::{Code, Issue};
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
-use crate::quantities::{differences, mismatch};
+use crate::quantities::{differences, in_model, mismatch};
 
 pub const EXPORT: &str = "export";
 /// Why `export` did not run: there is no release with an IFC file.
@@ -77,15 +78,17 @@ impl Check for ExportCheck {
         let mut stats = BTreeMap::new();
         let dir = ctx.release.expect("skip() leaves no release out");
         let manifest = manifest(ctx);
-        if manifest.as_ref().is_none_or(lists_ifc) {
-            building(dir, manifest.as_ref(), &mut issues, &mut stats);
-        }
+        let drawn = match manifest.as_ref().is_none_or(lists_ifc) {
+            true => building(dir, manifest.as_ref(), &mut issues, &mut stats),
+            false => None,
+        };
         if let Some(m) = &manifest {
             let now = ctx
                 .model
                 .model_hash()
                 .is_ok_and(|h| m["model_hash"] == h.as_str());
-            let diff = differences(dir, m, now.then_some((ctx.model, None)));
+            let mut diff = differences(dir, m, now.then_some((ctx.model, None)));
+            diff.extend(drawn.map(|d| in_model(m, &d)).unwrap_or_default());
             if !diff.is_empty() {
                 issues.push(mismatch(&diff));
             }
@@ -100,13 +103,13 @@ impl Check for ExportCheck {
     }
 }
 
-/// The model of the building against what the manifest counts.
+/// The model of the building against what the manifest counts; what it says it is made of.
 fn building(
     dir: &Path,
     manifest: Option<&Value>,
     issues: &mut Vec<Issue>,
     stats: &mut BTreeMap<String, f64>,
-) {
+) -> Option<Measured> {
     let counts = manifest.and_then(|m| Census::counts_of(&m["counts"]["ifc"]));
     match (counts, fs::read(dir.join(MODEL_IFC))) {
         (None, _) => issues.push(
@@ -116,13 +119,13 @@ fn building(
         (Some(_), Err(_)) => issues.push(
             mismatch_issue(&[format!("{MODEL_IFC} -")]).with_data("reason", json!("missing")),
         ),
-        (Some((products, hash)), Ok(bytes)) => match read_census(&bytes) {
+        (Some((products, hash)), Ok(bytes)) => match read_back(&bytes) {
             Err(e) => issues.push(
                 mismatch_issue(&[MODEL_IFC.to_string()])
                     .with_data("reason", json!("unreadable"))
                     .with_data("detail", json!(e)),
             ),
-            Ok(found) => {
+            Ok((found, made_of)) => {
                 stats.insert(
                     "ifc_products".to_string(),
                     found.products.values().sum::<u64>() as f64,
@@ -131,7 +134,9 @@ fn building(
                 if !diff.is_empty() {
                     issues.push(mismatch_issue(&diff).with_data("reason", json!("counts")));
                 }
+                return Some(made_of);
             }
         },
     }
+    None
 }

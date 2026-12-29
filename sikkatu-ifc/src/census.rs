@@ -7,11 +7,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Value};
-use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::{sha256_hex, Code, Issue, Project};
 
-use crate::ifc_map::planned_with;
-use crate::writer::schema;
+use crate::ifc_map::{planned_with, PARAPET};
+use crate::writer::{schema, IfcOptions};
 
 /// Products per class (upper case) and their `GlobalId`s.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -99,13 +98,13 @@ pub fn mismatch_issue(differences: &[String]) -> Issue {
 
 /// The products the file of `p` must hold.
 pub fn expected(p: &Project) -> Census {
-    expected_with(p, None)
+    expected_with(p, &IfcOptions::default())
 }
 
-/// The same with the members of the frame of its roof (PR 5.7).
-pub fn expected_with(p: &Project, rafters: Option<&RoofFrame>) -> Census {
+/// The same with what `options` add to the house ([`planned_with`]).
+pub fn expected_with(p: &Project, options: &IfcOptions) -> Census {
     let mut c = Census::default();
-    for x in planned_with(p, rafters) {
+    for x in planned_with(p, options) {
         *c.products.entry(x.class.to_string()).or_default() += 1;
         if !c.guids.insert(x.guid) {
             c.repeated += 1;
@@ -135,6 +134,106 @@ pub fn census_of(model: &ifc::Model) -> Census {
 
 /// The products of an IFC file, read back with `openbim-ifc`.
 pub fn read_census(bytes: &[u8]) -> Result<Census, String> {
+    Ok(read_back(bytes)?.0)
+}
+
+/// How much of what is poured and tied on the site the products of a file say they are.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Measured {
+    /// Of all that is poured, m3.
+    pub concrete_m3: f64,
+    /// Of the bars, kg.
+    pub steel_kg: f64,
+}
+
+/// The products of an IFC file with what they are made of.
+pub fn read_back(bytes: &[u8]) -> Result<(Census, Measured), String> {
     let model = ifc::from_step_bytes(bytes).map_err(|e| e.to_string())?;
-    Ok(census_of(&model))
+    Ok((census_of(&model), measured(&model)))
+}
+
+/// The entities an attribute refers to.
+fn refs(v: Option<&ifc::Value>) -> Vec<ifc::EntityId> {
+    let one = |v: &ifc::Value| match v {
+        ifc::Value::Ref(id) => Some(*id),
+        _ => None,
+    };
+    match v {
+        Some(ifc::Value::List(all)) => all.iter().filter_map(one).collect(),
+        other => other.and_then(one).into_iter().collect(),
+    }
+}
+
+fn of<'m>(model: &'m ifc::Model, v: Option<&ifc::Value>) -> Vec<&'m ifc::Entity> {
+    refs(v).into_iter().filter_map(|id| model.get(id)).collect()
+}
+
+/// Whether a material is concrete, or that of a layer or a profile in it.
+fn is_concrete(model: &ifc::Model, m: &ifc::Entity) -> bool {
+    let within = match &*m.type_name {
+        "IFCMATERIAL" => return m.text(2) == Some("concrete"),
+        "IFCMATERIALLAYERSETUSAGE" | "IFCMATERIALLAYERSET" | "IFCMATERIALLAYER" => 0,
+        "IFCMATERIALPROFILESETUSAGE" => 0,
+        "IFCMATERIALPROFILESET" | "IFCMATERIALPROFILE" => 2,
+        _ => return false,
+    };
+    let mut within = of(model, m.attribute(within)).into_iter();
+    within.any(|m| is_concrete(model, m))
+}
+
+/// Whether an element is poured on the site where it is of concrete: piles, the panels walls are
+/// made of and those that face them are made elsewhere, but the parapets of terraces are not.
+fn is_poured(e: &ifc::Entity) -> bool {
+    match &*e.type_name {
+        "IFCCOLUMN" | "IFCBEAM" | "IFCSLAB" | "IFCFOOTING" | "IFCSTAIR" => true,
+        "IFCWALL" => matches!(e.attribute(8), Some(ifc::Value::Enum(v)) if &**v == PARAPET),
+        _ => false,
+    }
+}
+
+/// The quantity `name` of an `IfcElementQuantity`.
+fn quantity(model: &ifc::Model, set: &ifc::Entity, name: &str) -> Option<f64> {
+    let mut all = of(model, set.attribute(5)).into_iter();
+    let one = all.find(|q| q.text(0) == Some(name))?;
+    match one.attribute(3) {
+        Some(ifc::Value::Real(v)) => Some(*v),
+        Some(ifc::Value::Integer(v)) => Some(*v as f64),
+        _ => None,
+    }
+}
+
+fn measured(model: &ifc::Model) -> Measured {
+    let mut concrete: BTreeSet<ifc::EntityId> = BTreeSet::new();
+    for (_, e) in model.iter() {
+        if &*e.type_name != "IFCRELASSOCIATESMATERIAL" {
+            continue;
+        }
+        let made = of(model, e.attribute(5));
+        if made.iter().any(|m| is_concrete(model, m)) {
+            let poured = |id: &ifc::EntityId| model.get(*id).is_some_and(is_poured);
+            concrete.extend(refs(e.attribute(4)).into_iter().filter(poured));
+        }
+    }
+    let mut out = Measured::default();
+    for (_, e) in model.iter() {
+        match &*e.type_name {
+            "IFCRELDEFINESBYPROPERTIES" => {
+                let parts = refs(e.attribute(4)).into_iter();
+                let n = parts.filter(|id| concrete.contains(id)).count();
+                let sets = of(model, e.attribute(5)).into_iter();
+                let sets = sets.filter(|q| &*q.type_name == "IFCELEMENTQUANTITY");
+                let each: f64 = sets.filter_map(|q| quantity(model, q, "NetVolume")).sum();
+                out.concrete_m3 += n as f64 * each;
+            }
+            "IFCREINFORCINGBARTYPE" => {
+                let sets = of(model, e.attribute(5)).into_iter();
+                let sets = sets.filter(|q| &*q.type_name == "IFCELEMENTQUANTITY");
+                out.steel_kg += sets
+                    .filter_map(|q| quantity(model, q, "Weight"))
+                    .sum::<f64>();
+            }
+            _ => {}
+        }
+    }
+    out
 }

@@ -33,12 +33,13 @@ use sikkatu_model::{
 
 use crate::ifc_map::{self as map, by_number, guid, CommonSet, Prop};
 
+pub(crate) mod bars;
 mod facade;
 mod services;
+pub use bars::Bars;
 use services::Cut;
 
-/// How many bars the file carries. Bars arrive with phase 5; until then every value
-/// writes the same file.
+/// How many of the bars the file carries.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Rebar {
     #[default]
@@ -58,6 +59,14 @@ pub struct IfcOptions {
     /// The quantities of the elements by their ids, those of a layer in front of a wall by
     /// `wal-1/1` (PR 5.5). They are reckoned where the schedules are, so that the two agree.
     pub quantities: BTreeMap<String, Vec<Quantity>>,
+    /// The bars of the design as it stands (`rebar.json`, PR 5.6), of which `rebar` says how many
+    /// go into the file.
+    pub bars: Option<Bars>,
+    /// The marks of the elements by their ids, as the drawings and the schedules have them: they
+    /// are the `Tag` of these.
+    pub marks: BTreeMap<String, String>,
+    /// How thick the floor on the ground is, mm; the file has none of nought.
+    pub ground_mm: i64,
 }
 
 /// A quantity by its name in the sets of IFC (`Qto_WallBaseQuantities`).
@@ -110,7 +119,8 @@ pub fn build<'p>(p: &'p Project, options: &'p IfcOptions) -> Result<Model, IfcEr
     let mut w = Writer::new(p);
     w.rafters = options.rafters.as_ref();
     w.quantities = Some(&options.quantities);
-    w.project();
+    w.marks = Some(&options.marks);
+    w.project(options);
     match w.error {
         Some(e) => Err(IfcError(e)),
         None => Ok(w.m),
@@ -234,6 +244,9 @@ struct Writer<'p> {
     p: &'p Project,
     rafters: Option<&'p RoofFrame>,
     quantities: Option<&'p BTreeMap<String, Vec<Quantity>>>,
+    marks: Option<&'p BTreeMap<String, String>>,
+    /// The products of the elements by their ids: what bars lie in.
+    made: BTreeMap<String, EntityId>,
     uuid: String,
     m: Model,
     s: &'static Schema,
@@ -282,6 +295,8 @@ impl<'p> Writer<'p> {
             p,
             rafters: None,
             quantities: None,
+            marks: None,
+            made: BTreeMap::new(),
             uuid: p.meta.uuid.as_str().to_string(),
             m,
             s: schema(),
@@ -347,6 +362,11 @@ impl<'p> Writer<'p> {
         shape: Option<EntityId>,
     ) -> EntityId {
         let mut draft = OccurrenceDraft::new().name(name).placement(placement);
+        // The void of an opening has the name of the door in it, but no mark.
+        let marks = self.marks.filter(|_| kind.type_name != "IFCOPENINGELEMENT");
+        if let Some(mark) = marks.and_then(|m| m.get(name)) {
+            draft = draft.tag(mark);
+        }
         if let Some(s) = shape {
             draft = draft.representation(s);
         }
@@ -799,6 +819,9 @@ impl<'p> Writer<'p> {
             ],
         );
         self.measures(id, elements);
+        if let (false, Some(e)) = (id.starts_with("lvl"), elements.first()) {
+            self.made.insert(id.to_string(), *e);
+        }
     }
 
     /// The quantities of an element, where they are known.
@@ -896,7 +919,7 @@ impl<'p> Writer<'p> {
         );
     }
 
-    fn project(&mut self) {
+    fn project(&mut self, options: &IfcOptions) {
         let p = self.p;
         let length = self.ent(
             "IfcSIUnit",
@@ -918,9 +941,17 @@ impl<'p> Writer<'p> {
             "IfcSIUnit",
             vec![("UnitType", en("PLANEANGLEUNIT")), ("Name", en("RADIAN"))],
         );
+        let mass = self.ent(
+            "IfcSIUnit",
+            vec![
+                ("UnitType", en("MASSUNIT")),
+                ("Prefix", en("KILO")),
+                ("Name", en("GRAM")),
+            ],
+        );
         let units = self.ent(
             "IfcUnitAssignment",
-            vec![("Units", refs(&[length, area, volume, angle]))],
+            vec![("Units", refs(&[length, area, volume, angle, mass]))],
         );
         let mut ctx = vec![
             ("ContextType", t("Model")),
@@ -1053,6 +1084,12 @@ impl<'p> Writer<'p> {
         }
         for x in by_number(&p.structure.piles, |x| x.id.as_str()) {
             self.pile(x);
+        }
+        if options.ground_mm > 0 {
+            self.ground(options.ground_mm);
+        }
+        if let Some(bars) = &options.bars {
+            self.bars(options.rebar, bars);
         }
         for x in map::placed(p) {
             self.thing(&x);
@@ -1291,7 +1328,7 @@ impl<'p> Writer<'p> {
         let e = self.occ(
             table::IFCWALL,
             &self.gid(&[w.id.as_str()]),
-            map::wall_type(w),
+            map::wall_type(self.p, w),
             w.id.as_str(),
             place,
             Some(shape),

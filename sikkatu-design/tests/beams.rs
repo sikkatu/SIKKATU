@@ -49,6 +49,8 @@ fn line(run: &Run, b: f64, h: f64) -> Line<'_> {
         crossed: None,
         busy: false,
         bare: false,
+        under: false,
+        deep: f64::INFINITY,
         width: 300.0,
         posts: None,
         studs: Default::default(),
@@ -67,6 +69,7 @@ fn line(run: &Run, b: f64, h: f64) -> Line<'_> {
         under: 40.0,
         over: 25.0,
         beside: 25.0,
+        thickest: f64::INFINITY,
         row: 50.0,
         lap: None,
     }

@@ -73,8 +73,8 @@ const SORTS: [Sort; 9] = [
 ];
 
 /// The parts of the frame by their marks: those of the design, and before there is one those of
-/// one sort, section, concrete and volume together. The parapets have no marks, and those of one
-/// section are together, however long they are.
+/// one sort, section, concrete and volume together; the parapets of one section however long they
+/// are.
 pub fn kinds(p: &Project, cast: &Cast, design: Option<&Design>) -> Vec<Kind> {
     let mut out: Vec<Kind> = Vec::new();
     let mut put = |sort: Sort, mark: u32, ids: Vec<String>| {
@@ -107,6 +107,9 @@ pub fn kinds(p: &Project, cast: &Cast, design: Option<&Design>) -> Vec<Kind> {
         }
         for f in &d.flights {
             put(Sort::Stair, f.mark, vec![f.id.to_string()]);
+        }
+        for w in &d.parapets {
+            put(Sort::Parapet, w.mark, vec![w.id.to_string()]);
         }
     }
     // What the design does not speak of, and all of a house without one.
@@ -256,8 +259,8 @@ pub fn concrete(p: &Project, cast: &Cast, kinds: &[Kind], ground_mm: f64) -> Tab
             class,
             Cell::text(sections.join(", ")),
             Cell::whole(k.all.len()),
-            match k.sort {
-                Sort::Parapet => Cell::None,
+            match (k.sort, k.mark) {
+                (Sort::Parapet, None) => Cell::None,
                 _ => Cell::Real(m3 / k.all.len().max(1) as f64, Unit::M3),
             },
             Cell::Real(m3, Unit::M3),

@@ -67,9 +67,10 @@ pub struct Course<'c, 'a> {
     pub ready: Vec<Ready<'a>>,
     /// How far under its top the bars of the lower nets of the slabs begin that cross it.
     pub net: f64,
-    /// Beyond its first and its last support a higher beam goes on in its line, as deep as its
-    /// top bars and deeper: under a terrace on a roof, where the floor steps down (PR 5.7).
-    pub behind: [bool; 2],
+    /// Beyond its first and its last support a higher beam goes on in its line, so far down under
+    /// the top of these, deeper than their top bars: under a terrace on a roof, where the floor
+    /// steps down (PR 5.7).
+    pub behind: [Option<f64>; 2],
 }
 
 /// An end of a bar.
@@ -265,10 +266,11 @@ impl<'a> Course<'_, 'a> {
         rib.passes(v, z, practice().spacer_mm.ribs * d as f64)
     }
 
-    /// Where a top bar turns down in the last support, and how far down it goes there. Where a
-    /// higher beam goes on behind that support it goes straight into the body of it, as far past
-    /// the face of the support as it is held by: down, it would meet the lower bars of that beam.
-    fn down(&self, judge: &Judge, end: usize, d: i64) -> Tip {
+    /// Where a top bar `z` high turns down in the last support, and how far down it goes there.
+    /// Where a higher beam goes on behind that support it goes straight into the body of it, as far
+    /// past the face of the support as it is held by: down, it would meet the lower bars of that
+    /// beam. One of a second row may lie under all of that beam, and then it turns down.
+    fn down(&self, judge: &Judge, end: usize, (d, z): (i64, f64)) -> Tip {
         let own = &practice().bars;
         let l = self.line;
         let (j, i) = match end {
@@ -278,7 +280,8 @@ impl<'a> Course<'_, 'a> {
         let (support, s) = (&l.supports[j], &l.spans[i]);
         let d = d as f64;
         let sign = if end == 0 { 1.0 } else { -1.0 };
-        if self.behind[end] {
+        let under = self.top - z + d + l.under;
+        if self.behind[end].is_some_and(|deep| under <= deep) {
             let long = (judge.whole_length(d, s.concrete) / 10.0).ceil() * 10.0;
             return Tip::straight(self.far(end) + sign * (support.width - long), 0.0);
         }
@@ -290,7 +293,7 @@ impl<'a> Course<'_, 'a> {
         };
         let least = (own.leg_bars * d).max(own.leg_mm);
         let needs = judge.whole_length(d, s.concrete) - ahead + judge.bent(d);
-        let most = judge.down_room(l, s.h, d).max(least);
+        let most = judge.down_at(l, support, s.h, d).max(least);
         Tip {
             u: self.far(end) + sign * (support.width - ahead),
             down: Some([needs.clamp(least, most), most]),
@@ -346,7 +349,9 @@ impl<'a> Course<'_, 'a> {
                 0,
                 t.top,
                 row(true, t.top),
-                [0, 1].map(|end| self.down(judge, end, t.top)),
+                [0, 1].map(|end| {
+                    self.down(judge, end, (t.top, self.height(judge, true, false, t.top)))
+                }),
             ),
         ];
         // Over the supports, the same way past both faces; but not past the middle of a short span,
@@ -364,10 +369,11 @@ impl<'a> Course<'_, 'a> {
             l.supports[j].width / 2.0 + t.over[j].reach.min(half)
         };
         for (j, e) in t.over.iter().enumerate().filter(|(_, e)| e.row.n > 0) {
+            let first = self.height(judge, true, false, e.row.d);
             let tips = [0usize, 1].map(|end| {
                 let sign = if end == 0 { -1.0 } else { 1.0 };
                 if j == end * last {
-                    return self.down(judge, end, e.row.d);
+                    return self.down(judge, end, (e.row.d, first));
                 }
                 // A little farther, when those over the next support leave room; a little less far,
                 // where they meet these.
@@ -383,13 +389,16 @@ impl<'a> Course<'_, 'a> {
                 let u = self.axes[j] + sign * (far(j, end) + room);
                 Tip::straight(u, room.max(0.0))
             });
-            let first = self.height(judge, true, false, e.row.d);
             for r in self.rows(yard, judge, t.top_at(j), true) {
                 // Those of a second row turn down before those over them in the corners.
                 let before = practice().spacer_mm.ribs * (t.top + e.row.d) as f64 / 2.0 + 2.0;
                 let deeper = first - r.0;
                 let mut tips = tips;
-                for (tip, inward) in tips.iter_mut().zip([1.0, -1.0]) {
+                for (end, inward) in [(0, 1.0), (1, -1.0)] {
+                    let tip = &mut tips[end];
+                    if j == end * last && deeper > 1.0 {
+                        *tip = self.down(judge, end, (e.row.d, r.0));
+                    }
                     if let Some([least, most]) = tip.down.filter(|_| deeper > 1.0) {
                         let most = most - deeper;
                         tip.u += inward * before;
@@ -1065,6 +1074,8 @@ mod tests {
             crossed: None,
             busy: false,
             bare: false,
+            under: false,
+            deep: f64::INFINITY,
             width: 300.0,
             posts: None,
             studs: Default::default(),
@@ -1075,6 +1086,7 @@ mod tests {
             under: 25.0,
             over: 25.0,
             beside: 25.0,
+            thickest: f64::INFINITY,
             row: 60.0,
             lap: None,
         };
@@ -1106,7 +1118,7 @@ mod tests {
             tied: &tied,
             ready: Vec::new(),
             net: 100.0,
-            behind: [false; 2],
+            behind: [None; 2],
         };
         let yard = Yard::new(&tie, norms.details(), 0);
         let all = course.strands(&yard, &judge);
@@ -1149,7 +1161,7 @@ mod tests {
         let of = |all: &[Strand]| all.iter().find(|s| s.role == Role::Top).unwrap().tips;
         assert!(of(&all).iter().all(|t| t.down.is_some()));
         let course = Course {
-            behind: [true, false],
+            behind: [Some(400.0), None],
             ids: course.ids.clone(),
             axes: course.axes.clone(),
             ready: Vec::new(),
@@ -1162,6 +1174,16 @@ mod tests {
             (150.0 - on.u) >= held && 150.0 - on.u < held + 10.0,
             "{on:?} {held}"
         );
+        // Bars that lie lower than the underside of that beam have no concrete there: they turn
+        // down as if there were none (PR 5.6).
+        let course = Course {
+            behind: [Some(60.0), None],
+            ids: course.ids.clone(),
+            axes: course.axes.clone(),
+            ready: Vec::new(),
+            ..course
+        };
+        assert!(of(&course.strands(&yard, &judge))[0].down.is_some());
     }
 
     fn reaching(reach: f64) -> Extra {

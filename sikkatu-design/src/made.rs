@@ -20,10 +20,11 @@ use crate::aside::aside;
 use crate::bars::{listed, Site};
 use crate::beam::{Face, Judge, Line, Used};
 use crate::caps::{Basket, Cap, CapHeld};
-use crate::house::{Chosen, House, Refused};
+use crate::house::{Chosen, Ends, House, Refused};
 use crate::marks::marks;
 use crate::mats::round_edge;
 use crate::net::{largest, More, Netted, Plate};
+use crate::parapets::Guard;
 use crate::piles::{piles, PileHeld};
 use crate::plate::{BOTTOM, TOP};
 use crate::practice::{kg_m, practice, Shop, TEXT};
@@ -195,7 +196,7 @@ pub fn reinforce(
     let of = |shop: &Shop| made(p, asks, norms, (country, shop));
     let mut best = of(&shop)?;
     let (mut from, mut tie) = (shop.clone(), best.tie);
-    let mut left = shop;
+    let mut left = shop.clone();
     while best.wrong > 0 {
         left.ties.retain(|t| t.d != tie);
         let Some(next) = (!left.ties.is_empty()).then(|| of(&left).ok()).flatten() else {
@@ -220,6 +221,29 @@ pub fn reinforce(
             best = next;
         }
     }
+    // And then the other ways bars end where the floor steps down. As they come they are only good
+    // where all of them find their places: else larger parts leave room for the better ways.
+    let last = Ends::ALL.len() - 1;
+    if best.wrong > 0 && best.steps {
+        let ways = |ways: [usize; 2]| Shop {
+            ways,
+            ..shop.clone()
+        };
+        if best.ends == Ends::ALL[last] {
+            of(&ways([0, last]))?;
+        }
+        for way in 1..=last {
+            let Ok(next) = of(&ways([way, way + 1])) else {
+                continue;
+            };
+            if next.wrong < best.wrong && (way < last || next.wrong == 0) {
+                best = next;
+            }
+            if best.wrong == 0 {
+                break;
+            }
+        }
+    }
     Ok((best.design, best.rebar))
 }
 
@@ -232,6 +256,9 @@ struct Made {
     /// How thick their stirrups are, and the set of their diameters.
     tie: f64,
     set: Vec<i64>,
+    /// Whether its floor steps down somewhere, and how bars end there.
+    steps: bool,
+    ends: Ends,
 }
 
 /// The cheapest house of what the shops have.
@@ -274,6 +301,7 @@ fn made(
     let slabs = house.slabs(&chosen.tie)?;
     let flanks = crate::flanks::held(&house, &chosen)?;
     let landings = crate::posts::held(&house, &chosen, &slabs)?;
+    let guards = crate::parapets::held(&house, &chosen, &slabs);
     let mut plates = of_plates(&house, &slabs, &chosen, ids);
     let mut flights = of_flights(&slabs, &chosen);
     for l in &landings {
@@ -290,14 +318,16 @@ fn made(
         held: &held,
         flanks: &flanks,
         landings: &landings,
+        guards: &guards,
         marks: lines
             .iter()
             .map(|l| (l.spans[0].id.starts_with("ftg"), l.mark))
             .collect(),
     };
-    let (laid, wrong) = site.laid();
-    let list = listed(&laid, &shop.stock);
+    let laid = site.laid();
+    let list = listed(&laid.yard, &shop.stock);
     let mut caps = of_caps(&drawn, &caps, &held);
+    let mut parapets = of_parapets(&house, &laid.guards);
     let piles = of_piles(p, forces, &acts, (&house, country));
     // What each part weighs, by the bars that are cut for it.
     let weighs = |ids: &[&str]| -> f64 { ids.iter().filter_map(|i| list.kg.get(*i)).sum() };
@@ -320,8 +350,12 @@ fn made(
     }
     caps.iter_mut()
         .for_each(|c| c.kg = round(weighs(&[c.id.as_str()]), 1));
+    parapets
+        .iter_mut()
+        .for_each(|w| w.kg = round(weighs(&[w.id.as_str()]), 1));
     let slabs_kg: f64 = plates.iter().map(|q| q.kg.0).sum::<f64>()
         + flights.iter().map(|f| f.kg.0).sum::<f64>()
+        + parapets.iter().map(|w| w.kg.0).sum::<f64>()
         + ground.iter().map(|g| g.kg.0).sum::<f64>();
     let by_diameter = list.metres.iter().map(|((ties, d), m)| SteelSum {
         d_mm: *d,
@@ -405,6 +439,7 @@ fn made(
         lines,
         plates,
         flights,
+        parapets,
         ground,
         caps,
         piles,
@@ -413,10 +448,33 @@ fn made(
     Ok(Made {
         design,
         rebar: list.file(hash),
-        wrong,
+        wrong: laid.wrong,
         tie: chosen.tie.d,
         set: chosen.set.clone(),
+        steps: house.steps(),
+        ends: chosen.ends,
     })
+}
+
+/// The parapets, those that are alike with one mark: as long, and with the same ones at their ends.
+fn of_parapets(house: &House, all: &[Guard]) -> Vec<ParapetBars> {
+    let judge = house.plates();
+    let mut out: Vec<ParapetBars> = all.iter().map(|g| g.told(&judge)).collect();
+    let marks = marks(all.iter().zip(&out).map(|(g, w)| {
+        let long = (g.ends[1] - g.ends[0]).round() as i64;
+        (
+            long,
+            g.corners(),
+            w.high_mm,
+            w.thickness_mm,
+            w.net,
+            w.into_mm,
+        )
+    }));
+    for (w, mark) in out.iter_mut().zip(marks) {
+        w.mark = mark;
+    }
+    out
 }
 
 /// How many times each value comes, in the order of the values.

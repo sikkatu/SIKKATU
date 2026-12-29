@@ -512,7 +512,7 @@ fn the_members_of_a_roof_are_in_the_file() {
         };
         let bytes = export(&p, &options).unwrap();
         assert_eq!(bytes, export(&p, &options).unwrap());
-        assert_eq!(read_census(&bytes).unwrap(), expected_with(&p, Some(&f)));
+        assert_eq!(read_census(&bytes).unwrap(), expected_with(&p, &options));
         assert_ne!(read_census(&bytes).unwrap(), expected(&p));
         let m = ifc::from_step_bytes(&bytes).unwrap();
         let errors = faults(&m);

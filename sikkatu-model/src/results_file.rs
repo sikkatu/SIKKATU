@@ -16,6 +16,9 @@
 //! * `bars`: the forces along columns, beams and grade beams, and how far they move.
 //! * `slabs`: the moments of slabs and rafts by their cells, and how far their corners move.
 //! * `piles`: what each pile gives back.
+//! * `design`: the bars that were chosen for the house (PR 5.6), when they were: what of the
+//!   strength of a part they leave unused is among its `checks`, as `strength`; here is what a
+//!   mistake of those who build would leave of it. The bars themselves are in `model.ifc`.
 //! * `most` and `least` are the ends of a number under all the combinations for strength,
 //!   with people on those slabs only where they make it larger or smaller: by them the
 //!   reinforcement is chosen. `peaks` are the largest of them, with the place and the
@@ -38,6 +41,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::design::{Left, Mistake};
 use crate::loads_file::{CaseOf, CombinationOf, ModelFile, ProjectOf};
 use crate::units::{Real, Xyz};
 
@@ -76,6 +80,57 @@ pub struct ResultsFile {
     pub bars: Vec<BarResult>,
     pub slabs: Vec<SlabField>,
     pub piles: Vec<PileBack>,
+    /// The bars that were chosen for the house as it stands; none before there are any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design: Option<DesignOf>,
+}
+
+/// The reinforcement of a house: what it takes and what it forgives.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DesignOf {
+    /// The directory `runs/<run>/` of the project.
+    pub run: String,
+    /// All the bars of the house as they are cut, kg.
+    pub kg: Real,
+    /// The grade in the shops and the class: of the bars that carry, and of the stirrups.
+    pub steel: [SteelOf; 2],
+    /// How long the bars of the shops are.
+    pub stock_mm: Vec<i64>,
+    /// The mistake that leaves the least of a part, of all the mistakes and all the parts.
+    pub forgives: Option<WeakPlace>,
+    /// Where a mistake brings a part down, the worst first: empty in a house that forgives every
+    /// one of them. These places are to be looked at twice.
+    pub watch: Vec<WeakPlace>,
+    /// The parts by their `GlobalId`.
+    pub parts: BTreeMap<String, PartOf>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SteelOf {
+    pub grade: String,
+    pub class: String,
+}
+
+/// A part of the house and what a mistake on the site leaves of it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct WeakPlace {
+    /// Its id in the project and its `GlobalId`.
+    pub id: String,
+    pub guid: String,
+    pub mistake: Mistake,
+    /// How many times all the loads of use it still carries: under one it falls.
+    pub carries: Real,
+}
+
+/// What the design says of a part.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PartOf {
+    /// As the drawings, the schedules and the `Tag` of the element have it: parts that are built
+    /// alike have the same.
+    pub mark: String,
+    /// What each mistake leaves of it, as `carries` above.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub left: Left,
 }
 
 /// A sentence of the summary, in the language of the file.
@@ -133,11 +188,12 @@ pub struct ElementResult {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct CheckOf {
     /// `pile`: what a pile carries; `sag`: how far a beam or a slab goes down between its
-    /// supports. More will come: a reader needs only `names`, the two numbers and the unit.
+    /// supports; `strength`: how much of what a part can carry with its bars the loads take
+    /// (PR 5.6). More will come: a reader needs only `names`, the two numbers and the unit.
     pub what: String,
     pub value: Real,
     pub limit: Real,
-    /// Of the two numbers: `kN`, `mm`.
+    /// Of the two numbers: `kN`, `mm`, `%`.
     pub unit: String,
     /// The place it is of.
     #[serde(default, skip_serializing_if = "Option::is_none")]

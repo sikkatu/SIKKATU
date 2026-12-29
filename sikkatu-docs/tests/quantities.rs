@@ -169,7 +169,7 @@ fn quantities_house_a() {
     assert_eq!(s["concrete"][0]["class"], "B25");
     assert_eq!(
         (s["formwork_m2"].as_f64(), s["steel_kg"].as_f64()),
-        (Some(300.52), Some(3172.3))
+        (Some(300.52), Some(3173.5))
     );
     let steel: Vec<(i64, f64)> = s["steel"]
         .as_array()
@@ -177,7 +177,7 @@ fn quantities_house_a() {
         .iter()
         .map(|q| (q["d_mm"].as_i64().unwrap(), q["kg"].as_f64().unwrap()))
         .collect();
-    assert_eq!(steel, [(9, 936.3), (10, 1284.9), (12, 951.1)]);
+    assert_eq!(steel, [(9, 936.3), (10, 1286.1), (12, 951.1)]);
     assert_eq!(s["areas"][0]["gfa_m2"], 72.52);
 }
 
@@ -635,15 +635,15 @@ fn chairs_come_of_offcuts() {
     let bars = h.bill().bars.unwrap();
     let chairs = bars.chairs(&h.project);
     // Under the raft and under the slabs. By hand, of the bars of 10 to 16 mm: pieces of 0.98 m
-    // give 1140 x 12, 1590 x 5, 1700 x 8, 1050 x 42 and 1400 x 10 one each, 1980 x 8 and 2740 two,
-    // 3250 x 11 three, 5350 five; of 0.51 m then 900 x 32, 620 x 5, 920 x 7, 700 x 22, 850 x 27,
-    // 550 x 2 and 650 one each.
+    // give 1140 x 16, 1490, 1700 x 8, 1040 x 22, 1050 x 20 and 1390 x 10 one each, 1980 x 8 and
+    // 2740 x 5 two, 3250 x 11 three, 5340 five; of 0.51 m then 550 x 7, 600 x 4, 640, 700 x 22,
+    // 800 x 27 and 850 x 35 one each.
     let of: Vec<(i64, u32, u32)> = chairs
         .iter()
         .map(|c| (c.length_mm, c.n, c.of_offcuts))
         .collect();
-    assert_eq!(of, [(980, 228, 133), (510, 484, 96)]);
-    // The others are cut of bars of 12 m that are bought for them: 95 by twelve, 388 by 23.
+    assert_eq!(of, [(980, 228, 141), (510, 484, 96)]);
+    // The others are cut of bars of 12 m that are bought for them: 87 by twelve, 388 by 23.
     let buys = bars.buys(&h.project);
     let of: Vec<(i64, i64, u32)> = buys
         .iter()

@@ -7,7 +7,7 @@
 //! everything but them, and it is said. What follows from the rest by numbers only the owner knows
 //! (`more`) is reckoned by his file `inputs/local/<country>-quantities.json`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use schemars::JsonSchema;
@@ -17,10 +17,11 @@ use sikkatu_docs::quantities::more::{asked, Own, Said};
 use sikkatu_docs::quantities::steel::Bars;
 use sikkatu_docs::quantities::words::words;
 use sikkatu_docs::quantities::{bvbs, xlsx, Bill, OF_BARS, OF_CONCRETE};
-use sikkatu_ifc::{Quantity, QuantityOf};
+use sikkatu_ifc::{IfcOptions, Quantity, QuantityOf};
 use sikkatu_model::brought::Brought;
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::Forces;
+use sikkatu_model::results_file::ResultsFile;
 use sikkatu_model::{Code, Issue, Project, Severity};
 use sikkatu_struct::place_of;
 use sikkatu_verify::{verify_in, Beside, Scope, NO_DESIGN};
@@ -171,6 +172,54 @@ impl Counted {
         Bill::new(model, bars, self.said.clone())
     }
 
+    /// The bars as the model of the building has them.
+    fn drawn(&self, model: &Project) -> Option<sikkatu_ifc::Bars> {
+        let own = self.bars.as_ref()?;
+        let steel = &own.designed.design.steel;
+        let bars = Bars {
+            design: &own.designed.design,
+            rebar: &own.rebar,
+        };
+        let schedule = bvbs::schedule(&own.rebar);
+        let records = bvbs::file(&bars, model.meta.title.as_str(), &schedule);
+        Some(sikkatu_ifc::Bars {
+            list: own.rebar.clone(),
+            steel: [
+                [steel.grade.clone(), steel.class.clone()],
+                [steel.ties.grade.clone(), steel.ties.class.clone()],
+            ],
+            records: records.lines().map(str::to_string).collect(),
+        })
+    }
+
+    /// Tells in the file of results what the bars do for the house, where they are good.
+    pub(crate) fn told(
+        &self,
+        file: &mut ResultsFile,
+        marks: &BTreeMap<String, String>,
+        guid: &dyn Fn(&str) -> String,
+    ) {
+        if let Some((own, run)) = self.bars.as_ref().zip(self.run.as_ref()) {
+            let stock: BTreeSet<i64> = own.rebar.cuts.iter().map(|c| c.stock_mm).collect();
+            let of = (own.rebar.summary.kg, stock.into_iter().collect());
+            sikkatu_struct::designed(file, (&own.designed.design, run), of, marks, guid);
+        }
+    }
+
+    /// The bars the model of the building has not though it was asked for them, for `left_out`.
+    pub(crate) fn no_bars(&self, rebar: sikkatu_ifc::Rebar) -> Option<Value> {
+        let asked = rebar != sikkatu_ifc::Rebar::None && self.bars.is_none();
+        let code = self.wrong.as_ref().map_or(NO_DESIGN, |i| i.code.as_str());
+        asked.then(|| {
+            json!({
+                "path": sikkatu_verify::export::MODEL_IFC,
+                "part": "rebar",
+                "code": code,
+                "message": self.without(),
+            })
+        })
+    }
+
     /// Why there are no schedules of the bars.
     fn without(&self) -> String {
         match &self.wrong {
@@ -206,8 +255,7 @@ impl Counted {
         out
     }
 
-    /// The first thing the answer about `part` lacks: the frame, its foundation, the bars or those
-    /// of the parapets.
+    /// The first thing the answer about `part` lacks: the frame, its foundation or the bars.
     fn lacks(&self, part: QuantityPart, bill: &Bill) -> Option<String> {
         use QuantityPart::*;
         let of_all = matches!(part, Summary | Pours | More);
@@ -219,12 +267,7 @@ impl Counted {
                 return Some(reason_text("schedules-no-foundation").to_string());
             }
         }
-        if self.bars.is_none() {
-            return of_all.then(|| self.without());
-        }
-        let bars = of_all || OF_BARS.contains(&part.key());
-        let none = || reason_text("schedules-no-parapet-bars").to_string();
-        (bars && bill.parapets()).then(none)
+        (of_all && self.bars.is_none()).then(|| self.without())
     }
 }
 
@@ -410,16 +453,35 @@ pub(crate) fn files(
         .collect();
     let book = xlsx::workbook(&tables).map_err(internal)?;
     out.push(of(WORKBOOK.to_string(), book));
-    if let Some((bars, run)) = bill.bars.zip(counted.run.as_ref()) {
-        let text = bvbs::file(&bars, model.meta.title.as_str(), run);
+    if let Some(bars) = bill.bars {
+        let schedule = bvbs::schedule(bars.rebar);
+        let text = bvbs::file(&bars, model.meta.title.as_str(), &schedule);
         out.push(of(BENDING.to_string(), text.into_bytes()));
     }
     Ok(out)
 }
 
-/// The quantities of every element for the model of the building. They do not depend on its bars:
-/// a house that goes out to be looked at has the same as one that is released.
-pub(crate) fn measures(model: &Project) -> BTreeMap<String, Vec<Quantity>> {
+/// What the model of the building has besides the house (PR 5.6): its bars, where they are good, or
+/// as many of them as `rebar` says; the marks and the quantities of its elements; the floor on the
+/// ground; and the frame of the roof as it stands.
+pub(crate) fn dressed(
+    model: &Project,
+    (counted, bill): (&Counted, &Bill),
+    roof: Option<&Framed>,
+    rebar: sikkatu_ifc::Rebar,
+) -> IfcOptions {
+    IfcOptions {
+        rebar,
+        rafters: roof.map(|f| f.frame.clone()),
+        quantities: measures(bill),
+        bars: counted.drawn(model),
+        marks: bill.marks(),
+        ground_mm: bill.ground_mm(),
+    }
+}
+
+/// The quantities of every element for the model of the building.
+fn measures(bill: &Bill) -> BTreeMap<String, Vec<Quantity>> {
     use sikkatu_docs::quantities::table::Unit;
     let one = |m: &sikkatu_docs::quantities::Measure| Quantity {
         name: m.name,
@@ -430,9 +492,7 @@ pub(crate) fn measures(model: &Project) -> BTreeMap<String, Vec<Quantity>> {
             _ => QuantityOf::Length,
         },
     };
-    let all = Bill::new(model, None, BTreeMap::new())
-        .measures()
-        .into_iter();
+    let all = bill.measures().into_iter();
     all.map(|(id, m)| (id, m.iter().map(one).collect()))
         .collect()
 }
