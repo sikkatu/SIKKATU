@@ -1,16 +1,16 @@
 # suanpan on main: success
 
-- commit: `9b227f3968ba374fbf80513d78f8efd43a51001d` Project status: PR 5.5 and PR 5.7 completed
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52465707039 (attempt 1, event push)
-- written: 2026-12-29T06:47:10Z
+- commit: `0730ea4be4dbcad1f8b86006c1667a3043409cf3` Project status: PR 6.1 completed, how a house sways
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52496783621 (attempt 1, event push)
+- written: 2026-12-29T10:14:07Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| build (ubuntu-24.04-arm, arm64) | success | 1.7 |  |
-| build (ubuntu-24.04, amd64) | success | 1.9 |  |
+| build (ubuntu-24.04, amd64) | success | 1.8 |  |
+| build (ubuntu-24.04-arm, arm64) | success | 1.6 |  |
 | release | success | 0.1 |  |
-| second (ubuntu-24.04, amd64) | success | 8.3 |  |
-| second (ubuntu-24.04-arm, arm64) | success | 8.4 |  |
+| second (ubuntu-24.04, amd64) | success | 9.6 |  |
+| second (ubuntu-24.04-arm, arm64) | success | 9.2 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
@@ -25,6 +25,8 @@ Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 - [files/suanpan-report-arm64/run.aarch64.md](files/suanpan-report-arm64/run.aarch64.md)
 - [files/suanpan-report-arm64/suanPan-01880e6-linux-arm64.tar.gz.sha256](files/suanpan-report-arm64/suanPan-01880e6-linux-arm64.tar.gz.sha256)
 - [files/suanpan-report-second-amd64/house-a.answers.txt](files/suanpan-report-second-amd64/house-a.answers.txt)
+- [files/suanpan-report-second-amd64/house-a.sways.answers.txt](files/suanpan-report-second-amd64/house-a.sways.answers.txt)
 - [files/suanpan-report-second-amd64/houses.md](files/suanpan-report-second-amd64/houses.md)
 - [files/suanpan-report-second-arm64/house-a.answers.txt](files/suanpan-report-second-arm64/house-a.answers.txt)
+- [files/suanpan-report-second-arm64/house-a.sways.answers.txt](files/suanpan-report-second-arm64/house-a.sways.answers.txt)
 - [files/suanpan-report-second-arm64/houses.md](files/suanpan-report-second-arm64/houses.md)
