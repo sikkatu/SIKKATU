@@ -122,10 +122,16 @@ struct Layer {
 /// How an end of a bar was moved to pass other bars, mm.
 type Shift = [f64; 2];
 
-/// Where the bars of a layer lie, each with where it was meant to be and from where to where it
-/// goes.
+/// Where the bars of a layer lie.
 #[derive(Default)]
-struct Places(Vec<([f64; 2], [f64; 2])>);
+struct Places {
+    /// Where each was meant to be and where it is, and from where to where it goes.
+    had: Vec<([f64; 2], [f64; 2])>,
+    /// From where to where all of them go, those too that have no place yet.
+    all: Vec<[f64; 2]>,
+    /// From where to where they are lapped.
+    laps: Vec<[f64; 2]>,
+}
 
 impl Places {
     /// Those beside a bar, no farther than two of a net with this `step` may be as they were meant
@@ -133,7 +139,7 @@ impl Places {
     /// the axes of the beams that go the same way there, are the bars of these.
     fn beside(&self, t: &Thread, step: f64, beams: &[f64]) -> [Option<f64>; 2] {
         let mut out = [None; 2];
-        for ([meant, at], u) in &self.0 {
+        for ([meant, at], u) in &self.had {
             let common = u[1].min(t.u[1]) - u[0].max(t.u[0]);
             let by = meant - t.at;
             let across = |b: &f64| (b - t.at) * (b - meant) < 0.0;
@@ -148,6 +154,19 @@ impl Places {
             *had = Some(had.map_or(far, |v| v.min(far)));
         }
         out
+    }
+
+    /// Whether more bars than the `share` of them would be lapped side by side with laps of `own`
+    /// more bars from one place to another: those are side by side whose middles are nearer than
+    /// `zone` laps.
+    fn crowded(&self, [a, b]: [f64; 2], own: usize, zone: f64, share: f64) -> bool {
+        let far = |l: &&[f64; 2]| ((l[0] + l[1]) / 2.0 - (a + b) / 2.0).abs();
+        let near = self.laps.iter().filter(|l| far(l) < zone * (b - a));
+        let same = own + near.count();
+        // A bar has two pieces where it is lapped.
+        let two = own + self.laps.iter().filter(|l| far(l) < 1.0).count();
+        let there = self.all.iter().filter(|u| u[0] < a && b < u[1]).count();
+        same as f64 > share * (there + two) as f64
     }
 }
 
@@ -606,6 +625,7 @@ impl<'m> Mat<'m, '_> {
             across: 0.0,
         }
         .beside();
+        places.all.extend(threads.iter().map(|t| t.u));
         let mut left = threads;
         while let Some(first) = left.first().copied() {
             let ends = |t: &Thread| {
@@ -686,7 +706,7 @@ impl<'m> Mat<'m, '_> {
         };
         let stock = judge.shop.stock[judge.shop.stock.len() - 1] as f64;
         let long = length(&self.line(l, 0.0, stops, false), r);
-        let cut = (long > stock).then(|| self.pieces(judge, l, stops));
+        let cut = (long > stock).then(|| self.pieces(judge, l, stops, (alike.len(), places)));
         // The pieces of a bar, turned end for end or not, each with the room its ends have: as
         // short as they may be, and as long.
         let pieces = |turned: bool, longest: bool| -> Vec<(Vec<P3>, [f64; 2])> {
@@ -695,13 +715,7 @@ impl<'m> Mat<'m, '_> {
                 return vec![(self.line(l, 0.0, stops, longest), room)];
             };
             let of = |i: usize| {
-                let ends = [self.line(l, 0.0, stops, false)];
-                let along = if l.along_x { 0 } else { 1 };
-                let u = [
-                    ends[0][usize::from(stops[0].leg > 0.0)][along],
-                    ends[0][ends[0].len() - 1 - usize::from(stops[1].leg > 0.0)][along],
-                ];
-                let (u, tips) = cut.piece(i, u, turned);
+                let (u, tips) = cut.piece(i, self.reach(l, stops), turned);
                 let of = [0usize, 1].map(|k| match tips[k] {
                     true => stops[k],
                     false => Stop {
@@ -781,7 +795,7 @@ impl<'m> Mat<'m, '_> {
                 yard.space.put(moved(b, times(f.beside(), by)));
             }
             let place = t.at + by;
-            places.0.push(([t.at, place], t.u));
+            places.had.push(([t.at, place], t.u));
             let row = pieces(turned, false);
             let first = if turned { row.len() } else { 0 };
             for (i, (line, room)) in row.into_iter().enumerate() {
@@ -806,12 +820,34 @@ impl<'m> Mat<'m, '_> {
                 });
             }
             yard.laps += cut.as_ref().map_or(0, |c| c.ends.len() as u64);
+            if let Some(c) = &cut {
+                let [from, to] = self.reach(l, stops);
+                places.laps.extend(c.ends.iter().map(|e| match turned {
+                    false => [e - c.lap, *e],
+                    true => [from + to - e, from + to - e + c.lap],
+                }));
+            }
         }
         yard.lays.extend(rows);
     }
 
-    /// Where the bars of a layer are lapped.
-    fn pieces(&self, judge: &Judge, l: Layer, stops: [Stop; 2]) -> Pieces {
+    /// From where to where the bars of a layer go that end so, without what is bent.
+    fn reach(&self, l: Layer, stops: [Stop; 2]) -> [f64; 2] {
+        let line = self.line(l, 0.0, stops, false);
+        let along = if l.along_x { 0 } else { 1 };
+        let legs = stops.map(|s| s.leg > 0.0);
+        let last = line.len() - 1 - usize::from(legs[1]);
+        [line[usize::from(legs[0])][along], line[last][along]]
+    }
+
+    /// Where `bars` bars of a layer are lapped, some of which have their places.
+    fn pieces(
+        &self,
+        judge: &Judge,
+        l: Layer,
+        stops: [Stop; 2],
+        (bars, places): (usize, &Places),
+    ) -> Pieces {
         let own = &practice().bars;
         let rules = judge.norms.details();
         let d = self.d() as f64;
@@ -820,11 +856,7 @@ impl<'m> Mat<'m, '_> {
         let lap = rules.lapped(d, whole, false) / own.round_mm;
         let lap = lap.ceil() * own.round_mm;
         let r = self.radius(judge);
-        let line = self.line(l, 0.0, stops, false);
-        let along = if l.along_x { 0 } else { 1 };
-        let legs = stops.map(|s| s.leg > 0.0);
-        let from = line[usize::from(legs[0])][along];
-        let to = line[line.len() - 1 - usize::from(legs[1])][along];
+        let [from, to] = self.reach(l, stops);
         let bent = (2.0 - core::f64::consts::FRAC_PI_2) * r;
         let extra = stops.map(|s| if s.leg > 0.0 { s.leg - bent } else { 0.0 });
         // How much of the bars is needed at the places of the strips.
@@ -849,7 +881,12 @@ impl<'m> Mat<'m, '_> {
             } else {
                 0.0
             };
-            needs + over + if on { NEVER / 5.0 } else { 0.0 }
+            // No more of the bars are lapped side by side than may be; every other one of these is
+            // turned end for end.
+            let own = bars.div_ceil(2);
+            let crowded = places.crowded([a, b], own, rules.lap.zone, rules.lap.share);
+            let beside = if crowded { NEVER } else { 0.0 };
+            needs + over + beside + if on { NEVER / 5.0 } else { 0.0 }
         };
         TooLong {
             d: self.d(),
@@ -1102,7 +1139,10 @@ mod tests {
             u: [0.0, 2000.0],
             edges: [None, None],
         };
-        let places = Places(vec![([1350.0, 1355.0], [0.0, 2000.0])]);
+        let places = Places {
+            had: vec![([1350.0, 1355.0], [0.0, 2000.0])],
+            ..Places::default()
+        };
         let of = |at: f64, beams: &[f64]| places.beside(&bar(at), 150.0, beams);
         assert_eq!(of(1500.0, &[]), [Some(145.0), None]);
         assert_eq!(of(1537.0, &[1600.0]), [Some(182.0), None]);
@@ -1110,6 +1150,30 @@ mod tests {
         // No two bars of a net are to be as far apart as that.
         assert_eq!(of(1600.0, &[]), [None, None]);
         assert_eq!(of(1200.0, &[]), [None, Some(155.0)]);
+    }
+
+    /// Bars that begin at a stair and go 14.4 m to the edge, between others of 17.5 m that are
+    /// lapped already near the same two places: at 26.7 m more than half of all would be (PR 5.7).
+    #[test]
+    fn no_more_than_half_are_lapped_side_by_side() {
+        let long = [12_455.0, 29_945.0];
+        let short = [15_500.0, 29_945.0];
+        let lap = |middle: f64| [middle - 250.0, middle + 250.0];
+        let middles = [26_382.0, 27_218.0, 15_182.0, 16_018.0];
+        let places = Places {
+            all: [vec![long; 40], vec![short; 10]].concat(),
+            laps: middles.iter().flat_map(|m| [lap(*m); 20]).collect(),
+            ..Places::default()
+        };
+        let crowded = |middle: f64| places.crowded(lap(middle), 5, 1.3, 0.5);
+        assert!(crowded(26_975.0));
+        assert!(!crowded(18_500.0) && !crowded(23_000.0));
+        // The first ones lie as they will: one half beside the other half.
+        let first = Places {
+            all: vec![long; 40],
+            ..Places::default()
+        };
+        assert!(!first.crowded(lap(26_382.0), 20, 1.3, 0.5));
     }
 
     /// More bars lie in the middles between those of a net of 200 mm: two in a strip from 24.41

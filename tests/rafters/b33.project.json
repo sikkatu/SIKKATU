@@ -1,0 +1,7896 @@
+{
+  "meta": {
+    "uuid": "00000000-0000-4000-8000-000000000032",
+    "title": "b33",
+    "schema_version": "1.19.0",
+    "created_at": "2026-03-01T00:00:00Z",
+    "updated_at": "2026-03-01T00:00:00Z",
+    "engine_version": "0.0.0",
+    "norm_package": "sp-ru",
+    "next_id": {
+      "as": 2,
+      "bem": 42,
+      "bh": 5,
+      "col": 17,
+      "ftg": 40,
+      "grd": 14,
+      "lvl": 3,
+      "mat": 5,
+      "opn": 34,
+      "otp": 17,
+      "pil": 29,
+      "rof": 2,
+      "sec": 9,
+      "slb": 10,
+      "spc": 18,
+      "str": 2,
+      "wal": 55,
+      "wtp": 4
+    }
+  },
+  "site": {
+    "boundary": {
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          28000,
+          0
+        ],
+        [
+          28000,
+          32000
+        ],
+        [
+          0,
+          32000
+        ]
+      ],
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "ที่ดินกว้าง 28 เมตร ลึก 32 เมตร"
+      }
+    },
+    "setbacks": {
+      "value": [
+        2000,
+        2000,
+        2000,
+        2000
+      ],
+      "source": {
+        "kind": "default",
+        "rule": "brief.setback_mm"
+      }
+    }
+  },
+  "geology": {
+    "report": {
+      "id": "th-geo-01",
+      "lab": "a soil laboratory in Thailand (name removed)",
+      "date": "2025-02-18",
+      "site_text": "Residential house, Phang Nga province (name and address removed)",
+      "engineer": "(removed)",
+      "licence": "(removed)",
+      "file": "inputs/geology/report.pdf"
+    },
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "lat": 8.607165,
+        "lon": 98.045912,
+        "x_mm": 5000,
+        "y_mm": 6000,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 1200,
+        "end_mm": 6000,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 50,
+            "w_pct": 18.9,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "1.00 - 1.45 CL 18.9 2.04 50"
+            }
+          },
+          {
+            "from_mm": 1500,
+            "to_mm": 1950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 50,
+            "w_pct": 21,
+            "ll_pct": 42.4,
+            "pl_pct": 20.8,
+            "gamma_kn_m3": 20,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "1.50 - 1.95 CL 42.4 20.8 21.6 21.0 2.04 >50.0 50"
+            }
+          },
+          {
+            "from_mm": 2000,
+            "to_mm": 2450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 67,
+            "w_pct": 18,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.4,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "2.00 - 2.45 CL 18.0 2.18 67"
+            }
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 50,
+            "pen_mm": 152,
+            "w_pct": 17.6,
+            "ll_pct": 38.9,
+            "pl_pct": 22.5,
+            "gamma_kn_m3": 21.2,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "2.50 - 2.95 CL 38.9 22.5 16.4 17.6 2.16 >50.0 50/6''"
+            }
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 3450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 58,
+            "w_pct": 19.4,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.6,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "3.00 - 3.45 CL 19.4 2.10 58"
+            }
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 4950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 50,
+            "pen_mm": 152,
+            "w_pct": 20.9,
+            "ll_pct": 36.6,
+            "pl_pct": 22.7,
+            "gamma_kn_m3": 21.3,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "4.50 - 4.95 CL 36.6 22.7 13.9 20.9 2.17 >50.0 50/6''"
+            }
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 6450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 50,
+            "pen_mm": 102,
+            "w_pct": 18.2,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.4,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "6.00 - 6.45 CL 18.2 2.18 50/4''"
+            }
+          }
+        ],
+        "origin": {
+          "op": 9,
+          "rule": "geology.import"
+        }
+      },
+      {
+        "id": "bh-2",
+        "lat": 8.606949,
+        "lon": 98.045804,
+        "x_mm": -6885,
+        "y_mm": -17883,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 1500,
+        "end_mm": 10500,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 30,
+            "w_pct": 12.5,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.6,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "1.00 - 1.45 CL 12.5 1.90 30"
+            }
+          },
+          {
+            "from_mm": 1500,
+            "to_mm": 1950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 40,
+            "w_pct": 10.3,
+            "ll_pct": 38.9,
+            "pl_pct": 21.5,
+            "gamma_kn_m3": 20.9,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "1.50 - 1.95 CL 38.9 21.5 17.4 10.3 2.13 >50.0 40"
+            }
+          },
+          {
+            "from_mm": 2000,
+            "to_mm": 2450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 66,
+            "w_pct": 13.4,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.4,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "2.00 - 2.45 CL 13.4 2.18 66"
+            }
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 72,
+            "w_pct": 12,
+            "ll_pct": 48,
+            "pl_pct": 21.4,
+            "gamma_kn_m3": 21.6,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "2.50 - 2.95 CL 48.0 21.4 26.6 12.0 2.20 >50.0 72"
+            }
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 3450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 62,
+            "w_pct": 14.6,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.3,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "3.00 - 3.45 CL 14.6 2.17 62"
+            }
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 4950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 32,
+            "w_pct": 18.1,
+            "ll_pct": 42.4,
+            "pl_pct": 20.7,
+            "gamma_kn_m3": 19,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "4.50 - 4.95 CL 42.4 20.7 21.7 18.1 1.94 >50.0 32"
+            }
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 6450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 46,
+            "w_pct": 17.2,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.1,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "6.00 - 6.45 CL 17.2 2.15 46"
+            }
+          },
+          {
+            "from_mm": 7500,
+            "to_mm": 7950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 50,
+            "pen_mm": 127,
+            "w_pct": 16,
+            "ll_pct": 34.6,
+            "pl_pct": 21.7,
+            "gamma_kn_m3": 21.3,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "7.50 - 7.95 CL 34.6 21.7 12.9 16.0 2.17 >50.0 50/5''"
+            }
+          },
+          {
+            "from_mm": 9000,
+            "to_mm": 9450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 50,
+            "pen_mm": 127,
+            "w_pct": 14.8,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.1,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "9.00 - 9.45 CL 14.8 2.15 50/5''"
+            }
+          },
+          {
+            "from_mm": 10500,
+            "to_mm": 10950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 50,
+            "pen_mm": 127,
+            "w_pct": 13.1,
+            "ll_pct": 25.8,
+            "pl_pct": 17.3,
+            "gamma_kn_m3": 21,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 52,
+              "quote": "10.50 - 10.95 CL 25.8 17.3 8.5 13.1 2.14 >50.0 50/5''"
+            }
+          }
+        ],
+        "origin": {
+          "op": 9,
+          "rule": "geology.import"
+        }
+      },
+      {
+        "id": "bh-3",
+        "lat": 8.60698,
+        "lon": 98.045612,
+        "x_mm": -28014,
+        "y_mm": -14455,
+        "ground_z_mm": -1000,
+        "gwt_depth_mm": 1500,
+        "end_mm": 9000,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 41,
+            "w_pct": 24.5,
+            "ll_pct": 41.3,
+            "pl_pct": 20,
+            "gamma_kn_m3": 20.5,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "1.00 - 1.45 CL 41.3 20.0 21.3 24.5 2.09 >50.0 41"
+            }
+          },
+          {
+            "from_mm": 1500,
+            "to_mm": 1950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 55,
+            "w_pct": 26.1,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "1.50 - 1.95 CL 26.1 2.14 55"
+            }
+          },
+          {
+            "from_mm": 2000,
+            "to_mm": 2450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 78,
+            "w_pct": 20.6,
+            "ll_pct": 36.4,
+            "pl_pct": 21.8,
+            "gamma_kn_m3": 21.6,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "2.00 - 2.45 CL 36.4 21.8 14.6 20.6 2.20 >50.0 78"
+            }
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 58,
+            "w_pct": 21.4,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.2,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "2.50 - 2.95 CL 21.4 2.16 58"
+            }
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 3450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 44,
+            "w_pct": 19.1,
+            "ll_pct": 44.8,
+            "pl_pct": 23,
+            "gamma_kn_m3": 20.6,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "3.00 - 3.45 CL 44.8 23.0 21.8 19.1 2.10 >50.0 44"
+            }
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 4950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 44,
+            "w_pct": 20.2,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.6,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "4.50 - 4.95 CL 20.2 2.10 44"
+            }
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 6450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 57,
+            "w_pct": 32.7,
+            "ll_pct": 40.1,
+            "pl_pct": 21.2,
+            "gamma_kn_m3": 21.2,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "6.00 - 6.45 CL 40.1 21.2 18.9 32.7 2.16 >50.0 57"
+            }
+          },
+          {
+            "from_mm": 7500,
+            "to_mm": 7950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 79,
+            "pen_mm": 152,
+            "w_pct": 31.4,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.5,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "7.50 - 7.95 CL 31.4 2.19 79/6''"
+            }
+          },
+          {
+            "from_mm": 9000,
+            "to_mm": 9450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 67,
+            "w_pct": 30.9,
+            "ll_pct": 47,
+            "pl_pct": 21.9,
+            "gamma_kn_m3": 21.3,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "9.00 - 9.45 CL 47.0 21.9 25.1 30.9 2.17 >50.0 67"
+            }
+          }
+        ],
+        "origin": {
+          "op": 9,
+          "rule": "geology.import"
+        }
+      },
+      {
+        "id": "bh-4",
+        "lat": 8.606206,
+        "lon": 98.04557,
+        "x_mm": -32635,
+        "y_mm": -100037,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 2500,
+        "end_mm": 10500,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 28,
+            "w_pct": 18.9,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.6,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "1.00 - 1.45 CL 18.9 1.90 28"
+            }
+          },
+          {
+            "from_mm": 1500,
+            "to_mm": 1950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 33,
+            "w_pct": 20.1,
+            "ll_pct": 45.6,
+            "pl_pct": 22.2,
+            "gamma_kn_m3": 19,
+            "uc_pocket_kpa": 441.3,
+            "src": {
+              "page": 53,
+              "quote": "1.50 - 1.95 CL 45.6 22.2 23.4 20.1 1.94 45.0 33"
+            }
+          },
+          {
+            "from_mm": 2000,
+            "to_mm": 2450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 52,
+            "w_pct": 19,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "2.00 - 2.45 CL 19.0 2.14 52"
+            }
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 43,
+            "w_pct": 22.3,
+            "ll_pct": 41.2,
+            "pl_pct": 20.7,
+            "gamma_kn_m3": 20.5,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "2.50 - 2.95 CL 41.2 20.7 20.5 22.3 2.09 >50.0 43"
+            }
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 3450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 47,
+            "w_pct": 21.1,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.8,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "3.00 - 3.45 CL 21.1 2.12 47"
+            }
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 4950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 47,
+            "w_pct": 21.6,
+            "ll_pct": 37.2,
+            "pl_pct": 21.6,
+            "gamma_kn_m3": 20.8,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "4.50 - 4.95 CL 37.2 21.6 15.6 21.6 2.12 >50.0 47"
+            }
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 6450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 27,
+            "w_pct": 22.8,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.6,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "6.00 - 6.45 CL 22.8 1.90 27"
+            }
+          },
+          {
+            "from_mm": 7500,
+            "to_mm": 7950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 58,
+            "w_pct": 17.2,
+            "ll_pct": 36,
+            "pl_pct": 21.6,
+            "gamma_kn_m3": 21.1,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "7.50 - 7.95 CL 36.0 21.6 14.4 17.2 2.15 >50.0 58"
+            }
+          },
+          {
+            "from_mm": 9000,
+            "to_mm": 9450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 67,
+            "w_pct": 16.4,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.4,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "9.00 - 9.45 CL 16.4 2.18 67"
+            }
+          },
+          {
+            "from_mm": 10500,
+            "to_mm": 10950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 50,
+            "pen_mm": 152,
+            "w_pct": 17.7,
+            "ll_pct": 40.4,
+            "pl_pct": 21.5,
+            "gamma_kn_m3": 21.3,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 53,
+              "quote": "10.50 - 10.95 CL 40.4 21.5 18.9 17.7 2.17 >50.0 50/6''"
+            }
+          }
+        ],
+        "origin": {
+          "op": 9,
+          "rule": "geology.import"
+        }
+      }
+    ],
+    "piles": [
+      {
+        "borehole": "bh-1",
+        "install": "driven",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 19.95
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 23.14
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 27.93
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 4000,
+            "v": 347
+          },
+          {
+            "tip_mm": 5000,
+            "v": 419
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 11,
+          "quote": "Compression Driven Pile Calculation for BH – 1"
+        }
+      },
+      {
+        "borehole": "bh-1",
+        "install": "bored",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 14.96
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 17.36
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 20.95
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 4000,
+            "v": 278
+          },
+          {
+            "tip_mm": 5000,
+            "v": 335
+          },
+          {
+            "tip_mm": 6000,
+            "v": 360
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 14,
+          "quote": "Compression Bored Pile Calculation for BH – 1"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "install": "driven",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 19.95
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 19.95
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 12.77
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 7500,
+            "v": 18.35
+          },
+          {
+            "from_mm": 7500,
+            "to_mm": 9000,
+            "v": 27.93
+          },
+          {
+            "from_mm": 9000,
+            "to_mm": 10500,
+            "v": 27.93
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 4000,
+            "v": 299
+          },
+          {
+            "tip_mm": 5000,
+            "v": 192
+          },
+          {
+            "tip_mm": 6000,
+            "v": 225
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 17,
+          "quote": "Compression Driven Pile Calculation for BH – 2"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "install": "bored",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 14.96
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 14.96
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 9.58
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 7500,
+            "v": 13.77
+          },
+          {
+            "from_mm": 7500,
+            "to_mm": 9000,
+            "v": 20.95
+          },
+          {
+            "from_mm": 9000,
+            "to_mm": 10500,
+            "v": 20.95
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 4000,
+            "v": 239
+          },
+          {
+            "tip_mm": 5000,
+            "v": 153
+          },
+          {
+            "tip_mm": 6000,
+            "v": 180
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 20,
+          "quote": "Compression Bored Pile Calculation for BH – 2"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "install": "driven",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 17.56
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 17.56
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 17.56
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 7500,
+            "v": 22.74
+          },
+          {
+            "from_mm": 7500,
+            "to_mm": 9000,
+            "v": 26.73
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 4000,
+            "v": 263
+          },
+          {
+            "tip_mm": 5000,
+            "v": 263
+          },
+          {
+            "tip_mm": 6000,
+            "v": 315
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 23,
+          "quote": "Compression Driven Pile Calculation for BH – 3"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "install": "bored",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 13.17
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 13.17
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 13.17
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 7500,
+            "v": 17.06
+          },
+          {
+            "from_mm": 7500,
+            "to_mm": 9000,
+            "v": 20.05
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 4000,
+            "v": 211
+          },
+          {
+            "tip_mm": 5000,
+            "v": 211
+          },
+          {
+            "tip_mm": 6000,
+            "v": 252
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 26,
+          "quote": "Compression Bored Pile Calculation for BH – 3"
+        }
+      },
+      {
+        "borehole": "bh-4",
+        "install": "driven",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 15.96
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 18.75
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 18.75
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 7500,
+            "v": 11.31
+          },
+          {
+            "from_mm": 7500,
+            "to_mm": 9000,
+            "v": 23.14
+          },
+          {
+            "from_mm": 9000,
+            "to_mm": 10500,
+            "v": 26.73
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 4000,
+            "v": 281
+          },
+          {
+            "tip_mm": 5000,
+            "v": 281
+          },
+          {
+            "tip_mm": 6000,
+            "v": 281
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 29,
+          "quote": "Compression Driven Pile Calculation for BH – 4"
+        }
+      },
+      {
+        "borehole": "bh-4",
+        "install": "bored",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 11.97
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 14.06
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 14.06
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 7500,
+            "v": 8.08
+          },
+          {
+            "from_mm": 7500,
+            "to_mm": 9000,
+            "v": 17.36
+          },
+          {
+            "from_mm": 9000,
+            "to_mm": 10500,
+            "v": 20.05
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 4000,
+            "v": 225
+          },
+          {
+            "tip_mm": 5000,
+            "v": 225
+          },
+          {
+            "tip_mm": 6000,
+            "v": 225
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 32,
+          "quote": "Compression Bored Pile Calculation for BH – 4"
+        }
+      }
+    ],
+    "shallow": [
+      {
+        "borehole": "bh-1",
+        "depth_mm": 1500,
+        "qa_t_m2": 30.19,
+        "fs": 5,
+        "src": {
+          "page": 35,
+          "quote": "1.50 30.19"
+        }
+      },
+      {
+        "borehole": "bh-1",
+        "depth_mm": 2000,
+        "qa_t_m2": 31.5,
+        "fs": 5,
+        "src": {
+          "page": 35,
+          "quote": "2.00 31.50"
+        }
+      },
+      {
+        "borehole": "bh-1",
+        "depth_mm": 2500,
+        "qa_t_m2": 32.81,
+        "fs": 5,
+        "src": {
+          "page": 35,
+          "quote": "2.50 32.81"
+        }
+      },
+      {
+        "borehole": "bh-1",
+        "depth_mm": 3000,
+        "qa_t_m2": 34.17,
+        "fs": 5,
+        "src": {
+          "page": 35,
+          "quote": "3.00 34.17"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 1500,
+        "qa_t_m2": 30.19,
+        "fs": 5,
+        "src": {
+          "page": 36,
+          "quote": "1.50 30.19"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 2000,
+        "qa_t_m2": 31.5,
+        "fs": 5,
+        "src": {
+          "page": 36,
+          "quote": "2.00 31.50"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 2500,
+        "qa_t_m2": 32.81,
+        "fs": 5,
+        "src": {
+          "page": 36,
+          "quote": "2.50 32.81"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 3000,
+        "qa_t_m2": 34.17,
+        "fs": 5,
+        "src": {
+          "page": 36,
+          "quote": "3.00 34.17"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 1500,
+        "qa_t_m2": 30.19,
+        "fs": 5,
+        "src": {
+          "page": 37,
+          "quote": "1.50 30.19"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 2000,
+        "qa_t_m2": 31.5,
+        "fs": 5,
+        "src": {
+          "page": 37,
+          "quote": "2.00 31.50"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 2500,
+        "qa_t_m2": 32.81,
+        "fs": 5,
+        "src": {
+          "page": 37,
+          "quote": "2.50 32.81"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 3000,
+        "qa_t_m2": 34.17,
+        "fs": 5,
+        "src": {
+          "page": 37,
+          "quote": "3.00 34.17"
+        }
+      },
+      {
+        "borehole": "bh-4",
+        "depth_mm": 1500,
+        "qa_t_m2": 25.88,
+        "fs": 5,
+        "src": {
+          "page": 38,
+          "quote": "1.50 25.88"
+        }
+      },
+      {
+        "borehole": "bh-4",
+        "depth_mm": 2000,
+        "qa_t_m2": 31.5,
+        "fs": 5,
+        "src": {
+          "page": 38,
+          "quote": "2.00 31.50"
+        }
+      },
+      {
+        "borehole": "bh-4",
+        "depth_mm": 2500,
+        "qa_t_m2": 32.81,
+        "fs": 5,
+        "src": {
+          "page": 38,
+          "quote": "2.50 32.81"
+        }
+      },
+      {
+        "borehole": "bh-4",
+        "depth_mm": 3000,
+        "qa_t_m2": 34.17,
+        "fs": 5,
+        "src": {
+          "page": 38,
+          "quote": "3.00 34.17"
+        }
+      }
+    ],
+    "recommendations": [
+      {
+        "text": "It is recommended to primarily use spread foundations. If driven piles are necessary, it is advisable to use Pre-Bored method to install the pile tips without causing damage.",
+        "page": 39
+      },
+      {
+        "text": "For driven piles, always consider slenderness ratio. Slender pile will be more easily damaged. Drop hammer weight should be 0.75 – 2.50 times of the driven pile weight and not less than 3 tons. Consider pilot pile tests for more accurate result.",
+        "page": 39
+      },
+      {
+        "text": "The determination of pile length is controlled by blow count, which is based on the strict pilot pile test.",
+        "page": 40
+      },
+      {
+        "text": "In case of Bored Pile is digged through Sand layer and pile tip on sand layer use WET PROCESS only.",
+        "page": 16
+      }
+    ]
+  },
+  "hazards": {},
+  "brief": {
+    "lang": "th",
+    "levels_count": {
+      "value": 2,
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "บ้านสองชั้น"
+      }
+    },
+    "entry_side": {
+      "value": "N",
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "ทางเข้าอยู่ทิศเหนือ"
+      }
+    },
+    "total_area_m2": {
+      "value": 220,
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "พื้นที่ใช้สอยประมาณ 220 ตารางเมตร"
+      }
+    },
+    "program": [
+      {
+        "id": "spc-1",
+        "kind": "living",
+        "name": "ห้องนั่งเล่น",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 16,
+            "target": 22,
+            "max": 40
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.living"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-2",
+        "kind": "dining",
+        "name": "ห้องรับประทานอาหาร",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 8,
+            "target": 12,
+            "max": 20
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.dining"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-3",
+        "kind": "kitchen",
+        "name": "ห้องครัว",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 8,
+            "target": 12,
+            "max": 20
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-4",
+        "kind": "utility",
+        "name": "ห้องซักรีด",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 3,
+            "target": 5,
+            "max": 10
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.utility"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-5",
+        "kind": "bedroom",
+        "name": "ห้องนอน 1",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 8,
+            "target": 14,
+            "max": 25
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-6",
+        "kind": "bedroom",
+        "name": "ห้องนอน 2",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 8,
+            "target": 14,
+            "max": 25
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-7",
+        "kind": "bedroom",
+        "name": "ห้องนอน 3",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 8,
+            "target": 14,
+            "max": 25
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-8",
+        "kind": "bedroom",
+        "name": "ห้องนอน 4",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 8,
+            "target": 14,
+            "max": 25
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-9",
+        "kind": "bathroom",
+        "name": "ห้องน้ำ 1",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 3,
+            "target": 4.5,
+            "max": 8
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-10",
+        "kind": "bathroom",
+        "name": "ห้องน้ำ 2",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 3,
+            "target": 4.5,
+            "max": 8
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          }
+        },
+        "adjacent": []
+      },
+      {
+        "id": "spc-11",
+        "kind": "bathroom",
+        "name": "ห้องน้ำ 3",
+        "level": "any",
+        "area_m2": {
+          "value": {
+            "min": 3,
+            "target": 4.5,
+            "max": 8
+          },
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          }
+        },
+        "adjacent": []
+      }
+    ],
+    "footprint": {
+      "value": {
+        "shape": "U"
+      },
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "รูปตัวยู"
+      }
+    },
+    "roof": {
+      "value": {
+        "type": "hip",
+        "paving": "mortar"
+      },
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "หลังคาทรงปั้นหยา; ปูกระเบื้องบนปูนทราย"
+      }
+    },
+    "features": [],
+    "assumptions": [
+      {
+        "id": "as-1",
+        "text": "ระยะร่นของบ้านจากแนวเขตที่ดินคือ 2000 มม. คุณไม่ได้ระบุ จึงใช้ค่าเริ่มต้น",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "brief.setback_mm"
+        }
+      }
+    ],
+    "open_questions": [],
+    "confirmed": {
+      "summary_hash": "9e4aac00c771e64363a00852af1d56f6a115b4b0fc895844c109daa59fe56634",
+      "op": 5
+    }
+  },
+  "levels": [
+    {
+      "id": "lvl-1",
+      "name": "ชั้น 1",
+      "elevation_mm": 0,
+      "height_mm": 3200,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "lvl-2",
+      "name": "ชั้น 2",
+      "elevation_mm": 3200,
+      "height_mm": 3200,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    }
+  ],
+  "grid": [
+    {
+      "id": "grd-1",
+      "dir": "x",
+      "pos_mm": 8000,
+      "label": "1",
+      "from_mm": 17900,
+      "to_mm": 29900,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-2",
+      "dir": "x",
+      "pos_mm": 11600,
+      "label": "2",
+      "from_mm": 17900,
+      "to_mm": 29900,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-3",
+      "dir": "x",
+      "pos_mm": 14100,
+      "label": "3",
+      "from_mm": 17900,
+      "to_mm": 29900,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-4",
+      "dir": "x",
+      "pos_mm": 14500,
+      "label": "4",
+      "from_mm": 17900,
+      "to_mm": 29900,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-5",
+      "dir": "x",
+      "pos_mm": 16100,
+      "label": "5",
+      "from_mm": 17900,
+      "to_mm": 29900,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-6",
+      "dir": "x",
+      "pos_mm": 16500,
+      "label": "6",
+      "from_mm": 17900,
+      "to_mm": 29900,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-7",
+      "dir": "x",
+      "pos_mm": 17900,
+      "label": "7",
+      "from_mm": 17900,
+      "to_mm": 29900,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-8",
+      "dir": "x",
+      "pos_mm": 20000,
+      "label": "8",
+      "from_mm": 17900,
+      "to_mm": 29900,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-9",
+      "dir": "y",
+      "pos_mm": 17900,
+      "label": "A",
+      "from_mm": 8000,
+      "to_mm": 20000,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-10",
+      "dir": "y",
+      "pos_mm": 22100,
+      "label": "B",
+      "from_mm": 8000,
+      "to_mm": 20000,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-11",
+      "dir": "y",
+      "pos_mm": 25700,
+      "label": "C",
+      "from_mm": 8000,
+      "to_mm": 20000,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-12",
+      "dir": "y",
+      "pos_mm": 27500,
+      "label": "D",
+      "from_mm": 8000,
+      "to_mm": 20000,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    },
+    {
+      "id": "grd-13",
+      "dir": "y",
+      "pos_mm": 29900,
+      "label": "E",
+      "from_mm": 8000,
+      "to_mm": 20000,
+      "origin": {
+        "op": 8,
+        "rule": "plan.apply"
+      }
+    }
+  ],
+  "lib": {
+    "materials": [
+      {
+        "id": "mat-1",
+        "kind": "masonry",
+        "grade": "งานก่ออิฐ",
+        "norm_class": "masonry",
+        "density_kg_m3": 1200,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "mat-2",
+        "kind": "concrete",
+        "grade": "fc' 240 ksc",
+        "norm_class": "B25",
+        "density_kg_m3": 2500,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "mat-3",
+        "kind": "rebar",
+        "grade": "SD40",
+        "norm_class": "A400",
+        "density_kg_m3": 7850,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "mat-4",
+        "kind": "concrete",
+        "grade": "fc' 350 ksc",
+        "norm_class": "B35",
+        "density_kg_m3": 2500,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      }
+    ],
+    "sections": [
+      {
+        "id": "sec-1",
+        "shape": "rect",
+        "b_mm": 300,
+        "h_mm": 300,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "sec-2",
+        "shape": "rect",
+        "b_mm": 200,
+        "h_mm": 300,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "sec-3",
+        "shape": "rect",
+        "b_mm": 200,
+        "h_mm": 500,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "sec-4",
+        "shape": "rect",
+        "b_mm": 200,
+        "h_mm": 350,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "sec-5",
+        "shape": "rect",
+        "b_mm": 200,
+        "h_mm": 400,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "sec-6",
+        "shape": "rect",
+        "b_mm": 180,
+        "h_mm": 180,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "sec-7",
+        "shape": "rect",
+        "b_mm": 250,
+        "h_mm": 450,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "sec-8",
+        "shape": "rect",
+        "b_mm": 250,
+        "h_mm": 550,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      }
+    ],
+    "wall_types": [
+      {
+        "id": "wtp-1",
+        "name": "ผนังภายนอก 200",
+        "thickness_mm": 200,
+        "material": "mat-1",
+        "infill_gap": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wtp-2",
+        "name": "ผนังกั้นห้อง 100",
+        "thickness_mm": 100,
+        "material": "mat-1",
+        "infill_gap": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wtp-3",
+        "name": "กำแพงกันตกของดาดฟ้า 120",
+        "thickness_mm": 120,
+        "material": "mat-2",
+        "infill_gap": false,
+        "core_out_mm": 100,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      }
+    ],
+    "opening_types": [
+      {
+        "id": "otp-1",
+        "name": "ประตู 700 × 2100",
+        "kind": "door",
+        "width_mm": 700,
+        "height_mm": 2100,
+        "sill_mm": 0,
+        "material": "pvc",
+        "operation": "hinged",
+        "depth_mm": 75,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-2",
+        "name": "ประตู 900 × 2100",
+        "kind": "door",
+        "width_mm": 900,
+        "height_mm": 2100,
+        "sill_mm": 0,
+        "material": "wood",
+        "operation": "hinged",
+        "depth_mm": 74,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-3",
+        "name": "ประตูทางเข้า 1000 × 2100",
+        "kind": "door",
+        "width_mm": 1000,
+        "height_mm": 2100,
+        "sill_mm": 0,
+        "material": "wood",
+        "operation": "hinged",
+        "depth_mm": 74,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-4",
+        "name": "ประตูบานเลื่อน 1800 × 2100",
+        "kind": "door",
+        "width_mm": 1800,
+        "height_mm": 2100,
+        "sill_mm": 0,
+        "material": "aluminium",
+        "operation": "sliding",
+        "depth_mm": 100,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-5",
+        "name": "หน้าต่าง 800 × 1200 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 800,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "operation": "sliding",
+        "depth_mm": 100,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-6",
+        "name": "หน้าต่าง 900 × 1200 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 900,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "operation": "hinged",
+        "depth_mm": 75,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-7",
+        "name": "หน้าต่าง 900 × 1200 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 900,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "operation": "sliding",
+        "depth_mm": 100,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-8",
+        "name": "หน้าต่าง 1000 × 600 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 1000,
+        "height_mm": 600,
+        "sill_mm": 1500,
+        "material": "aluminium",
+        "operation": "hinged",
+        "depth_mm": 75,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-9",
+        "name": "หน้าต่าง 1100 × 600 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 1100,
+        "height_mm": 600,
+        "sill_mm": 1500,
+        "material": "aluminium",
+        "operation": "hinged",
+        "depth_mm": 75,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-10",
+        "name": "หน้าต่าง 1100 × 1200 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 1100,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "operation": "sliding",
+        "depth_mm": 100,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-11",
+        "name": "หน้าต่าง 1200 × 600 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 1200,
+        "height_mm": 600,
+        "sill_mm": 1500,
+        "material": "aluminium",
+        "operation": "hinged",
+        "depth_mm": 75,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-12",
+        "name": "หน้าต่าง 1200 × 1200 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "operation": "sliding",
+        "depth_mm": 100,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-13",
+        "name": "หน้าต่าง 1300 × 1200 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 1300,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "operation": "sliding",
+        "depth_mm": 100,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-14",
+        "name": "หน้าต่าง 1700 × 1200 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 1700,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "operation": "sliding",
+        "depth_mm": 100,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-15",
+        "name": "หน้าต่าง 1900 × 1200 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 1900,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "operation": "sliding",
+        "depth_mm": 100,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "otp-16",
+        "name": "หน้าต่าง 2300 × 1200 สั่งทำพิเศษ",
+        "kind": "window",
+        "width_mm": 2300,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "operation": "sliding",
+        "depth_mm": 100,
+        "custom": true,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      }
+    ]
+  },
+  "arch": {
+    "derived_from": "f1ad98f8482e302493a3180a563701f0c862e6c945a9a2152e7f1e26e2d1ca53",
+    "rooms_from": "51e0731c9c47369d2ce67b14253c672ebc28a9a197f1de6b9944f2c41eb08df3",
+    "spaces": [
+      {
+        "id": "spc-1",
+        "level": "lvl-1",
+        "kind": "living",
+        "name": "ห้องนั่งเล่น",
+        "contour": [
+          [
+            8000,
+            17900
+          ],
+          [
+            16100,
+            17900
+          ],
+          [
+            16100,
+            22100
+          ],
+          [
+            8000,
+            22100
+          ]
+        ],
+        "net_area_m2": 32.0225,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-2",
+        "level": "lvl-1",
+        "kind": "dining",
+        "name": "ห้องรับประทานอาหาร",
+        "contour": [
+          [
+            11600,
+            22100
+          ],
+          [
+            17900,
+            22100
+          ],
+          [
+            17900,
+            25700
+          ],
+          [
+            11600,
+            25700
+          ]
+        ],
+        "net_area_m2": 21.525,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-3",
+        "level": "lvl-1",
+        "kind": "kitchen",
+        "name": "ห้องครัว",
+        "contour": [
+          [
+            16100,
+            17900
+          ],
+          [
+            20000,
+            17900
+          ],
+          [
+            20000,
+            22100
+          ],
+          [
+            16100,
+            22100
+          ]
+        ],
+        "net_area_m2": 15.1875,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-4",
+        "level": "lvl-1",
+        "kind": "utility",
+        "name": "ห้องซักรีด",
+        "contour": [
+          [
+            17900,
+            22100
+          ],
+          [
+            20000,
+            22100
+          ],
+          [
+            20000,
+            25700
+          ],
+          [
+            17900,
+            25700
+          ]
+        ],
+        "net_area_m2": 6.825,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-5",
+        "level": "lvl-1",
+        "kind": "bedroom",
+        "name": "ห้องนอน 1",
+        "contour": [
+          [
+            8000,
+            25700
+          ],
+          [
+            14100,
+            25700
+          ],
+          [
+            14100,
+            29900
+          ],
+          [
+            8000,
+            29900
+          ]
+        ],
+        "net_area_m2": 23.9225,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-6",
+        "level": "lvl-2",
+        "kind": "bedroom",
+        "name": "ห้องนอน 2",
+        "contour": [
+          [
+            11600,
+            17900
+          ],
+          [
+            14500,
+            17900
+          ],
+          [
+            14500,
+            25700
+          ],
+          [
+            11600,
+            25700
+          ]
+        ],
+        "net_area_m2": 21.0375,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-7",
+        "level": "lvl-2",
+        "kind": "bedroom",
+        "name": "ห้องนอน 3",
+        "contour": [
+          [
+            14500,
+            17900
+          ],
+          [
+            20000,
+            17900
+          ],
+          [
+            20000,
+            22100
+          ],
+          [
+            14500,
+            22100
+          ]
+        ],
+        "net_area_m2": 21.6675,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-8",
+        "level": "lvl-2",
+        "kind": "bedroom",
+        "name": "ห้องนอน 4",
+        "contour": [
+          [
+            16500,
+            22100
+          ],
+          [
+            20000,
+            22100
+          ],
+          [
+            20000,
+            27500
+          ],
+          [
+            16500,
+            27500
+          ]
+        ],
+        "net_area_m2": 17.755,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-9",
+        "level": "lvl-1",
+        "kind": "bathroom",
+        "name": "ห้องน้ำ 1",
+        "contour": [
+          [
+            16500,
+            25700
+          ],
+          [
+            20000,
+            25700
+          ],
+          [
+            20000,
+            27500
+          ],
+          [
+            16500,
+            27500
+          ]
+        ],
+        "net_area_m2": 5.695,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-10",
+        "level": "lvl-2",
+        "kind": "bathroom",
+        "name": "ห้องน้ำ 2",
+        "contour": [
+          [
+            11600,
+            25700
+          ],
+          [
+            14500,
+            25700
+          ],
+          [
+            14500,
+            27500
+          ],
+          [
+            11600,
+            27500
+          ]
+        ],
+        "net_area_m2": 4.675,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-11",
+        "level": "lvl-2",
+        "kind": "bathroom",
+        "name": "ห้องน้ำ 3",
+        "contour": [
+          [
+            11600,
+            27500
+          ],
+          [
+            14500,
+            27500
+          ],
+          [
+            14500,
+            29900
+          ],
+          [
+            11600,
+            29900
+          ]
+        ],
+        "net_area_m2": 6.1875,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-12",
+        "level": "lvl-1",
+        "kind": "stair",
+        "name": "บันได",
+        "contour": [
+          [
+            16500,
+            27500
+          ],
+          [
+            20000,
+            27500
+          ],
+          [
+            20000,
+            29900
+          ],
+          [
+            16500,
+            29900
+          ]
+        ],
+        "net_area_m2": 7.65,
+        "open_sides": [
+          3
+        ],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-13",
+        "level": "lvl-2",
+        "kind": "stair",
+        "name": "บันได",
+        "contour": [
+          [
+            16500,
+            27500
+          ],
+          [
+            20000,
+            27500
+          ],
+          [
+            20000,
+            29900
+          ],
+          [
+            16500,
+            29900
+          ]
+        ],
+        "net_area_m2": 7.65,
+        "open_sides": [
+          3
+        ],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-14",
+        "level": "lvl-1",
+        "kind": "hall",
+        "name": "โถง",
+        "contour": [
+          [
+            14100,
+            25700
+          ],
+          [
+            16500,
+            25700
+          ],
+          [
+            16500,
+            29900
+          ],
+          [
+            14100,
+            29900
+          ]
+        ],
+        "net_area_m2": 9.43,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-15",
+        "level": "lvl-2",
+        "kind": "hall",
+        "name": "โถง",
+        "contour": [
+          [
+            14500,
+            22100
+          ],
+          [
+            16500,
+            22100
+          ],
+          [
+            16500,
+            29900
+          ],
+          [
+            14500,
+            29900
+          ]
+        ],
+        "net_area_m2": 14.65,
+        "open_sides": [],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-16",
+        "level": "lvl-2",
+        "kind": "terrace",
+        "name": "ระเบียง",
+        "contour": [
+          [
+            8000,
+            17900
+          ],
+          [
+            11600,
+            17900
+          ],
+          [
+            11600,
+            22100
+          ],
+          [
+            8000,
+            22100
+          ]
+        ],
+        "net_area_m2": 14.4768,
+        "open_sides": [],
+        "open_sky": {
+          "paving": "mortar",
+          "drains": [
+            {
+              "kind": "spout",
+              "at": [
+                8000,
+                18500
+              ]
+            },
+            {
+              "kind": "overflow",
+              "at": [
+                8000,
+                19400
+              ]
+            }
+          ]
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "spc-17",
+        "level": "lvl-2",
+        "kind": "terrace",
+        "name": "ระเบียง",
+        "contour": [
+          [
+            8000,
+            25700
+          ],
+          [
+            11600,
+            25700
+          ],
+          [
+            11600,
+            29900
+          ],
+          [
+            8000,
+            29900
+          ]
+        ],
+        "net_area_m2": 14.4768,
+        "open_sides": [],
+        "open_sky": {
+          "paving": "mortar",
+          "drains": [
+            {
+              "kind": "spout",
+              "at": [
+                8000,
+                26300
+              ]
+            },
+            {
+              "kind": "overflow",
+              "at": [
+                8000,
+                27200
+              ]
+            }
+          ]
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      }
+    ],
+    "walls": [
+      {
+        "id": "wal-1",
+        "level": "lvl-1",
+        "a": [
+          8000,
+          22100
+        ],
+        "b": [
+          8000,
+          17900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-2",
+        "level": "lvl-1",
+        "a": [
+          8000,
+          29900
+        ],
+        "b": [
+          8000,
+          25700
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-3",
+        "level": "lvl-1",
+        "a": [
+          11600,
+          25700
+        ],
+        "b": [
+          11600,
+          22100
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-4",
+        "level": "lvl-1",
+        "a": [
+          14100,
+          25700
+        ],
+        "b": [
+          14100,
+          29900
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-5",
+        "level": "lvl-1",
+        "a": [
+          16100,
+          17900
+        ],
+        "b": [
+          16100,
+          22100
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-6",
+        "level": "lvl-1",
+        "a": [
+          16500,
+          25700
+        ],
+        "b": [
+          16500,
+          27500
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-7",
+        "level": "lvl-1",
+        "a": [
+          17900,
+          22100
+        ],
+        "b": [
+          17900,
+          25700
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-8",
+        "level": "lvl-1",
+        "a": [
+          20000,
+          17900
+        ],
+        "b": [
+          20000,
+          22100
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-9",
+        "level": "lvl-1",
+        "a": [
+          20000,
+          22100
+        ],
+        "b": [
+          20000,
+          25700
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-10",
+        "level": "lvl-1",
+        "a": [
+          20000,
+          25700
+        ],
+        "b": [
+          20000,
+          27500
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-11",
+        "level": "lvl-1",
+        "a": [
+          20000,
+          27500
+        ],
+        "b": [
+          20000,
+          29900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-12",
+        "level": "lvl-1",
+        "a": [
+          8000,
+          17900
+        ],
+        "b": [
+          16100,
+          17900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-13",
+        "level": "lvl-1",
+        "a": [
+          16100,
+          17900
+        ],
+        "b": [
+          20000,
+          17900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-14",
+        "level": "lvl-1",
+        "a": [
+          11600,
+          22100
+        ],
+        "b": [
+          8000,
+          22100
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-15",
+        "level": "lvl-1",
+        "a": [
+          11600,
+          22100
+        ],
+        "b": [
+          16100,
+          22100
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-16",
+        "level": "lvl-1",
+        "a": [
+          16100,
+          22100
+        ],
+        "b": [
+          17900,
+          22100
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-17",
+        "level": "lvl-1",
+        "a": [
+          17900,
+          22100
+        ],
+        "b": [
+          20000,
+          22100
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-18",
+        "level": "lvl-1",
+        "a": [
+          8000,
+          25700
+        ],
+        "b": [
+          11600,
+          25700
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-19",
+        "level": "lvl-1",
+        "a": [
+          11600,
+          25700
+        ],
+        "b": [
+          14100,
+          25700
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-20",
+        "level": "lvl-1",
+        "a": [
+          14100,
+          25700
+        ],
+        "b": [
+          16500,
+          25700
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-21",
+        "level": "lvl-1",
+        "a": [
+          16500,
+          25700
+        ],
+        "b": [
+          17900,
+          25700
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-22",
+        "level": "lvl-1",
+        "a": [
+          17900,
+          25700
+        ],
+        "b": [
+          20000,
+          25700
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-23",
+        "level": "lvl-1",
+        "a": [
+          16500,
+          27500
+        ],
+        "b": [
+          20000,
+          27500
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-24",
+        "level": "lvl-1",
+        "a": [
+          14100,
+          29900
+        ],
+        "b": [
+          8000,
+          29900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-25",
+        "level": "lvl-1",
+        "a": [
+          16500,
+          29900
+        ],
+        "b": [
+          14100,
+          29900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-26",
+        "level": "lvl-1",
+        "a": [
+          20000,
+          29900
+        ],
+        "b": [
+          16500,
+          29900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-27",
+        "level": "lvl-2",
+        "a": [
+          8000,
+          22100
+        ],
+        "b": [
+          8000,
+          17900
+        ],
+        "type": "wtp-3",
+        "height_mm": 1220,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-28",
+        "level": "lvl-2",
+        "a": [
+          8000,
+          29900
+        ],
+        "b": [
+          8000,
+          25700
+        ],
+        "type": "wtp-3",
+        "height_mm": 1220,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-29",
+        "level": "lvl-2",
+        "a": [
+          11600,
+          22100
+        ],
+        "b": [
+          11600,
+          17900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-30",
+        "level": "lvl-2",
+        "a": [
+          11600,
+          25700
+        ],
+        "b": [
+          11600,
+          22100
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-31",
+        "level": "lvl-2",
+        "a": [
+          11600,
+          27500
+        ],
+        "b": [
+          11600,
+          25700
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-32",
+        "level": "lvl-2",
+        "a": [
+          11600,
+          29900
+        ],
+        "b": [
+          11600,
+          27500
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-33",
+        "level": "lvl-2",
+        "a": [
+          14500,
+          17900
+        ],
+        "b": [
+          14500,
+          22100
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-34",
+        "level": "lvl-2",
+        "a": [
+          14500,
+          22100
+        ],
+        "b": [
+          14500,
+          25700
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-35",
+        "level": "lvl-2",
+        "a": [
+          14500,
+          25700
+        ],
+        "b": [
+          14500,
+          27500
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-36",
+        "level": "lvl-2",
+        "a": [
+          14500,
+          27500
+        ],
+        "b": [
+          14500,
+          29900
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-37",
+        "level": "lvl-2",
+        "a": [
+          16500,
+          22100
+        ],
+        "b": [
+          16500,
+          27500
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-38",
+        "level": "lvl-2",
+        "a": [
+          20000,
+          17900
+        ],
+        "b": [
+          20000,
+          22100
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-39",
+        "level": "lvl-2",
+        "a": [
+          20000,
+          22100
+        ],
+        "b": [
+          20000,
+          27500
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-40",
+        "level": "lvl-2",
+        "a": [
+          20000,
+          27500
+        ],
+        "b": [
+          20000,
+          29900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-41",
+        "level": "lvl-2",
+        "a": [
+          8000,
+          17900
+        ],
+        "b": [
+          11600,
+          17900
+        ],
+        "type": "wtp-3",
+        "height_mm": 1220,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-42",
+        "level": "lvl-2",
+        "a": [
+          11600,
+          17900
+        ],
+        "b": [
+          14500,
+          17900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-43",
+        "level": "lvl-2",
+        "a": [
+          14500,
+          17900
+        ],
+        "b": [
+          20000,
+          17900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-44",
+        "level": "lvl-2",
+        "a": [
+          11600,
+          22100
+        ],
+        "b": [
+          8000,
+          22100
+        ],
+        "type": "wtp-3",
+        "height_mm": 1220,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-45",
+        "level": "lvl-2",
+        "a": [
+          14500,
+          22100
+        ],
+        "b": [
+          16500,
+          22100
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-46",
+        "level": "lvl-2",
+        "a": [
+          16500,
+          22100
+        ],
+        "b": [
+          20000,
+          22100
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-47",
+        "level": "lvl-2",
+        "a": [
+          8000,
+          25700
+        ],
+        "b": [
+          11600,
+          25700
+        ],
+        "type": "wtp-3",
+        "height_mm": 1220,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-48",
+        "level": "lvl-2",
+        "a": [
+          11600,
+          25700
+        ],
+        "b": [
+          14500,
+          25700
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-49",
+        "level": "lvl-2",
+        "a": [
+          11600,
+          27500
+        ],
+        "b": [
+          14500,
+          27500
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-50",
+        "level": "lvl-2",
+        "a": [
+          16500,
+          27500
+        ],
+        "b": [
+          20000,
+          27500
+        ],
+        "type": "wtp-2",
+        "height_mm": 3200,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-51",
+        "level": "lvl-2",
+        "a": [
+          11600,
+          29900
+        ],
+        "b": [
+          8000,
+          29900
+        ],
+        "type": "wtp-3",
+        "height_mm": 1220,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-52",
+        "level": "lvl-2",
+        "a": [
+          14500,
+          29900
+        ],
+        "b": [
+          11600,
+          29900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-53",
+        "level": "lvl-2",
+        "a": [
+          16500,
+          29900
+        ],
+        "b": [
+          14500,
+          29900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "wal-54",
+        "level": "lvl-2",
+        "a": [
+          20000,
+          29900
+        ],
+        "b": [
+          16500,
+          29900
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      }
+    ],
+    "openings": [
+      {
+        "id": "opn-1",
+        "host": "wal-3",
+        "kind": "window",
+        "offset_mm": 650,
+        "width_mm": 2300,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-16",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-2",
+        "host": "wal-4",
+        "kind": "door",
+        "offset_mm": 1650,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "swing": {
+          "side": "left",
+          "hinge": "a"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-3",
+        "host": "wal-5",
+        "kind": "door",
+        "offset_mm": 1650,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "swing": {
+          "side": "right",
+          "hinge": "a"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-4",
+        "host": "wal-6",
+        "kind": "door",
+        "offset_mm": 550,
+        "width_mm": 700,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "swing": {
+          "side": "right",
+          "hinge": "a"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-5",
+        "host": "wal-8",
+        "kind": "window",
+        "offset_mm": 1700,
+        "width_mm": 800,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-5",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-6",
+        "host": "wal-9",
+        "kind": "window",
+        "offset_mm": 1200,
+        "width_mm": 1200,
+        "sill_mm": 1500,
+        "head_mm": 2100,
+        "type": "otp-11",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-7",
+        "host": "wal-10",
+        "kind": "window",
+        "offset_mm": 400,
+        "width_mm": 1000,
+        "sill_mm": 1500,
+        "head_mm": 2100,
+        "type": "otp-8",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-8",
+        "host": "wal-12",
+        "kind": "window",
+        "offset_mm": 950,
+        "width_mm": 1700,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-14",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-9",
+        "host": "wal-12",
+        "kind": "window",
+        "offset_mm": 4650,
+        "width_mm": 800,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-5",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-10",
+        "host": "wal-13",
+        "kind": "window",
+        "offset_mm": 1550,
+        "width_mm": 800,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-5",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-11",
+        "host": "wal-14",
+        "kind": "door",
+        "offset_mm": 1400,
+        "width_mm": 1800,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-4",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-12",
+        "host": "wal-14",
+        "kind": "window",
+        "offset_mm": 250,
+        "width_mm": 900,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-7",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-13",
+        "host": "wal-15",
+        "kind": "door",
+        "offset_mm": 1000,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "swing": {
+          "side": "right",
+          "hinge": "b"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-14",
+        "host": "wal-17",
+        "kind": "door",
+        "offset_mm": 600,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "swing": {
+          "side": "left",
+          "hinge": "a"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-15",
+        "host": "wal-18",
+        "kind": "window",
+        "offset_mm": 1150,
+        "width_mm": 1300,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-13",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-16",
+        "host": "wal-20",
+        "kind": "door",
+        "offset_mm": 950,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "swing": {
+          "side": "right",
+          "hinge": "b"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-17",
+        "host": "wal-24",
+        "kind": "window",
+        "offset_mm": 3650,
+        "width_mm": 1300,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-13",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-18",
+        "host": "wal-25",
+        "kind": "door",
+        "offset_mm": 500,
+        "width_mm": 1000,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "swing": {
+          "side": "left",
+          "hinge": "a"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-19",
+        "host": "wal-29",
+        "kind": "door",
+        "offset_mm": 1200,
+        "width_mm": 1800,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-4",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-20",
+        "host": "wal-30",
+        "kind": "window",
+        "offset_mm": 1250,
+        "width_mm": 1100,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-10",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-21",
+        "host": "wal-31",
+        "kind": "door",
+        "offset_mm": 550,
+        "width_mm": 700,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "swing": {
+          "side": "right",
+          "hinge": "b"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-22",
+        "host": "wal-32",
+        "kind": "door",
+        "offset_mm": 850,
+        "width_mm": 700,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "swing": {
+          "side": "left",
+          "hinge": "b"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-23",
+        "host": "wal-34",
+        "kind": "door",
+        "offset_mm": 1350,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "swing": {
+          "side": "left",
+          "hinge": "b"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-24",
+        "host": "wal-35",
+        "kind": "door",
+        "offset_mm": 550,
+        "width_mm": 700,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "swing": {
+          "side": "left",
+          "hinge": "a"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-25",
+        "host": "wal-36",
+        "kind": "door",
+        "offset_mm": 850,
+        "width_mm": 700,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "swing": {
+          "side": "left",
+          "hinge": "a"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-26",
+        "host": "wal-37",
+        "kind": "door",
+        "offset_mm": 2250,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "swing": {
+          "side": "right",
+          "hinge": "a"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-27",
+        "host": "wal-38",
+        "kind": "window",
+        "offset_mm": 1500,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-12",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-28",
+        "host": "wal-39",
+        "kind": "window",
+        "offset_mm": 850,
+        "width_mm": 1900,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-15",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-29",
+        "host": "wal-42",
+        "kind": "window",
+        "offset_mm": 900,
+        "width_mm": 1100,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-10",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-30",
+        "host": "wal-43",
+        "kind": "window",
+        "offset_mm": 2150,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-12",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-31",
+        "host": "wal-45",
+        "kind": "door",
+        "offset_mm": 550,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "swing": {
+          "side": "right",
+          "hinge": "a"
+        },
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-32",
+        "host": "wal-52",
+        "kind": "window",
+        "offset_mm": 900,
+        "width_mm": 1100,
+        "sill_mm": 1500,
+        "head_mm": 2100,
+        "type": "otp-9",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      },
+      {
+        "id": "opn-33",
+        "host": "wal-53",
+        "kind": "window",
+        "offset_mm": 550,
+        "width_mm": 900,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-6",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      }
+    ],
+    "stairs": [
+      {
+        "id": "str-1",
+        "from": "lvl-1",
+        "to": "lvl-2",
+        "kind": "u_shape",
+        "rect": {
+          "min": [
+            17000,
+            27550
+          ],
+          "max": [
+            19900,
+            29450
+          ]
+        },
+        "risers": 17,
+        "tread_mm": 250,
+        "width_mm": 900,
+        "start": "x_min",
+        "hand": "right",
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      }
+    ],
+    "roofs": [
+      {
+        "id": "rof-1",
+        "kind": "hip",
+        "slope_deg": 25,
+        "overhang_mm": 900,
+        "thickness_mm": 250,
+        "planes": [
+          {
+            "points": [
+              [
+                10700,
+                17000,
+                5980
+              ],
+              [
+                20900,
+                17000,
+                5980
+              ],
+              [
+                15800,
+                22100,
+                8358
+              ]
+            ]
+          },
+          {
+            "points": [
+              [
+                20900,
+                17000,
+                5980
+              ],
+              [
+                20900,
+                30800,
+                5980
+              ],
+              [
+                15800,
+                25700,
+                8358
+              ],
+              [
+                15800,
+                22100,
+                8358
+              ]
+            ]
+          },
+          {
+            "points": [
+              [
+                20900,
+                30800,
+                5980
+              ],
+              [
+                10700,
+                30800,
+                5980
+              ],
+              [
+                15800,
+                25700,
+                8358
+              ]
+            ]
+          },
+          {
+            "points": [
+              [
+                10700,
+                30800,
+                5980
+              ],
+              [
+                10700,
+                17000,
+                5980
+              ],
+              [
+                15800,
+                22100,
+                8358
+              ],
+              [
+                15800,
+                25700,
+                8358
+              ]
+            ]
+          }
+        ],
+        "origin": {
+          "op": 8,
+          "rule": "plan.apply"
+        }
+      }
+    ]
+  },
+  "struct": {
+    "derived_from": {
+      "arch": "b6a7796d0215435e88e385238fd572cc11cce1cb76b77323858f46c07760b68c",
+      "grid": "a6ca76035f6ff31ef5b993e00fb6e7e7d99da2438fccc92ed15290875d14ee90",
+      "levels": "b9c8350c1a7cfedf9d27eba1573aaf2bb83db88ed448c7fd15ffcd80f2651b39",
+      "geology": "3bea89fa3144dc3fa5474fb392e259766ae27e0381b27840d1abf49ed04ce603",
+      "site": "8610b0c18246f11ef62a36fd69695c0344ceb01fcaabee627093e2a457cc49a2"
+    },
+    "foundation_choice": {
+      "kind": "pile_caps",
+      "rule": 5,
+      "reason": "ใช้ฐานรากเสาเข็มแยกใต้เสาแต่ละต้น มีคานคอดินเชื่อมระหว่างฐาน รวมพื้นชั้นล่างแล้วใช้คอนกรีต 30.2 ลบ.ม. ส่วนฐานรากแผ่ปูพรมต้องใช้ 63.9 ลบ.ม."
+    },
+    "columns": [
+      {
+        "id": "col-1",
+        "node": {
+          "x": "grd-1",
+          "y": "grd-9"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 3030,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-2",
+        "node": {
+          "x": "grd-2",
+          "y": "grd-9"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-3",
+        "node": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-4",
+        "node": {
+          "x": "grd-8",
+          "y": "grd-9"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-5",
+        "node": {
+          "x": "grd-1",
+          "y": "grd-10"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 3030,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-6",
+        "node": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-7",
+        "node": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-8",
+        "node": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-9",
+        "node": {
+          "x": "grd-1",
+          "y": "grd-11"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 3030,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-10",
+        "node": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-11",
+        "node": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-12",
+        "node": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-13",
+        "node": {
+          "x": "grd-1",
+          "y": "grd-13"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 3030,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-14",
+        "node": {
+          "x": "grd-2",
+          "y": "grd-13"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-15",
+        "node": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "col-16",
+        "node": {
+          "x": "grd-8",
+          "y": "grd-13"
+        },
+        "bottom_z_mm": -650,
+        "top_z_mm": 6400,
+        "section": "sec-1",
+        "material": "mat-2",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      }
+    ],
+    "beams": [
+      {
+        "id": "bem-1",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-9"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "top_z_mm": 3030,
+        "section": "sec-2",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-2",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-3",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-9"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-4",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "top_z_mm": 3030,
+        "section": "sec-2",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-5",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-6",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-7",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "top_z_mm": 3030,
+        "section": "sec-2",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-8",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-9",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-10",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-13"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "top_z_mm": 3030,
+        "section": "sec-2",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-11",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-13"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-12",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-13",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "top_z_mm": 3030,
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-14",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "top_z_mm": 3030,
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-15",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-5",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-16",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-5",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-17",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-5",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-18",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-19",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-20",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-21",
+        "a": {
+          "x": "grd-6",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-6",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-22",
+        "a": {
+          "x": "grd-8",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-23",
+        "a": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-24",
+        "a": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-25",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-26",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-9"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-27",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-28",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-29",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-30",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-31",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-13"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-32",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-3",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-33",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-34",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-35",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-36",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-37",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-38",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-39",
+        "a": {
+          "x": "grd-8",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-40",
+        "a": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "bem-41",
+        "a": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-13"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-4",
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      }
+    ],
+    "slabs": [
+      {
+        "id": "slb-1",
+        "level": "lvl-2",
+        "contour": [
+          [
+            11600,
+            17900
+          ],
+          [
+            14500,
+            17900
+          ],
+          [
+            14500,
+            22100
+          ],
+          [
+            11600,
+            22100
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "slb-2",
+        "level": "lvl-2",
+        "contour": [
+          [
+            14500,
+            17900
+          ],
+          [
+            20000,
+            17900
+          ],
+          [
+            20000,
+            22100
+          ],
+          [
+            14500,
+            22100
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "slb-3",
+        "level": "lvl-2",
+        "contour": [
+          [
+            11600,
+            22100
+          ],
+          [
+            14500,
+            22100
+          ],
+          [
+            14500,
+            25700
+          ],
+          [
+            11600,
+            25700
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "slb-4",
+        "level": "lvl-2",
+        "contour": [
+          [
+            14500,
+            22100
+          ],
+          [
+            20000,
+            22100
+          ],
+          [
+            20000,
+            25700
+          ],
+          [
+            14500,
+            25700
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "slb-5",
+        "level": "lvl-2",
+        "contour": [
+          [
+            11600,
+            25700
+          ],
+          [
+            14500,
+            25700
+          ],
+          [
+            14500,
+            29900
+          ],
+          [
+            11600,
+            29900
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "slb-6",
+        "level": "lvl-2",
+        "contour": [
+          [
+            14500,
+            25700
+          ],
+          [
+            16500,
+            25700
+          ],
+          [
+            16500,
+            29900
+          ],
+          [
+            14500,
+            29900
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "one_way",
+        "holes": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "slb-7",
+        "level": "lvl-2",
+        "contour": [
+          [
+            16500,
+            25700
+          ],
+          [
+            20000,
+            25700
+          ],
+          [
+            20000,
+            29900
+          ],
+          [
+            16500,
+            29900
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [
+          "str-1"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "slb-8",
+        "level": "lvl-2",
+        "contour": [
+          [
+            8000,
+            17900
+          ],
+          [
+            11600,
+            17900
+          ],
+          [
+            11600,
+            22100
+          ],
+          [
+            8000,
+            22100
+          ]
+        ],
+        "thickness_mm": 130,
+        "drop_mm": 170,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "slb-9",
+        "level": "lvl-2",
+        "contour": [
+          [
+            8000,
+            25700
+          ],
+          [
+            11600,
+            25700
+          ],
+          [
+            11600,
+            29900
+          ],
+          [
+            8000,
+            29900
+          ]
+        ],
+        "thickness_mm": 130,
+        "drop_mm": 170,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      }
+    ],
+    "footings": [
+      {
+        "id": "ftg-1",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            7775,
+            17675
+          ],
+          [
+            8225,
+            17675
+          ],
+          [
+            8225,
+            18125
+          ],
+          [
+            7775,
+            18125
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-1"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-2",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            11100,
+            17675
+          ],
+          [
+            12100,
+            17675
+          ],
+          [
+            12100,
+            18125
+          ],
+          [
+            11100,
+            18125
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-2",
+          "pil-3"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-3",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            14000,
+            17675
+          ],
+          [
+            15000,
+            17675
+          ],
+          [
+            15000,
+            18125
+          ],
+          [
+            14000,
+            18125
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-4",
+          "pil-5"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-4",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            19500,
+            17675
+          ],
+          [
+            20500,
+            17675
+          ],
+          [
+            20500,
+            18125
+          ],
+          [
+            19500,
+            18125
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-6",
+          "pil-7"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-5",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            7775,
+            21875
+          ],
+          [
+            8225,
+            21875
+          ],
+          [
+            8225,
+            22325
+          ],
+          [
+            7775,
+            22325
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-8"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-6",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            11375,
+            21600
+          ],
+          [
+            11825,
+            21600
+          ],
+          [
+            11825,
+            22600
+          ],
+          [
+            11375,
+            22600
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-9",
+          "pil-10"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-7",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            14000,
+            21875
+          ],
+          [
+            15000,
+            21875
+          ],
+          [
+            15000,
+            22325
+          ],
+          [
+            14000,
+            22325
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-11",
+          "pil-12"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-8",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            19775,
+            21600
+          ],
+          [
+            20225,
+            21600
+          ],
+          [
+            20225,
+            22600
+          ],
+          [
+            19775,
+            22600
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-13",
+          "pil-14"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-9",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            7775,
+            25475
+          ],
+          [
+            8225,
+            25475
+          ],
+          [
+            8225,
+            25925
+          ],
+          [
+            7775,
+            25925
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-15"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-10",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            11375,
+            25200
+          ],
+          [
+            11825,
+            25200
+          ],
+          [
+            11825,
+            26200
+          ],
+          [
+            11375,
+            26200
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-16",
+          "pil-17"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-11",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            14000,
+            25475
+          ],
+          [
+            15000,
+            25475
+          ],
+          [
+            15000,
+            25925
+          ],
+          [
+            14000,
+            25925
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-18",
+          "pil-19"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-12",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            19775,
+            25200
+          ],
+          [
+            20225,
+            25200
+          ],
+          [
+            20225,
+            26200
+          ],
+          [
+            19775,
+            26200
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-20",
+          "pil-21"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-13",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            7775,
+            29675
+          ],
+          [
+            8225,
+            29675
+          ],
+          [
+            8225,
+            30125
+          ],
+          [
+            7775,
+            30125
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-22"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-14",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            11100,
+            29675
+          ],
+          [
+            12100,
+            29675
+          ],
+          [
+            12100,
+            30125
+          ],
+          [
+            11100,
+            30125
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-23",
+          "pil-24"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-15",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            14000,
+            29675
+          ],
+          [
+            15000,
+            29675
+          ],
+          [
+            15000,
+            30125
+          ],
+          [
+            14000,
+            30125
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-25",
+          "pil-26"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-16",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            19500,
+            29675
+          ],
+          [
+            20500,
+            29675
+          ],
+          [
+            20500,
+            30125
+          ],
+          [
+            19500,
+            30125
+          ]
+        ],
+        "top_z_mm": -650,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-27",
+          "pil-28"
+        ],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-17",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-10"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-18",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-13"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-19",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-20",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-21",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-13"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-22",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-23",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-24",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-25",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-8",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-26",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-27",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-13"
+        },
+        "top_z_mm": -100,
+        "section": "sec-7",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-28",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-9"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-29",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-30",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-9"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-9"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-31",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-32",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-33",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-10"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-10"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-34",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-35",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-36",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-11"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-11"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-37",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-13"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-13"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-38",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-13"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-39",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-13"
+        },
+        "b": {
+          "x": "grd-8",
+          "y": "grd-13"
+        },
+        "top_z_mm": -100,
+        "section": "sec-8",
+        "piles": [],
+        "material": "mat-2",
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      }
+    ],
+    "piles": [
+      {
+        "id": "pil-1",
+        "x_mm": 8000,
+        "y_mm": 17900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-1",
+        "column": "col-1",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-2",
+        "x_mm": 11325,
+        "y_mm": 17900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-2",
+        "column": "col-2",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-3",
+        "x_mm": 11875,
+        "y_mm": 17900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-2",
+        "column": "col-2",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-4",
+        "x_mm": 14225,
+        "y_mm": 17900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-3",
+        "column": "col-3",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-5",
+        "x_mm": 14775,
+        "y_mm": 17900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-3",
+        "column": "col-3",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-6",
+        "x_mm": 19725,
+        "y_mm": 17900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-4",
+        "column": "col-4",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-7",
+        "x_mm": 20275,
+        "y_mm": 17900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-4",
+        "column": "col-4",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-8",
+        "x_mm": 8000,
+        "y_mm": 22100,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-5",
+        "column": "col-5",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-9",
+        "x_mm": 11600,
+        "y_mm": 21825,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-6",
+        "column": "col-6",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-10",
+        "x_mm": 11600,
+        "y_mm": 22375,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-6",
+        "column": "col-6",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-11",
+        "x_mm": 14225,
+        "y_mm": 22100,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-7",
+        "column": "col-7",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-12",
+        "x_mm": 14775,
+        "y_mm": 22100,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-7",
+        "column": "col-7",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-13",
+        "x_mm": 20000,
+        "y_mm": 21825,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-8",
+        "column": "col-8",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-14",
+        "x_mm": 20000,
+        "y_mm": 22375,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-8",
+        "column": "col-8",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-15",
+        "x_mm": 8000,
+        "y_mm": 25700,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-9",
+        "column": "col-9",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-16",
+        "x_mm": 11600,
+        "y_mm": 25425,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-10",
+        "column": "col-10",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-17",
+        "x_mm": 11600,
+        "y_mm": 25975,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-10",
+        "column": "col-10",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-18",
+        "x_mm": 14225,
+        "y_mm": 25700,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-11",
+        "column": "col-11",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-19",
+        "x_mm": 14775,
+        "y_mm": 25700,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-11",
+        "column": "col-11",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-20",
+        "x_mm": 20000,
+        "y_mm": 25425,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-12",
+        "column": "col-12",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-21",
+        "x_mm": 20000,
+        "y_mm": 25975,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-12",
+        "column": "col-12",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-22",
+        "x_mm": 8000,
+        "y_mm": 29900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-13",
+        "column": "col-13",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-23",
+        "x_mm": 11325,
+        "y_mm": 29900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-14",
+        "column": "col-14",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-24",
+        "x_mm": 11875,
+        "y_mm": 29900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-14",
+        "column": "col-14",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-25",
+        "x_mm": 14225,
+        "y_mm": 29900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-15",
+        "column": "col-15",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-26",
+        "x_mm": 14775,
+        "y_mm": 29900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-15",
+        "column": "col-15",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-27",
+        "x_mm": 19725,
+        "y_mm": 29900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-16",
+        "column": "col-16",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-28",
+        "x_mm": 20275,
+        "y_mm": 29900,
+        "head_z_mm": -1200,
+        "length_mm": 3800,
+        "section": "sec-6",
+        "material": "mat-4",
+        "cap": "ftg-16",
+        "column": "col-16",
+        "borehole": "bh-1",
+        "install_design": "prebored",
+        "allow_kn": 145.6,
+        "k_v_kn_per_mm": {
+          "value": 14.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 1.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 10,
+          "rule": "struct.derive"
+        }
+      }
+    ]
+  },
+  "loads": {
+    "cases": []
+  },
+  "design_settings": {
+    "country": "th"
+  }
+}

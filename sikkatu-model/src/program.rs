@@ -214,6 +214,9 @@ pub struct PlanRules {
     /// A one-storey house of so much is worth two wings round a yard: the user is asked
     /// about its shape, and one of the variants is an L (PR 5.7).
     pub yard_from_m2: f64,
+    /// A house of two storeys of so much is worth two wings of one storey with terraces on their
+    /// roofs: a U (PR 5.7).
+    pub wings_from_m2: f64,
     pub off_target_share: f64,
     pub door_mm: i64,
     /// The height of the wall that guards a gallery along the opening over a room two
@@ -326,6 +329,7 @@ struct PlanRulesFile {
     storey_height_mm: i64,
     open_space_share: f64,
     yard_from_m2: f64,
+    wings_from_m2: f64,
     off_target_share: f64,
     door_mm: i64,
     gallery_guard_mm: i64,
@@ -403,6 +407,7 @@ pub fn plan_rules() -> &'static PlanRules {
             wall_internal_mm: thick("internal"),
             open_space_share: f.open_space_share,
             yard_from_m2: f.yard_from_m2,
+            wings_from_m2: f.wings_from_m2,
             off_target_share: f.off_target_share,
             door_mm: f.door_mm,
             gallery_guard_mm: f.gallery_guard_mm,
@@ -509,16 +514,13 @@ impl StairShapes {
 /// one factor and held inside its `min…max`, the factor chosen so the shares add up to
 /// `actual_m2` (water filling: a room at its bound gives the rest to the others). Below
 /// the sum of the minima every share is its minimum, above the sum of the maxima its
-/// maximum. The factor is found by halving its interval a fixed number of times, so the
-/// same numbers give the same bits everywhere.
+/// maximum. The factor is the middle of the two numbers next to each other between which the sum
+/// passes `actual_m2`, so the same rooms give the same bits everywhere, whatever the way to them.
+/// The generator of plans asks for it a million times: nothing is allocated on the way.
 pub fn fair_targets(rooms: &[(f64, f64, f64)], actual_m2: f64) -> Vec<f64> {
-    let at = |s: f64| -> Vec<f64> {
-        rooms
-            .iter()
-            .map(|&(t, lo, hi)| (t * s).max(lo).min(hi))
-            .collect()
-    };
-    let total = |s: f64| -> f64 { at(s).iter().sum() };
+    let share = |s: f64, &(t, lo, hi): &(f64, f64, f64)| (t * s).max(lo).min(hi);
+    let at = |s: f64| -> Vec<f64> { rooms.iter().map(|r| share(s, r)).collect() };
+    let total = |s: f64| -> f64 { rooms.iter().map(|r| share(s, r)).sum() };
     let (mut lo, mut hi) = (0.0f64, 1.0f64);
     let top: f64 = rooms
         .iter()
@@ -532,12 +534,43 @@ pub fn fair_targets(rooms: &[(f64, f64, f64)], actual_m2: f64) -> Vec<f64> {
     if total(lo) >= actual_m2 {
         return at(lo);
     }
+    // Between two bends of the sum it is a straight line: the point where that line passes the
+    // area, a few times over, is within a hair of the factor.
+    let mut near = 1.0f64.min(hi);
+    for _ in 0..2 * rooms.len() {
+        let (mut bound, mut free) = (0.0, 0.0);
+        for r in rooms {
+            let v = r.0 * near;
+            if v > r.1 && v < r.2 {
+                free += r.0;
+            } else {
+                bound += share(near, r);
+            }
+        }
+        let next = (actual_m2 - bound) / free;
+        if free <= 0.0 || next <= lo || next >= hi || next == near {
+            break;
+        }
+        near = next;
+    }
+    // So much of it on both sides; where the area is not between them, the whole way.
+    const HAIR: f64 = 1e-13;
+    let (a, b) = (near * (1.0 - HAIR), near * (1.0 + HAIR));
+    if near > top * 1e-6 && lo < a && total(a) < actual_m2 {
+        lo = a;
+    }
+    if near > top * 1e-6 && b < hi && total(b) >= actual_m2 {
+        hi = b;
+    }
     for _ in 0..80 {
         let mid = 0.5 * (lo + hi);
-        if total(mid) < actual_m2 {
-            lo = mid;
+        let was = if total(mid) < actual_m2 {
+            core::mem::replace(&mut lo, mid)
         } else {
-            hi = mid;
+            core::mem::replace(&mut hi, mid)
+        };
+        if was == mid {
+            break;
         }
     }
     at(0.5 * (lo + hi))
@@ -560,6 +593,68 @@ mod tests {
         assert!(t.is(RoomKind::Bedroom, 2600, 9800));
         assert!(!t.is(RoomKind::Storage, 7300, 1600));
         assert!(!t.is(RoomKind::Corridor, 1200, 9000));
+    }
+
+    /// The quick way to the factor gives the bits of the slow one, that halves its interval eighty
+    /// times.
+    #[test]
+    fn the_shares_are_those_of_the_slow_way() {
+        let slow = |rooms: &[(f64, f64, f64)], actual: f64| -> Vec<f64> {
+            let at = |s: f64| -> Vec<f64> {
+                let share = |&(t, lo, hi): &(f64, f64, f64)| (t * s).max(lo).min(hi);
+                rooms.iter().map(share).collect()
+            };
+            let total = |s: f64| -> f64 { at(s).iter().sum() };
+            let of = rooms.iter().filter(|r| r.0 > 0.0).map(|r| r.2 / r.0);
+            let (mut lo, mut hi) = (0.0f64, of.fold(1.0, f64::max));
+            if total(hi) <= actual {
+                return at(hi);
+            }
+            if total(lo) >= actual {
+                return at(lo);
+            }
+            for _ in 0..80 {
+                let mid = 0.5 * (lo + hi);
+                if total(mid) < actual {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            at(0.5 * (lo + hi))
+        };
+        let mut seed = 7u64;
+        let mut any = |lo: f64, hi: f64| {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            lo + (hi - lo) * (seed >> 11) as f64 / (1u64 << 53) as f64
+        };
+        for k in 0..20_000 {
+            let n = 1 + k % 9;
+            let rooms: Vec<(f64, f64, f64)> = (0..n)
+                .map(|_| {
+                    let t = any(1.0, 60.0);
+                    // Some are bound to their own size, as a stair is.
+                    match any(0.0, 1.0) < 0.15 {
+                        true => (t, t, t),
+                        false => (t, t * any(0.2, 1.0), t * any(1.0, 2.6)),
+                    }
+                })
+                .collect();
+            let least: f64 = rooms.iter().map(|r| r.1).sum();
+            let most: f64 = rooms.iter().map(|r| r.2).sum();
+            let mut areas = vec![any(least * 0.9, most * 1.1), any(least, most)];
+            // Where a room comes to its bound, and where all have their targets.
+            areas.push(rooms.iter().map(|r| r.0).sum());
+            let bend = rooms[0].2 / rooms[0].0;
+            areas.push(rooms.iter().map(|r| (r.0 * bend).max(r.1).min(r.2)).sum());
+            for area in areas {
+                let (a, b) = (fair_targets(&rooms, area), slow(&rooms, area));
+                let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+                assert_eq!(bits(&a), bits(&b), "{rooms:?} in {area}");
+            }
+        }
     }
 
     #[test]

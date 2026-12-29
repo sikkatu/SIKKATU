@@ -7,7 +7,7 @@
 //! the setbacks the program took by itself, the area of the house, one storey more or
 //! less, the house without a room that is not lived in, the neighbours and the storeys the
 //! brief binds, the setbacks the user named, the limit of the footprint; before all of them
-//! a rectangle in place of an L (PR 5.7). The first try of
+//! a rectangle in place of an L or a U, and two storeys for a U (PR 5.7). The first try of
 //! a series that gives a house is a way. When no single change helps, two at once are
 //! tried: a storey more with nearer setbacks, then each of them with a smaller house.
 //!
@@ -59,7 +59,7 @@ pub struct Limits {
 pub struct Changed {
     /// `area` (m²), `storeys`, `setbacks` (mm by side of the boundary), `room` (its id, the
     /// house does without it), `neighbours` (two ids no longer bound), `storey` (of a room),
-    /// `footprint` (its limit is dropped), `shape` (`rect` in place of `L`, PR 5.7).
+    /// `footprint` (its limit is dropped), `shape` (`rect` in place of `L` or `U`, PR 5.7).
     pub what: &'static str,
     pub value: Value,
     #[serde(skip_serializing_if = "Value::is_null")]
@@ -93,7 +93,7 @@ enum Change {
     Unbound(SpcId, SpcId),
     Storey(SpcId, Option<u8>),
     AnyFootprint,
-    /// A rectangle in place of an L (PR 5.7).
+    /// A rectangle in place of an L or a U (PR 5.7).
     Rectangle,
 }
 
@@ -244,7 +244,7 @@ impl Change {
                 Value::Null,
             ),
             Change::AnyFootprint => new("footprint", Value::Null, Value::Null),
-            Change::Rectangle => new("shape", json!("rect"), json!("L")),
+            Change::Rectangle => new("shape", json!("rect"), json!(crate::said_shape(p))),
         }
     }
 
@@ -309,7 +309,10 @@ impl Change {
             ),
             Change::Storey(id, None) => fill(&t.any_storey, &[("name", name_of(p, id))]),
             Change::AnyFootprint => t.footprint.clone(),
-            Change::Rectangle => t.rectangle.clone(),
+            Change::Rectangle => match crate::said_shape(p) {
+                FootprintShape::U => t.rectangle_u.clone(),
+                _ => t.rectangle.clone(),
+            },
         }
     }
 }
@@ -496,6 +499,14 @@ fn areas(p: &Project, o: &Options, l: &Limits, both: bool) -> Vec<Change> {
 /// One storey more, one storey less.
 fn storeys(p: &Project, l: &Limits, less: bool) -> Vec<Change> {
     let n = p.brief.levels_count.as_ref().map_or(1, |l| l.value);
+    // A U has two storeys and no other number (PR 5.7).
+    if crate::said_shape(p) == FootprintShape::U {
+        return if n == 2 {
+            Vec::new()
+        } else {
+            vec![Change::Storeys(2)]
+        };
+    }
     let mut out = Vec::new();
     if n < l.storeys {
         out.push(Change::Storeys(n + 1));
@@ -708,8 +719,8 @@ fn singles(p: &Project, o: &Options, n: &NoCandidate, l: &Limits) -> Vec<Series>
         if f.max_area_m2.is_some() || f.max_side_mm.is_some() {
             out.push(one(Change::AnyFootprint));
         }
-        // The nearest to an L that does not stand is the same house without its yard.
-        if f.shape == FootprintShape::L {
+        // The nearest to an L or a U that does not stand is the same house without its yard.
+        if matches!(f.shape, FootprintShape::L | FootprintShape::U) {
             out.insert(0, one(Change::Rectangle));
         }
     }

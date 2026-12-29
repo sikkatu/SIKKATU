@@ -1,0 +1,3 @@
+[
+  {"op": "replace", "path": "/arch/roofs/0/slope_deg", "value": 12}
+]

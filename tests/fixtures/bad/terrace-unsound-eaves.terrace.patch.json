@@ -1,0 +1,11 @@
+[
+  {"op": "replace", "path": "/arch/roofs/0/overhang_mm", "value": 1500},
+  {"op": "replace", "path": "/arch/roofs/0/planes/0/points/0", "value": [10100, 16400, 5700]},
+  {"op": "replace", "path": "/arch/roofs/0/planes/0/points/1", "value": [21500, 16400, 5700]},
+  {"op": "replace", "path": "/arch/roofs/0/planes/1/points/0", "value": [21500, 16400, 5700]},
+  {"op": "replace", "path": "/arch/roofs/0/planes/1/points/1", "value": [21500, 31400, 5700]},
+  {"op": "replace", "path": "/arch/roofs/0/planes/2/points/0", "value": [21500, 31400, 5700]},
+  {"op": "replace", "path": "/arch/roofs/0/planes/2/points/1", "value": [10100, 31400, 5700]},
+  {"op": "replace", "path": "/arch/roofs/0/planes/3/points/0", "value": [10100, 31400, 5700]},
+  {"op": "replace", "path": "/arch/roofs/0/planes/3/points/1", "value": [10100, 16400, 5700]}
+]

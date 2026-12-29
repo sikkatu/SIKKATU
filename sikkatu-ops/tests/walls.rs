@@ -707,3 +707,71 @@ fn a_facing_has_its_bars_under_it() {
     bad.sets.retain(|s| s.role != Role::FlankHook);
     has(&bad, &id, "missing");
 }
+
+/// Walls of layers round a house whose wings carry terraces (PR 5.7): the parapets have the same
+/// facing and end with the walls under them, the gullies keep 600 mm from every face as it is now,
+/// and no check of the plan finds an error.
+#[test]
+fn the_terraces_among_walls_of_layers() {
+    use sikkatu_model::terrace::{parapet_of, terraces};
+    use sikkatu_model::DrainKind;
+    for (name, gullies) in [("b32-snow", 4), ("b33", 0)] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = fixtures().join(format!("../rafters/{name}.project.json"));
+        let before = from_json_str(&fs::read_to_string(path).unwrap()).unwrap();
+        Store::create(dir.path(), &before).unwrap();
+        ok("walls.set", said(), dir.path());
+        let p = model(dir.path());
+        let (issues, _) = sikkatu_verify::plan_issues(&p);
+        let errors = issues.iter();
+        let errors: Vec<_> = errors
+            .filter(|i| i.severity == sikkatu_model::Severity::Error)
+            .collect();
+        assert!(errors.is_empty(), "{name}: {errors:?}");
+        let kind = |w: &sikkatu_model::Wall| {
+            let all = p.lib.wall_types.iter();
+            all.clone().find(|t| t.id == w.wall_type).unwrap()
+        };
+        let mut seen = 0;
+        for (s, sky) in terraces(&p) {
+            let outside = p.arch.walls.iter().filter(|w| w.external);
+            let round: Vec<_> = outside.filter(|w| w.level == s.level).collect();
+            let own = |w: &&&sikkatu_model::Wall| parapet_of(&p, w).is_some_and(|t| t.id == s.id);
+            let parapets: Vec<_> = round.iter().filter(own).collect();
+            assert!(parapets.len() >= 3, "{name}");
+            let house = p.arch.walls.iter();
+            let house = house.clone().find(|w| w.external && w.level != s.level);
+            for w in &parapets {
+                let has = |t: &sikkatu_model::WallType| {
+                    let own = t.outside.iter().find(|l| l.of == LayerOf::Facing);
+                    own.map(|l| l.thickness_mm.0)
+                };
+                assert_eq!(has(kind(w)), Some(120), "{name}");
+                assert_eq!(
+                    kind(w).faces()[1],
+                    kind(house.unwrap()).faces()[1],
+                    "{name}"
+                );
+            }
+            for d in sky.drains.iter().filter(|d| d.kind == DrainKind::Gully) {
+                let (x, y) = (d.at.0 .0, d.at.1 .0);
+                for w in &round {
+                    let ((x0, y0), (x1, y1)) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
+                    let (off, along, ends) = match y0 == y1 {
+                        true => (y - y0, x, [x0.min(x1), x0.max(x1)]),
+                        false => (x - x0, y, [y0.min(y1), y0.max(y1)]),
+                    };
+                    if along < ends[0] || along > ends[1] {
+                        continue;
+                    }
+                    // Of a parapet its inner face looks at the gully, of the house the outer one.
+                    let inner = parapet_of(&p, w).is_some();
+                    let face = kind(w).faces()[usize::from(!inner)].round() as i64;
+                    assert!(off.abs() - face >= 600, "{name}: ({x}, {y}) and {}", w.id);
+                }
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, gullies, "{name}");
+    }
+}

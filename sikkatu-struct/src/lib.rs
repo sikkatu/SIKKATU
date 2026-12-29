@@ -25,7 +25,7 @@ use sikkatu_model::frame::{frame_rules, light_frame, Frame, FrameRules};
 use sikkatu_model::{Arch, GridAxis, Level};
 
 pub use cases::{build as build_loads, thing_name, thing_word, LoadsReport, NoLoads};
-pub use derive::{derive, derive_grown, FixedOn, Refused, Report, Under, ZoneOf};
+pub use derive::{derive, derive_grown, frame_concrete, FixedOn, Refused, Report, Under, ZoneOf};
 pub use down::{way_down, Pass, WayDown};
 pub use drawn::{results_file, RunOf};
 pub use facings::facing_floors;

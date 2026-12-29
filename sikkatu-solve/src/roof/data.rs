@@ -386,8 +386,31 @@ pub struct Angles {
     pub d_mm: f64,
     pub l_mm: f64,
     pub made: Vec<Angle>,
+    /// The same with longer nails, for wood thick enough: what the wind tears off the rafters at
+    /// the ends of a gable and of a shed is more than the short ones hold.
+    pub long: LongNails,
     /// Those of a wide corner, 135 degrees, with no rib in it.
     pub open: Vec<Angle>,
+}
+
+/// Angles with nails so long: from both sides of a member no deeper than so much of it, and with so
+/// much wood left behind them in what is under it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LongNails {
+    pub l_mm: f64,
+    pub deep: f64,
+    pub behind_mm: f64,
+    pub made: Vec<Angle>,
+}
+
+impl LongNails {
+    /// Whether they may go into a member `wide` that is nailed from both its sides, on wood `under`
+    /// it.
+    pub fn go_into(&self, m: &Angle, [wide, under]: [f64; 2]) -> bool {
+        let into = self.l_mm - m.t_mm;
+        into <= self.deep * wide && into + self.behind_mm <= under
+    }
 }
 
 /// A steel angle, its legs and how wide it is, the nails through one leg and the other, and what

@@ -166,6 +166,7 @@ codes! {
     WallHeightMismatch => "wall-height-mismatch", Plan, Error;
     RoomAreaMismatch => "room-area-mismatch", Plan, Error;
     RoofMisplaced => "roof-misplaced", Plan, Error;
+    TerraceUnsound => "terrace-unsound", Plan, Error;
     DoorToVoid => "door-to-void", Plan, Error;
     SpanOverLimit => "span-over-limit", Plan, Error;
     PlanNoCandidate => "plan-no-candidate", Plan, Error;
@@ -410,7 +411,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 143);
+        assert_eq!(Code::ALL.len(), 144);
         assert_eq!(
             Code::ALL
                 .iter()

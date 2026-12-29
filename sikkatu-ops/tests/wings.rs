@@ -160,6 +160,7 @@ impl House {
             contour: contour.clone(),
             net_area_m2: Real(1.0),
             open_sides: Default::default(),
+            open_sky: None,
             origin: None,
         });
         p.arch.roofs = vec![place_outline(&p, &contour).unwrap().roof];

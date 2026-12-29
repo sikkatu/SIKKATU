@@ -557,6 +557,9 @@ fn stands(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result
             Ok(all) if short_posts(&z, &stands, &lay, &splices, &all.joints) => {
                 return Err(Refused::Joint(JointKind::PostFoot));
             }
+            Ok(all) if in_columns(&z, &stands, &lay, &splices, &all.joints) => {
+                return Err(Refused::Joint(JointKind::PostFoot));
+            }
             Ok(all) if low_legs(&z, &stands, &lay, &splices, &all.joints) => {
                 return Err(Refused::Weak(PartKind::Girder));
             }
@@ -598,6 +601,12 @@ fn stands(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result
                     j.all_of().err() != Some((kind, of))
                 };
                 let Some(i) = (at + 1..last).find(would) else {
+                    // Long nails want more wood under them than a thin plate has.
+                    let on_plate = matches!(kind, JointKind::Eaves | JointKind::Beam);
+                    if on_plate && lay.plate > 0.0 && lay.plate < THICK_MM {
+                        plate = lay.plate + 1.0;
+                        continue;
+                    }
                     if kind != JointKind::Jack {
                         return Err(Refused::Joint(kind));
                     }
@@ -655,6 +664,33 @@ fn low_legs(z: &Sizing, s: &Stands, lay: &Lay, splices: &[Splice], joints: &[Joi
         splices,
     };
     place.under_legs()
+}
+
+/// Whether a post would stand in a concrete column that goes up beside it: one under a gable goes
+/// up to the slope, and a ridge near its line is no place for posts.
+fn in_columns(z: &Sizing, s: &Stands, lay: &Lay, splices: &[Splice], joints: &[Joint]) -> bool {
+    const BESIDE_MM: f64 = 5.0;
+    let place = Place {
+        s: z.shape,
+        net: z.net,
+        z,
+        stands: s,
+        lay,
+        joints,
+        splices,
+    };
+    let Some(post) = s.sections.get(&PartKind::Post) else {
+        return false;
+    };
+    let half = post.side.max(post.high) / 2.0 + BESIDE_MM;
+    let posts = (0..z.net.sticks.len()).filter(|i| z.net.sticks[*i].kind == PartKind::Post);
+    posts.filter_map(|i| place.post(i)).any(|m| {
+        let foot = m.a.map(|v| v as f64);
+        z.shape.columns.iter().any(|c| {
+            let near = |k: usize| (foot[k] - c.at[k]).abs() < c.half[k] + half;
+            near(0) && near(1) && c.top > foot[2] + 1.0
+        })
+    })
 }
 
 /// Whether a timber post is too short for the bolts at both its ends: seven diameters from each

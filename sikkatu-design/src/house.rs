@@ -350,6 +350,21 @@ impl<'a> House<'a> {
         self.beams.iter().map(of).collect()
     }
 
+    /// Whether the bars along the bottom of the flights that end in the line `l` pass those in the
+    /// lower corners of it when its stirrups are `under` over its underside: they may lie a little
+    /// deeper in the flight than they need. All bars are as thick as `passes`.
+    fn flown(&self, l: usize, under: f64, tie: f64, passes: f64) -> bool {
+        let b = &self.beams[self.lines[l][0]];
+        let up = under + tie + passes / 2.0;
+        let aside = b.b / 2.0 - practice().spacer_mm.frame - tie - passes / 2.0;
+        let ways = self.lines[l].iter().filter_map(|i| self.flights[*i]);
+        let mut corners = ways.flat_map(|way| [(way, -aside), (way, aside)]);
+        corners.all(|([at, on], v)| {
+            let far = (v - at - on * up).abs() / (1.0 + on * on).sqrt();
+            far + f64::from(flights::DEEPER[0]) >= passes
+        })
+    }
+
     /// The studs of the roof about each support of a line, by where across it they stand: the
     /// bars over a support go no farther than the middles of the spans beside it.
     fn studs_in(&self, line: &[usize]) -> Vec<Studs> {
@@ -411,6 +426,32 @@ impl<'a> House<'a> {
         out
     }
 
+    /// Whether a higher beam goes on in the line `l` beyond its first and its last support, with
+    /// the top bars of the line well inside of it: the beams under a terrace on a roof end so at
+    /// the higher ones of the storey beside it (PR 5.7).
+    pub fn behind(&self, l: usize) -> [bool; 2] {
+        /// Under the top bars there is so much of it at the least, mm.
+        const DEEP: i64 = 60;
+        let ids = &self.lines[l];
+        [0usize, 1].map(|end| {
+            let b = &self.beams[ids[end * (ids.len() - 1)]];
+            let on = |o: &Beam| {
+                let line = (o.grade, o.along_x, o.across) == (b.grade, b.along_x, b.across);
+                let low = o.top - o.h.round() as i64;
+                let higher = o.top > b.top && low + DEEP < b.top - DEEP;
+                line && higher && o.ends[1 - end] == b.ends[end]
+            };
+            self.beams.iter().any(on)
+        })
+    }
+
+    /// Whether the beam `b` ends in the side of the beam `o`: at its height, or under a terrace on
+    /// a roof, where the floor steps down (PR 5.7).
+    fn ends_in(b: &Beam, o: &Beam) -> bool {
+        let step = b.top < o.top && o.top - (o.h.round() as i64) < b.top;
+        b.grade == o.grade && (b.top == o.top || step)
+    }
+
     /// The storey whose floor lies on the ground.
     pub fn lowest(&self) -> Option<&'a Level> {
         self.p.levels.iter().min_by_key(|l| l.elevation_mm.0)
@@ -469,7 +510,7 @@ impl<'a> House<'a> {
         let on = &self.beams[i];
         let mut out = Vec::new();
         for b in &self.beams {
-            if b.grade != on.grade || b.along_x == on.along_x || b.top != on.top {
+            if b.along_x == on.along_x || !Self::ends_in(b, on) {
                 continue;
             }
             for (k, n) in b.nodes.iter().enumerate() {
@@ -526,6 +567,9 @@ impl<'a> House<'a> {
     /// Beside the bars in the corners of a line there may be studs of the roof all the way along
     /// it: where no bar of the shops is as long as that line, a piece of one lies under another,
     /// and those along Y lie deeper by as much.
+    ///
+    /// Where the bars of a flight come up through the bars in the lower corners of a line, these lie
+    /// as much higher as those cannot give way ([`House::flown`], PR 5.7).
     fn heights(&self, tie: f64, passes: f64) -> Vec<[f64; 3]> {
         let spacer = &practice().spacer_mm;
         let top = self.over(tie);
@@ -544,23 +588,43 @@ impl<'a> House<'a> {
             all.take_while(move |v| *v <= to)
         };
         let clear = |a: f64, b: f64| (a - b).abs() >= passes - 1e-6;
+        // As much higher the bars of a line along Y may lie, and one along X more than that.
+        let flown = |l: usize, under: f64| self.flown(l, under, tie, passes);
+        let high = |l: usize| match flown(l, near(l)) {
+            true => 0.0,
+            false => 2.0 * passes,
+        };
+        let along_y: Vec<f64> = (0..self.lines.len())
+            .map(|l| {
+                let mut tried = steps(near(l), near(l) + high(l));
+                let free = tried.find(|under| flown(l, *under));
+                free.filter(|_| !first(l).along_x).unwrap_or(near(l))
+            })
+            .collect();
         let mut out: Vec<[f64; 3]> = (0..self.lines.len())
             .map(|l| {
                 let b = first(l);
                 let near = near(l);
                 let over = if b.grade { near } else { top };
                 if !b.along_x {
-                    return [over + self.lower(l, passes), near, 0.0];
+                    return [over + self.lower(l, passes), along_y[l], 0.0];
                 }
+                // How much higher than this line has them those across it have their bars.
+                let higher = |m: usize| b.h - first(m).h + along_y[m] - near;
                 let free = |under: &f64| {
-                    let mut of = meets[l].iter().map(|m| b.h - first(*m).h);
+                    let mut of = meets[l].iter().map(|m| higher(*m));
                     of.all(|higher| clear(higher, under - near))
                 };
+                let both = |under: &f64| free(under) && flown(l, *under);
+                let more = near + passes + 2.0 * SPACER + high(l);
+                if let Some(under) = steps(near, more).find(both).filter(|_| high(l) > 0.0) {
+                    return [over, under, 0.0];
+                }
                 let tried = || steps(near, near + passes + 2.0 * SPACER);
                 // Between beams of three heights there may be no such place: the one farthest
                 // from their bars, and no thicker ones than pass there (`House::unders`).
                 let far = |under: f64| {
-                    let of = meets[l].iter().map(|m| b.h - first(*m).h);
+                    let of = meets[l].iter().map(|m| higher(*m));
                     of.fold(passes, |a, higher| a.min((higher - under + near).abs()))
                 };
                 let farthest = || {

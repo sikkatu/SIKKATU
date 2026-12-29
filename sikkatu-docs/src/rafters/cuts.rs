@@ -337,16 +337,22 @@ pub fn mark_boxes(h: &House, p: &Paper) -> Vec<[f64; 4]> {
 }
 
 /// The lines of the sections on a plan. Of a house with wings some of them end in its inner
-/// corner: there they go out as far as the sizes leave room.
-pub fn marks(h: &House, p: &mut Paper, taken: &mut Taken) {
-    let last = if h.whole() { 0 } else { 22 };
-    let places: Vec<f64> = (0..=last).map(|i| 2.0 * f64::from(i)).collect();
+/// corner: there they go out as far as the sizes leave room. Of a rectangle they go out where they
+/// would stand on the words of `rows`.
+pub fn marks(h: &House, p: &mut Paper, rows: &Taken, taken: &mut Taken) {
+    let places: Vec<f64> = (0..=22).map(|i| 2.0 * f64::from(i)).collect();
     let off = p.mm(0.5);
     for (i, c) in cuts(h).iter().enumerate() {
         let name = (i + 1).to_string();
         for (at, out) in mark_ends(h, c, off) {
             let of = |far: &f64| plus(at, out, p.mm(*far));
-            let bad = |far: &&f64| taken.under(&p.cut_box(of(far), out, c.looks(), &name));
+            let bad = |far: &&f64| {
+                let own = p.cut_box(of(far), out, c.looks(), &name);
+                match h.whole() {
+                    true => (rows.under(&own).0, 0),
+                    false => taken.under(&own),
+                }
+            };
             let at = places.iter().min_by_key(bad).map_or(at, of);
             let [x0, y0, x1, y1] = p.cut_mark(at, out, c.looks(), &name);
             taken.take([x0, y0], [x1, y1]);

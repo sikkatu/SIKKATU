@@ -780,12 +780,50 @@ pub fn types(p: &Project, made: &Made, mat: u64, wtp: u64) -> (Vec<Material>, Ve
     (materials, [outer, inner].into_iter().flatten().collect())
 }
 
-/// Makes the walls of the plan of `p` as `made` has them: its outside walls all of one type, and
-/// its partitions too where the user has said what those are. Types and materials keep their
-/// numbers, and what no wall is of any more goes. Without a plan there is nothing to change yet.
+/// The type of the parapets of the terraces on the roofs of a house (PR 5.7): concrete as the frame
+/// is of, `concrete`. It is of one piece with the beam under it and has its bars in it, so it stands
+/// over the beam and not over the core of the `outer` walls, which goes farther out; and all that
+/// covers these goes on over it: the insulation, or the air, is so much thicker there. Where neither
+/// is, the concrete itself comes out to the face of the core.
+pub fn parapet(outer: &WallType, id: WtpId, concrete: MatId, origin: Option<Origin>) -> WallType {
+    let mut thickness = crate::terrace::terrace_rules().parapet.thickness_mm;
+    let mut outside = outer.outside.clone();
+    let mut out = outer.faces()[1].round() as i64;
+    let back = (out - wall_data().frame_half_mm.beam).max(0);
+    match outside.first_mut().filter(|l| l.of != LayerOf::Facing) {
+        Some(l) => {
+            l.thickness_mm.0 += back;
+            out -= back;
+        }
+        None => thickness += back,
+    }
+    let mut ty = WallType {
+        id,
+        name: String::new(),
+        thickness_mm: Mm(thickness),
+        material: concrete,
+        infill_gap: false,
+        core_out_mm: Some(Mm(out)),
+        outside,
+        u_w_m2k: None,
+        origin,
+    };
+    let all = thickness + ty.outside_mm();
+    ty.name = part_name("parapet").replace("{t}", &all.to_string());
+    ty
+}
+
+/// Makes the walls of the plan of `p` as `made` has them: its outside walls all of one type, what
+/// covers them on its parapets too, and its partitions too where the user has said what those are.
+/// Types and materials keep their numbers, and what no wall is of any more goes. Without a plan
+/// there is nothing to change yet.
 pub fn lay(p: &mut Project, made: &Made, origin: &Origin) {
+    let guards = p.arch.walls.iter();
+    let guards = guards.filter(|w| crate::terrace::parapet_of(p, w).is_some());
+    let guards: BTreeSet<crate::WalId> = guards.map(|w| w.id.clone()).collect();
     let of = |external: bool| -> BTreeSet<WtpId> {
-        let walls = p.arch.walls.iter().filter(|w| w.external == external);
+        let walls = p.arch.walls.iter().filter(|w| !guards.contains(&w.id));
+        let walls = walls.filter(|w| w.external == external);
         walls.map(|w| w.wall_type.clone()).collect()
     };
     let (outer, inner) = (of(true), of(false));
@@ -817,7 +855,26 @@ pub fn lay(p: &mut Project, made: &Made, origin: &Origin) {
     if let Some(id) = inner_id.filter(|_| said_inner) {
         fresh.extend(shelf.inner(id, &made.inner));
     }
+    if let Some(outer) = fresh.first().cloned() {
+        let on = |w: &&crate::Wall| guards.contains(&w.id);
+        let ids: BTreeSet<WtpId> = p
+            .arch
+            .walls
+            .iter()
+            .filter(on)
+            .map(|w| w.wall_type.clone())
+            .collect();
+        for id in ids {
+            let had = p.lib.wall_types.iter().find(|t| t.id == id);
+            if let Some(material) = had.map(|t| t.material.clone()) {
+                fresh.push(parapet(&outer, id, material, Some(origin.clone())));
+            }
+        }
+    }
     for w in &mut p.arch.walls {
+        if guards.contains(&w.id) {
+            continue;
+        }
         if w.external {
             w.wall_type = outer_id.clone();
         } else if let (true, Some(ty)) = (said_inner, fresh.get(1)) {

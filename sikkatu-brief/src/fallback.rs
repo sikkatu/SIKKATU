@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 use sikkatu_model::{
-    AdjacencyRule, FootprintShape, RoofWishKind, RoomKind, Side, ThingKind, YardWish,
+    AdjacencyRule, FootprintShape, Paving, RoofWishKind, RoomKind, Side, ThingKind, YardWish,
 };
 
 use crate::data::{fold, room_of_word};
@@ -74,6 +74,8 @@ struct Words {
     edge_words: Vec<String>,
     gentle_words: Vec<String>,
     no_higher: Vec<String>,
+    /// What the terraces on the wings of a U are paved with, phrases of `phrase_at` (PR 5.7).
+    pavings: Vec<(String, Paving)>,
     features: Vec<(String, Feature)>,
     links: Vec<(String, AdjacencyRule)>,
     budget_words: Vec<String>,
@@ -495,6 +497,7 @@ fn lexicon() -> &'static [String] {
         all.extend(ws.roofs.iter().map(|x| x.0.clone()));
         all.extend(ws.shapes.iter().map(|x| x.0.clone()));
         all.extend(ws.yards.iter().map(|x| x.0.clone()));
+        all.extend(ws.pavings.iter().map(|x| x.0.clone()));
         all.extend(ws.features.iter().map(|x| x.0.clone()));
         all.extend(ws.links.iter().map(|x| x.0.clone()));
         all.extend(ws.currencies.iter().map(|x| x.0.clone()));
@@ -1284,6 +1287,8 @@ pub fn parse_fallback_for(text: &str, known: &[RoomKind]) -> BriefFacts {
         }
     }
 
+    paving_of_terraces(&mut r, &mut f.roof);
+
     // The roof: a kind of roof next to the word "roof", and its slope (PR 5.7).
     for i in 0..n {
         let Some((kind, last)) = kind_of_roof(&r, i) else {
@@ -1790,6 +1795,23 @@ fn slope_of_roof(r: &Reader, a: usize, b: usize) -> Option<(f64, usize, usize)> 
         let (deg, last) = r.degrees(j)?;
         (last + 1 == a && r.same_part(j, a)).then_some((deg, j, b))
     })
+}
+
+/// The paving of the terraces on the wings of a U, "tiles on adjustable supports" (PR 5.7).
+fn paving_of_terraces(r: &mut Reader, out: &mut Vec<Said<RoofSaid>>) {
+    let n = r.t.len();
+    let mut i = 0;
+    while i < n {
+        let of = |(p, v): &(String, Paving)| Some((phrase_at(r, i, i, p)?, *v));
+        let hit = words().pavings.iter().filter_map(of).max_by_key(|x| x.0);
+        if let Some((last, v)) = hit.filter(|h| (i..=h.0).all(|k| !r.used[k])) {
+            let said = RoofSaid::of(RoofWishKind::Any).and(RoofPart::of_paving(v), None);
+            out.push(Said::new(said, &r.quote(i, last)));
+            r.mark(i, last);
+            i = last;
+        }
+        i += 1;
+    }
 }
 
 /// What else the words say of the roof (PR 5.7), each a statement of its own: a slope without
@@ -2586,9 +2608,10 @@ mod tests {
         for c in &cases {
             assert_eq!(of(&c.text), c.said, "{}", c.text);
         }
-        for lang in Lang::ALL {
+        let asked = ["shape", "shape_two"];
+        for (lang, key) in (Lang::ALL.iter()).flat_map(|l| asked.map(|k| (*l, k))) {
             let q = sikkatu_model::lang::with(lang, || {
-                crate::data::defaults_texts().questions["shape"].clone()
+                crate::data::defaults_texts().questions[key].clone()
             });
             for o in &q.options {
                 let said = of(&o.label);
@@ -2602,6 +2625,33 @@ mod tests {
                 assert_eq!(o.value, serde_json::json!(key), "{}", o.label);
             }
         }
+    }
+
+    /// What the terraces on the wings of a U are paved with, by the words of every choice the
+    /// program offers (PR 5.7).
+    #[test]
+    fn the_paving_of_the_terraces() {
+        let of = |text: &str| -> Vec<Paving> {
+            let f = parse_fallback(text);
+            let v = serde_json::to_value(&f).unwrap();
+            assert!(sikkatu_llm::quote_problems(&v, text).is_empty(), "{text}");
+            let more = f.roof.iter().flat_map(|s| s.value.more.iter());
+            more.filter_map(|m| m.what.paving()).collect()
+        };
+        for lang in Lang::ALL {
+            let q = sikkatu_model::lang::with(lang, || {
+                crate::data::defaults_texts().questions["paving"].clone()
+            });
+            for (o, p) in q.options.iter().zip(Paving::ALL) {
+                assert_eq!(of(&o.label), [p], "{}", o.label);
+                assert_eq!(o.value, serde_json::json!(p.as_str()));
+            }
+            // The last of them is named in the question itself: a question has four answers.
+            let named = of(&q.text);
+            assert_eq!(named.last(), Some(&Paving::Polyurethane), "{}", q.text);
+        }
+        // A floor of concrete in a house is no paving of a terrace.
+        assert!(of("The ground floor has a concrete floor.").is_empty());
     }
 
     /// Pesos and yuan (PR 3.17): a dollar sign in Mexican words is a peso, the sign may

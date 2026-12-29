@@ -694,6 +694,7 @@ pub fn from_sketch(
             level: level_of(m.storey).expect("a storey of the rooms"),
             contour,
             void: false,
+            sky: false,
         });
     }
     let n_levels = storeys.len();

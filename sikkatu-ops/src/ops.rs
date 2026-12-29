@@ -1174,20 +1174,23 @@ pub(crate) fn files_of(
             bytes,
         });
     }
-    // The sheets and the schedule of the frame of the roof (PR 5.7).
-    if let Some(frame) = &options.rafters {
-        for (name, bytes) in crate::rafters::papers(model, frame)? {
-            let of = if name.ends_with(".csv") {
-                "schedules"
-            } else {
-                "drawings"
-            };
-            files.push(crate::release::ReleaseFile {
-                path: format!("{of}/{name}"),
-                phase: 5,
-                bytes,
-            });
-        }
+    // The sheets and the schedule of the frame of the roof, with those of the terraces on the
+    // roofs of the lower storey; without a frame these alone (PR 5.7).
+    let papers = match &options.rafters {
+        Some(frame) => crate::rafters::papers(model, frame)?,
+        None => sikkatu_docs::rafters::of_terraces(model).map_err(internal)?,
+    };
+    for (name, bytes) in papers {
+        let of = if name.ends_with(".csv") {
+            "schedules"
+        } else {
+            "drawings"
+        };
+        files.push(crate::release::ReleaseFile {
+            path: format!("{of}/{name}"),
+            phase: 5,
+            bytes,
+        });
     }
     Ok(Made {
         files,

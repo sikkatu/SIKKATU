@@ -90,6 +90,30 @@ impl Axis {
     }
 }
 
+/// Beams that go on in one line as one, as wide as the narrowest of them: an edge may lie on two of
+/// them, where a beam meets it from the other side only (PR 5.7).
+fn joined(on: &[(Axis, f64)]) -> Vec<(Axis, f64)> {
+    let mut all = on.to_vec();
+    let key = |b: &(Axis, f64)| (b.0.along_x, b.0.at, b.0.from);
+    all.sort_by(|a, b| {
+        let (a, b) = (key(a), key(b));
+        a.0.cmp(&b.0)
+            .then(a.1.total_cmp(&b.1))
+            .then(a.2.total_cmp(&b.2))
+    });
+    let mut out: Vec<(Axis, f64)> = Vec::new();
+    for (b, half) in all {
+        match out.last_mut() {
+            Some((l, h)) if (l.along_x, l.at) == (b.along_x, b.at) && b.from <= l.to + SAME => {
+                l.to = l.to.max(b.to);
+                *h = h.min(half);
+            }
+            _ => out.push((b, half)),
+        }
+    }
+    out
+}
+
 impl Plan {
     /// Of slabs with these contours and openings, on beams with half of the width of each, with
     /// so much concrete over the ends of the bars and stirrups `tie` thick in the beams.
@@ -156,6 +180,7 @@ impl Plan {
         }
         let sides = wells.iter().flat_map(|w| w.sides());
         let sides: Vec<Axis> = sides.map(|(a, b)| Axis::of(a, b)).collect();
+        let on = joined(on);
         let mut put = |line: Axis, up: bool| {
             let way = if up { 1.0 } else { -1.0 };
             let under = on.iter().filter(|(b, _)| {
@@ -268,6 +293,32 @@ mod tests {
             at(b[0], b[1]),
             at(a[0], b[1]),
         ])
+    }
+
+    /// An edge over two beams that follow one another is held as one over a single beam is.
+    #[test]
+    fn an_edge_over_two_beams() {
+        let beam = |from: f64, to: f64, half: f64| {
+            let axis = Axis {
+                along_x: false,
+                at: 0.0,
+                from,
+                to,
+            };
+            (axis, half)
+        };
+        let slab = [rect([0, 0], [5000, 4000])];
+        let left = |on: &[(Axis, f64)]| {
+            let p = Plan::new(&slab, &[], on, 25.0, 9.0);
+            let e = p.edges.iter().find(|e| !e.line.along_x && e.line.at == 0.0);
+            e.map(|e| (e.past, e.held))
+        };
+        let two = [beam(0.0, 1800.0, 100.0), beam(1800.0, 4000.0, 100.0)];
+        assert_eq!(left(&two), left(&[beam(0.0, 4000.0, 100.0)]));
+        assert_eq!(left(&two), Some((60.0, true)));
+        // A gap between them, and the slab hangs there.
+        let apart = [beam(0.0, 1800.0, 100.0), beam(2200.0, 4000.0, 100.0)];
+        assert_eq!(left(&apart), Some((-25.0, false)));
     }
 
     /// Two slabs side by side with an overhang on the right, an opening in the first.

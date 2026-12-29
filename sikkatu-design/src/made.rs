@@ -552,12 +552,13 @@ fn of_lines(house: &House, c: &Chosen, ids: &[CmbId]) -> Vec<LineBars> {
             kg: Real(0.0),
         });
     }
-    mark_lines(&mut out, &house.lines(c), house.line_ids());
+    let behind: Vec<[bool; 2]> = (0..out.len()).map(|l| house.behind(l)).collect();
+    mark_lines(&mut out, &house.lines(c), house.line_ids(), &behind);
     out
 }
 
 /// The marks of the lines: the grade beams have numbers of their own.
-fn mark_lines(out: &mut [LineBars], lines: &[Line], ids: Vec<Vec<&str>>) {
+fn mark_lines(out: &mut [LineBars], lines: &[Line], ids: Vec<Vec<&str>>, behind: &[[bool; 2]]) {
     let grade: Vec<bool> = ids.iter().map(|l| l[0].starts_with("ftg")).collect();
     for own in [false, true] {
         let mine: Vec<usize> = (0..out.len()).filter(|i| grade[*i] == own).collect();
@@ -575,6 +576,7 @@ fn mark_lines(out: &mut [LineBars], lines: &[Line], ids: Vec<Vec<&str>>) {
                 b.supports.clone(),
                 [b.top_d_mm, b.bottom_d_mm],
                 [b.over_mm, b.under_mm, b.beside_mm, b.row_mm],
+                behind[*i],
             )
         };
         for (i, mark) in mine.iter().zip(marks(mine.iter().map(built))) {

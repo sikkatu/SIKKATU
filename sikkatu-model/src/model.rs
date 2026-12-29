@@ -21,7 +21,7 @@ use crate::units::{Deg, Mm, Real, Xy, Xyz};
 use crate::walls::{WallLayer, WallsSaid};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.18.0";
+pub const SCHEMA_VERSION: &str = "1.19.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -662,7 +662,7 @@ pub struct Footprint {
     pub yard: Option<YardWish>,
 }
 
-/// Where the yard of an L-shaped house looks (schema 1.16).
+/// Where the yard of an L-shaped or a U-shaped house looks (schema 1.16).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum YardWish {
@@ -680,6 +680,10 @@ pub enum FootprintShape {
     Rect,
     #[serde(rename = "L")]
     L,
+    /// Two storeys with a wing of one storey at each end, round a yard; people walk on the roofs
+    /// of the wings (schema 1.19, PR 5.7).
+    #[serde(rename = "U")]
+    U,
     #[serde(rename = "any")]
     Any,
 }
@@ -703,6 +707,10 @@ pub struct RoofWish {
     /// The most the top of the roof may be above the floor of the first storey (schema 1.13).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_mm: Option<Mm>,
+    /// What one walks on over the wings of a U, whose roofs are terraces of the storey above
+    /// (schema 1.19).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paving: Option<Paving>,
 }
 
 impl RoofWish {
@@ -715,6 +723,7 @@ impl RoofWish {
             overhang_mm: None,
             eaves: None,
             top_mm: None,
+            paving: None,
         }
     }
 }
@@ -1058,8 +1067,91 @@ pub struct Space {
     pub contour: Vec<Xy>,
     pub net_area_m2: Real,
     pub open_sides: Vec<u32>,
+    /// Of a terrace on the roof of the storey below (schema 1.19, PR 5.7): nothing is over it, so
+    /// it is a roof too, one that people walk on. Its open sides have a parapet, an outside wall
+    /// of concrete ([`crate::terrace`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_sky: Option<OpenSky>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+/// What makes a terrace a roof: its paving and where the water goes (schema 1.19).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenSky {
+    pub paving: Paving,
+    /// Under the screed, over the rooms of the storey below; none where there is no winter.
+    #[serde(default, skip_serializing_if = "OpenSky::is_none")]
+    pub insulation_mm: Mm,
+    pub drains: Vec<Drain>,
+}
+
+impl OpenSky {
+    fn is_none(mm: &Mm) -> bool {
+        mm.0 == 0
+    }
+}
+
+/// What people walk on over a roof (schema 1.19).
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Paving {
+    /// Tiles on supports that are screwed to height: level, and any of them can be lifted.
+    Pedestals,
+    /// Tiles laid in mortar over a drainage mat.
+    Mortar,
+    /// Decking boards on joists.
+    Decking,
+    /// A slab of concrete with a net.
+    Concrete,
+    /// Polyurethane poured over the screed.
+    Polyurethane,
+}
+
+impl Paving {
+    pub const ALL: [Paving; 5] = [
+        Paving::Pedestals,
+        Paving::Mortar,
+        Paving::Decking,
+        Paving::Concrete,
+        Paving::Polyurethane,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Paving::Pedestals => "pedestals",
+            Paving::Mortar => "mortar",
+            Paving::Decking => "decking",
+            Paving::Concrete => "concrete",
+            Paving::Polyurethane => "polyurethane",
+        }
+    }
+}
+
+/// Where water leaves a terrace on a roof (schema 1.19).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Drain {
+    pub kind: DrainKind,
+    /// Its middle from above: of a gully where it is, of an opening in the parapet on the axis of
+    /// that.
+    pub at: Xy,
+}
+
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum DrainKind {
+    /// In the roof, with a pipe down through the house.
+    Gully,
+    /// Through the parapet into a pipe outside.
+    Spout,
+    /// Through the parapet, higher than the others: the water goes there when leaves stop them.
+    Overflow,
 }
 
 /// Kinds of rooms.
@@ -1465,8 +1557,9 @@ pub struct Column {
 }
 
 /// A beam between two grid nodes: a floor beam at the floor of `level`, a roof beam at
-/// the top of `level` or, under a pitched roof, higher (`top_z_mm`). An end without a
-/// column lies on another beam.
+/// the top of `level` or, under a pitched roof, higher (`top_z_mm`); a floor beam under a
+/// slab that lies lower than its storey is lower too. An end without a column lies on another
+/// beam.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Beam {
@@ -1475,7 +1568,8 @@ pub struct Beam {
     pub b: Node,
     pub level: LvlId,
     pub kind: BeamKind,
-    /// The top of a roof beam on columns that rise above the storey (schema 1.8, PR 4.2).
+    /// The top of a roof beam on columns that rise above the storey (schema 1.8, PR 4.2), and of a
+    /// floor beam under a slab that lies lower (schema 1.19, PR 5.7).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_z_mm: Option<Mm>,
     pub section: SecId,
@@ -1488,8 +1582,8 @@ impl Beam {
     /// The top of the beam, a beam of the storey `level`.
     pub fn top(&self, level: &Level) -> Mm {
         match (self.kind, self.top_z_mm) {
-            (BeamKind::Floor, _) => level.elevation_mm,
             (_, Some(top)) => top,
+            (BeamKind::Floor, None) => level.elevation_mm,
             (_, None) => Mm(level.elevation_mm.0 + level.height_mm.0),
         }
     }
@@ -1520,8 +1614,9 @@ impl SlabKind {
     }
 }
 
-/// A slab of `level`: a floor, its top at the floor level, or the slab of a flat roof,
-/// its top at the top of the storey; holes for stairs.
+/// A slab of `level`: a floor, its top at the floor level or, under a terrace on a roof,
+/// `drop_mm` lower, or the slab of a flat roof, its top at the top of the storey; holes for
+/// stairs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Slab {
@@ -1531,6 +1626,10 @@ pub struct Slab {
     pub kind: SlabKind,
     pub contour: Vec<Xy>,
     pub thickness_mm: Mm,
+    /// How much lower than its storey its top is, for what lies on it: the insulation and the
+    /// falls of a terrace on a roof (schema 1.19, PR 5.7).
+    #[serde(default, skip_serializing_if = "Slab::is_level")]
+    pub drop_mm: Mm,
     pub span_type: SpanType,
     pub holes: Vec<StrId>,
     pub material: MatId,
@@ -1541,10 +1640,15 @@ pub struct Slab {
 impl Slab {
     /// The top of the slab, a slab of the storey `level`.
     pub fn top(&self, level: &Level) -> Mm {
-        match self.kind {
-            SlabKind::Floor => level.elevation_mm,
-            SlabKind::Roof => Mm(level.elevation_mm.0 + level.height_mm.0),
-        }
+        let of = match self.kind {
+            SlabKind::Floor => level.elevation_mm.0,
+            SlabKind::Roof => level.elevation_mm.0 + level.height_mm.0,
+        };
+        Mm(of - self.drop_mm.0)
+    }
+
+    fn is_level(drop: &Mm) -> bool {
+        drop.0 == 0
     }
 }
 
@@ -1787,6 +1891,8 @@ pub enum LoadWhat {
     /// Those who mend the roof.
     Repair,
     Snow,
+    /// Rain that stands on a terrace whose drains are stopped (schema 1.19, PR 5.7).
+    Water,
     /// A heavy thing of the user (`design_settings.things`, schema 1.10).
     Thing,
 }

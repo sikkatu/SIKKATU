@@ -150,8 +150,13 @@ pub struct LevelCtx<'a> {
     pub ways: u32,
     /// Of each room the first one that may stand in its place without making another plan.
     pub alike: Vec<usize>,
-    /// While one of two parts is cut alone: the other one and its rooms.
-    pub other: Option<Leaf>,
+    /// While one of the parts is cut alone: the others that touch it, and their rooms.
+    pub others: Vec<Leaf>,
+    /// The bar of a U, on its lower storey: the room of the stair stays in it, as the storey
+    /// above is over it alone (PR 5.7).
+    pub bar: Option<Rect>,
+    /// The terraces on the roofs of its wings, beside its upper storey.
+    pub terraces: Vec<Rect>,
 }
 
 /// The parts [`LevelCtx::rest`] has worked out: the rectangle, the rooms, the band.
@@ -776,7 +781,9 @@ impl LevelCtx<'_> {
         if area < room.min - 1e-9 || area > room.max + 1e-9 || w.min(d) < room.min_w {
             return None;
         }
-        if room.kind == RoomKind::Stair && !self.shapes.fits(w, d) {
+        if room.kind == RoomKind::Stair
+            && !(self.shapes.fits(w, d) && self.bar.is_none_or(|b| b.contains_rect(r)))
+        {
             return None;
         }
         if !room.open && self.rules.tunnel.is(room.kind, w, d) {
@@ -1472,13 +1479,10 @@ impl LevelCtx<'_> {
                     {
                         continue;
                     }
-                    let fine = match &self.other {
-                        Some(o) => {
-                            let mut all = leaves.clone();
-                            all.push(o.clone());
-                            self.enterable(&all)
-                        }
-                        None => self.enterable(&leaves),
+                    let fine = if self.others.is_empty() {
+                        self.enterable(&leaves)
+                    } else {
+                        self.enterable(&[&leaves[..], &self.others[..]].concat())
                     };
                     if !fine {
                         continue;
@@ -1517,7 +1521,7 @@ impl LevelCtx<'_> {
         loop {
             let mut next: Vec<State> = Vec::new();
             for s in &layer {
-                if s.done() && self.other.is_some() {
+                if s.done() && !self.others.is_empty() {
                     let rooms: Vec<(usize, Rect)> =
                         s.leaves.iter().map(|l| (l.rooms[0], l.r)).collect();
                     if self.part_holds(&rooms) {
@@ -1638,6 +1642,7 @@ mod tests {
             void_of: None,
             facade: None,
             sides: 0,
+            sky: false,
         }
     }
 
@@ -1659,6 +1664,7 @@ mod tests {
             out: 100,
             zoned_by: "rules",
             yard_terrace: None,
+            wing_terraces: Vec::new(),
         };
         let w = Weights::for_seed(1);
         let rules = sikkatu_model::program::plan_rules();
@@ -1669,7 +1675,9 @@ mod tests {
             notch: None,
             parts: false,
             alike: Vec::new(),
-            other: None,
+            others: Vec::new(),
+            bar: None,
+            terraces: Vec::new(),
             w: &w,
             rules,
             entry: Side::S,
@@ -1739,6 +1747,7 @@ mod tests {
             out: 100,
             zoned_by: "rules",
             yard_terrace: None,
+            wing_terraces: Vec::new(),
         };
         let w = Weights::for_seed(1);
         let rules = sikkatu_model::program::plan_rules();
@@ -1750,7 +1759,9 @@ mod tests {
             notch: None,
             parts: false,
             alike: Vec::new(),
-            other: None,
+            others: Vec::new(),
+            bar: None,
+            terraces: Vec::new(),
             w: &w,
             rules,
             entry: Side::S,
@@ -1844,6 +1855,7 @@ mod tests {
             out: 100,
             zoned_by: "rules",
             yard_terrace: None,
+            wing_terraces: Vec::new(),
         };
         let w = Weights::for_seed(1);
         let ctx = LevelCtx {
@@ -1853,7 +1865,9 @@ mod tests {
             notch: None,
             parts: false,
             alike: Vec::new(),
-            other: None,
+            others: Vec::new(),
+            bar: None,
+            terraces: Vec::new(),
             w: &w,
             rules: sikkatu_model::program::plan_rules(),
             entry: Side::S,

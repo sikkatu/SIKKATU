@@ -691,6 +691,7 @@ mod tests {
             ],
             net_area_m2: crate::units::Real(1.0),
             open_sides: Vec::new(),
+            open_sky: None,
             origin: None,
         }
     }

@@ -39,6 +39,7 @@
     "roof_top": "the top {m} m above the floor of the first storey",
     "shape_rect": "the house of the plan is no rectangle",
     "shape_l": "the house of the plan is a rectangle without a yard",
+    "shape_u": "the house of the plan is no U: it has no two wings with a yard between them",
     "yard": "the yard is open to the {have}",
     "footprint": "the footprint of the house is larger than named",
     "refused": "the plan has a room of this kind",
@@ -99,6 +100,7 @@
       "footprint": "largest building footprint",
       "roof": "kind of roof",
       "shape": "shape of the house",
+      "paving": "paving of the terraces",
       "budget": "budget"
     },
     "questions": {
@@ -231,6 +233,50 @@
           {
             "label": "L-shaped, the yard away from the road",
             "value": "L-away"
+          }
+        ],
+        "default": 0
+      },
+      "shape_two": {
+        "text": "What shape should the house be? In a U-shaped house the middle part has two storeys and the wings on its sides one: on their roofs there are terraces, entered from the bedrooms and bathrooms of the upper storey. It has more outside walls, foundation and insulated roof than a rectangular house of the same area. If you have not decided yet, you will see both.",
+        "options": [
+          {
+            "label": "rectangular",
+            "value": "rect"
+          },
+          {
+            "label": "U-shaped, the yard to the sun",
+            "value": "U-sun"
+          },
+          {
+            "label": "U-shaped, the yard in the shade",
+            "value": "U-shade"
+          },
+          {
+            "label": "U-shaped, the yard away from the road",
+            "value": "U-away"
+          }
+        ],
+        "default": 0
+      },
+      "paving": {
+        "text": "What should the terraces on the wings be paved with? Under any paving there are waterproofing and falls to the drains. Tiles on supports and boards can be lifted to reach a leak, everything else has to be broken open. There is a polyurethane coating without tiles as well: name it if you want it.",
+        "options": [
+          {
+            "label": "tiles on adjustable supports",
+            "value": "pedestals"
+          },
+          {
+            "label": "tiles on mortar",
+            "value": "mortar"
+          },
+          {
+            "label": "decking on joists",
+            "value": "decking"
+          },
+          {
+            "label": "a concrete floor over a drainage layer",
+            "value": "concrete"
           }
         ],
         "default": 0
@@ -473,6 +519,8 @@
       "lc-5": "Work on the roof"
     },
     "snow_case": "Snow on the roof",
+    "water_case": "Water on the terraces",
+    "water": "water up to the overflow and {head} mm over its foot, {mm} mm at the drain",
     "snow_even_case": "Snow lies evenly",
     "snow_more_case": {
       "N": "Snow, more on the north slope",
@@ -487,6 +535,13 @@
       "waterproofing": "waterproofing",
       "gypsum": "plasterboard",
       "ceiling_frame": "ceiling frame",
+      "barrier": "vapour barrier",
+      "drainage": "drainage mat",
+      "pedestals": "tiles on adjustable supports",
+      "mortar": "tiles in mortar",
+      "decking": "decking boards on joists",
+      "concrete": "concrete with a net",
+      "polyurethane": "polyurethane coating",
       "lamps": "lamps and wiring",
       "opening": "windows and doors",
       "membrane": "roofing membrane",
@@ -547,7 +602,7 @@
     }
   },
   "masonry": {"aac": "Aerated concrete blocks", "hollow_block": "Hollow blocks", "brick": "Solid brick", "rc_panel": "Reinforced concrete panels"},
-  "wall_parts": {"outer": "Outside wall {t}", "inner": "Partition {t}", "unsaid": "Masonry", "stone_wool": "Stone wool", "glass_wool": "Glass wool", "eps": "Expanded polystyrene", "xps": "Extruded polystyrene", "pir": "PIR boards", "other": "Insulation", "air": "Air gap", "facing_brick": "Solid facing brick", "facing_hollow_brick": "Hollow facing brick", "facing_stone": "Natural stone", "facing_render": "Render", "facing_panels": "Boards on a frame", "facing_solar_panels": "Solar panels", "facing_siding": "Siding", "facing_wood": "Wood boards", "frame_aluminium": "Aluminium frame", "frame_steel": "Frame of galvanised steel", "frame_stainless": "Frame of stainless steel", "frame_wood": "Wooden battens"},
+  "wall_parts": {"outer": "Outside wall {t}", "inner": "Partition {t}", "parapet": "Parapet of a terrace {t}", "unsaid": "Masonry", "stone_wool": "Stone wool", "glass_wool": "Glass wool", "eps": "Expanded polystyrene", "xps": "Extruded polystyrene", "pir": "PIR boards", "other": "Insulation", "air": "Air gap", "facing_brick": "Solid facing brick", "facing_hollow_brick": "Hollow facing brick", "facing_stone": "Natural stone", "facing_render": "Render", "facing_panels": "Boards on a frame", "facing_solar_panels": "Solar panels", "facing_siding": "Siding", "facing_wood": "Wood boards", "frame_aluminium": "Aluminium frame", "frame_steel": "Frame of galvanised steel", "frame_stainless": "Frame of stainless steel", "frame_wood": "Wooden battens"},
   "struct_check": {
     "column": "column {id}",
     "beam": "beam {id}",
@@ -750,6 +805,7 @@
       "steel_two": "two {name}, toe to toe",
       "steel_pair": "two tubes {name} side by side",
       "askew": "turned by 45° to the beam",
+      "damp": "on 2 layers of damp-proof membrane",
       "notch": "notch {long}×{deep}",
       "over": "upper corner cut off {long}×{deep}",
       "tip": "sharp corner cut off {n}×{n}",
@@ -1011,6 +1067,159 @@
     "studs_near": "two studs stand in the concrete {got} mm from each other, and need {want}",
     "beyond": "a steel plate of the joint \"{joint}\" goes beyond what it is welded to or lies on",
     "build_hint": "Call roof.run again; if the finding stays, the program is wrong here: do not build by this joint."
+  },
+  "terrace": {
+    "heads": {
+      "plan": "Plan of the terraces",
+      "joints": "Joints of the terraces",
+      "one": "Terrace {n}, {area} m²",
+      "layers": "Build-up",
+      "water": "Drainage",
+      "sill": "Door sill",
+      "parapet": "Parapet",
+      "gully": "Roof drain",
+      "spout": "Scupper through the parapet",
+      "overflow": "Overflow through the parapet",
+      "hole": "Seen from the terrace"
+    },
+    "columns": {
+      "layer": "Layer, from the top",
+      "mm": "Thickness, mm",
+      "mark": "Mark",
+      "what": "What to fit",
+      "count": "Qty"
+    },
+    "marks": {
+      "gully": "RD",
+      "spout": "SC",
+      "overflow": "OF"
+    },
+    "water": {
+      "gully": "Roof drain DN{bore} with a flange, an extension and a leaf guard",
+      "spout": "Scupper DN{bore} with a flange, outside a hopper and a downpipe",
+      "overflow": "Overflow, clear opening {w}×{h} mm, sleeve with a flange"
+    },
+    "layers": {
+      "pedestals": "Tiles {mm} mm on adjustable pedestals",
+      "mortar": "Tiles on mortar",
+      "decking": "Decking on joists and pads",
+      "concrete": "Reinforced concrete, joints every {m} m",
+      "polyurethane": "Polyurethane coating",
+      "drainage": "Drainage mat with a filter",
+      "membrane": "Waterproofing, two layers",
+      "falls": "Screed to falls of {pct} %",
+      "insulation": "Extruded polystyrene",
+      "barrier": "Vapour barrier",
+      "slab": "Slab, cast concrete"
+    },
+    "notes": {
+      "levels": "Levels in metres from the top of the ground floor slab; on the plan the top of the waterproofing, in brackets the top of the paving.",
+      "gully": "The screed rises {pct} % from the drains. Within {r} mm of a drain the waterproofing is {low} mm lower.",
+      "spout": "The screed rises {pct} % from the scuppers.",
+      "upstand": "Take the waterproofing up the walls and the parapet {mm} mm above the paving, clamp its top with a bar and seal it.",
+      "sill": "The door sill is at least {mm} mm above the paving in place of the usual 150, so a channel with a {grate} mm grating must stand before the door.",
+      "joints": "Part the screed into bays of no more than {m} × {m} m; along walls and parapet leave a joint of {gap} mm.",
+      "test": "Before the paving stop the drains, fill with water to the foot of the overflow and leave it for a day: nothing may leak."
+    },
+    "told": {
+      "frame": [
+        "Door frame",
+        "on insulation and a support"
+      ],
+      "flashing": [
+        "Sill flashing over the waterproofing",
+        "with a drip"
+      ],
+      "grate": [
+        "Channel with a {mm} mm grating",
+        "as wide as the door"
+      ],
+      "under_sill": [
+        "Take the waterproofing",
+        "under the sill"
+      ],
+      "edge_wool": [
+        "Insulation {mm} mm",
+        "on the side of the beam"
+      ],
+      "parapet_wool": [
+        "Insulation {mm} mm",
+        "on the parapet, under the waterproofing"
+      ],
+      "step": [
+        "Beam at the step",
+        ""
+      ],
+      "floor": [
+        "Floor of the room {mm} mm",
+        ""
+      ],
+      "cap": [
+        "Cap of galvanised steel",
+        "falls {pct} % inwards"
+      ],
+      "bar": [
+        "Clamping bar and sealant",
+        "a flashing over them"
+      ],
+      "parapet": [
+        "Parapet, cast concrete",
+        "poured in one with the slab"
+      ],
+      "cant": [
+        "Cant {mm}×{mm} mm",
+        ""
+      ],
+      "edge": [
+        "Joint {mm} mm",
+        "along the parapet"
+      ],
+      "facing": [
+        "Facing of the wall",
+        "goes up to the cap"
+      ],
+      "gully": [
+        "Drain DN{bore} with an extension",
+        "clamp the waterproofing in its flange"
+      ],
+      "lid": [
+        "Loose tile",
+        "over the leaf guard"
+      ],
+      "pipe": [
+        "Pipe DN{bore}",
+        "inside the house"
+      ],
+      "extra": [
+        "One more layer of waterproofing",
+        "{mm} mm around"
+      ],
+      "sleeve": [
+        "Sleeve DN{bore} with a flange",
+        "falls outwards"
+      ],
+      "hopper": [
+        "Hopper",
+        "and downpipe DN{bore}"
+      ],
+      "hole": [
+        "Opening {w}×{h} mm",
+        "sleeve with a flange"
+      ],
+      "foot": [
+        "Its foot over the waterproofing",
+        "at the drain by {mm} mm"
+      ],
+      "water": [
+        "Water when all is blocked",
+        "{mm} mm over the foot of the overflow"
+      ],
+      "beam": [
+        "Beam under the parapet",
+        ""
+      ]
+    },
+    "fall": "{pct} %"
   },
   "mep_check": {"stale": "since they were designed these have changed: {list}", "parts": {"arch": "the plan of the house", "struct": "the frame and the foundation", "lib": "the materials, the types of walls and windows", "packs": "the data of the makers", "inputs": "what they are designed by"}},
   "mep": {

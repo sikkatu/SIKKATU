@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.18.0",
+  "title": "Sikkatu project.json, schema 1.19.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -217,7 +217,7 @@
       ]
     },
     "Beam": {
-      "description": "A beam between two grid nodes: a floor beam at the floor of `level`, a roof beam at\nthe top of `level` or, under a pitched roof, higher (`top_z_mm`). An end without a\ncolumn lies on another beam.",
+      "description": "A beam between two grid nodes: a floor beam at the floor of `level`, a roof beam at\nthe top of `level` or, under a pitched roof, higher (`top_z_mm`); a floor beam under a\nslab that lies lower than its storey is lower too. An end without a column lies on another\nbeam.",
       "type": "object",
       "properties": {
         "a": {
@@ -252,7 +252,7 @@
           "$ref": "#/$defs/SecId"
         },
         "top_z_mm": {
-          "description": "The top of a roof beam on columns that rise above the storey (schema 1.8, PR 4.2).",
+          "description": "The top of a roof beam on columns that rise above the storey (schema 1.8, PR 4.2), and of a\nfloor beam under a slab that lies lower (schema 1.19, PR 5.7).",
           "anyOf": [
             {
               "$ref": "#/$defs/Mm"
@@ -931,6 +931,43 @@
         }
       },
       "additionalProperties": false
+    },
+    "Drain": {
+      "description": "Where water leaves a terrace on a roof (schema 1.19).",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "Its middle from above: of a gully where it is, of an opening in the parapet on the axis of\nthat.",
+          "$ref": "#/$defs/Xy"
+        },
+        "kind": {
+          "$ref": "#/$defs/DrainKind"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "at"
+      ]
+    },
+    "DrainKind": {
+      "oneOf": [
+        {
+          "description": "In the roof, with a pipe down through the house.",
+          "type": "string",
+          "const": "gully"
+        },
+        {
+          "description": "Through the parapet into a pipe outside.",
+          "type": "string",
+          "const": "spout"
+        },
+        {
+          "description": "Through the parapet, higher than the others: the water goes there when leaves stop them.",
+          "type": "string",
+          "const": "overflow"
+        }
+      ]
     },
     "EavesWish": {
       "description": "Eaves shorter or longer than the usual ones (schema 1.13).",
@@ -2063,11 +2100,20 @@
       ]
     },
     "FootprintShape": {
-      "type": "string",
-      "enum": [
-        "rect",
-        "L",
-        "any"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "rect",
+            "L",
+            "any"
+          ]
+        },
+        {
+          "description": "Two storeys with a wing of one storey at each end, round a yard; people walk on the roofs\nof the wings (schema 1.19, PR 5.7).",
+          "type": "string",
+          "const": "U"
+        }
       ]
     },
     "FoundationChoice": {
@@ -3207,6 +3253,11 @@
           "const": "repair"
         },
         {
+          "description": "Rain that stands on a terrace whose drains are stopped (schema 1.19, PR 5.7).",
+          "type": "string",
+          "const": "water"
+        },
+        {
           "description": "A heavy thing of the user (`design_settings.things`, schema 1.10).",
           "type": "string",
           "const": "thing"
@@ -3893,6 +3944,30 @@
         "text"
       ]
     },
+    "OpenSky": {
+      "description": "What makes a terrace a roof: its paving and where the water goes (schema 1.19).",
+      "type": "object",
+      "properties": {
+        "drains": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Drain"
+          }
+        },
+        "insulation_mm": {
+          "description": "Under the screed, over the rooms of the storey below; none where there is no winter.",
+          "$ref": "#/$defs/Mm"
+        },
+        "paving": {
+          "$ref": "#/$defs/Paving"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "paving",
+        "drains"
+      ]
+    },
     "Opening": {
       "description": "A door or window in a wall: `offset_mm` from the wall's end `a` along its axis to\nthe near jamb; sill and head from the floor. `swing` says how the leaf of a hinged\ndoor opens (schema 1.3); other openings ignore it.",
       "type": "object",
@@ -4171,6 +4246,36 @@
       "additionalProperties": false,
       "required": [
         "page"
+      ]
+    },
+    "Paving": {
+      "description": "What people walk on over a roof (schema 1.19).",
+      "oneOf": [
+        {
+          "description": "Tiles on supports that are screwed to height: level, and any of them can be lifted.",
+          "type": "string",
+          "const": "pedestals"
+        },
+        {
+          "description": "Tiles laid in mortar over a drainage mat.",
+          "type": "string",
+          "const": "mortar"
+        },
+        {
+          "description": "Decking boards on joists.",
+          "type": "string",
+          "const": "decking"
+        },
+        {
+          "description": "A slab of concrete with a net.",
+          "type": "string",
+          "const": "concrete"
+        },
+        {
+          "description": "Polyurethane poured over the screed.",
+          "type": "string",
+          "const": "polyurethane"
+        }
       ]
     },
     "PilId": {
@@ -4785,6 +4890,17 @@
             }
           ]
         },
+        "paving": {
+          "description": "What one walks on over the wings of a U, whose roofs are terraces of the storey above\n(schema 1.19).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Paving"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "slope_deg": {
           "anyOf": [
             {
@@ -5360,7 +5476,7 @@
       "additionalProperties": false
     },
     "Slab": {
-      "description": "A slab of `level`: a floor, its top at the floor level, or the slab of a flat roof,\nits top at the top of the storey; holes for stairs.",
+      "description": "A slab of `level`: a floor, its top at the floor level or, under a terrace on a roof,\n`drop_mm` lower, or the slab of a flat roof, its top at the top of the storey; holes for\nstairs.",
       "type": "object",
       "properties": {
         "contour": {
@@ -5368,6 +5484,10 @@
           "items": {
             "$ref": "#/$defs/Xy"
           }
+        },
+        "drop_mm": {
+          "description": "How much lower than its storey its top is, for what lies on it: the insulation and the\nfalls of a terrace on a roof (schema 1.19, PR 5.7).",
+          "$ref": "#/$defs/Mm"
         },
         "holes": {
           "type": "array",
@@ -5698,6 +5818,17 @@
             "format": "uint32",
             "minimum": 0
           }
+        },
+        "open_sky": {
+          "description": "Of a terrace on the roof of the storey below (schema 1.19, PR 5.7): nothing is over it, so\nit is a roof too, one that people walk on. Its open sides have a parapet, an outside wall\nof concrete ([`crate::terrace`]).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpenSky"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "origin": {
           "anyOf": [
@@ -6545,7 +6676,7 @@
       ]
     },
     "YardWish": {
-      "description": "Where the yard of an L-shaped house looks (schema 1.16).",
+      "description": "Where the yard of an L-shaped or a U-shaped house looks (schema 1.16).",
       "oneOf": [
         {
           "description": "To the sun.",

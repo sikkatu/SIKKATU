@@ -7,6 +7,12 @@
   "roof_bare": "{area} m² del último nivel no quedan bajo el techo",
   "roof_over_boundary": "{area} m² del techo salen del límite del terreno",
   "roof_low": "en el punto ({x}, {y}) el lecho bajo del techo está a {z} mm, por debajo de la parte alta de los muros a {top} mm",
+  "roof_twice": "{area} m² del techo quedan bajo dos faldones a la vez",
+  "roof_hole": "un hueco de {area} m² entre los faldones",
+  "roof_step": "en el punto ({x}, {y}) dos faldones no se juntan: {one} y {other} mm",
+  "roof_angle": "el faldón {n} tiene {have}° y el techo dice {want}°",
+  "roof_height": "en el punto ({x}, {y}) el lecho bajo del techo está a {z} mm y según el alero y la pendiente son {want} mm",
+  "roof_water": "en el punto ({x}, {y}) el agua no escurre del techo",
   "overlap": "{area} m²",
   "gap_hole": "{area} m² en el nivel {level}",
   "gap_pieces": "el nivel {level} quedó partido en {n} piezas",
@@ -106,6 +112,20 @@
       "NW": "noroeste"
     }
   },
+  "wings": {
+    "yard": "Casa en forma de U: la parte central tiene dos pisos y las alas uno; el patio de {w} × {d} m entre ellas está abierto al {to}.",
+    "terraces": "Los techos de las alas son terrazas de {a} y {b} m² con pretil de 1.2 m; las puertas hacia ellas: {rooms}.",
+    "least": "dentro de sus restricciones el terreno no tiene lugar para una casa en U: cada ala necesita al menos un cuarto, y la parte central no es más corta que las dos alas con el patio entre ellas",
+    "storeys": "una casa en U tiene dos pisos: las terrazas están sobre los techos de sus alas de un piso y se sale a ellas desde el piso de arriba",
+    "unsound": {
+      "drains": "el agua tiene {have} coladeras o bajadas, se necesitan al menos {least}",
+      "overflow": "ningún rebosadero atraviesa el pretil: si las hojas tapan las coladeras, el agua sube hasta arriba",
+      "astray": "coladeras, bajadas y rebosaderos fuera de lugar: {n}; la coladera va dentro de la terraza, a no menos de {mm} mm del pretil y de los muros, la bajada y el rebosadero atraviesan el pretil",
+      "before": "bajadas y rebosaderos sobre una puerta o ventana: {n}",
+      "low": "el cuarto bajo la losa de la terraza mide {have} mm de alto, se necesitan al menos {least} mm",
+      "eaves": "el alero del techo vecino cubre el centro de la terraza"
+    }
+  },
   "pipes": {
     "far": "Drenaje: bajadas — {n}; lo más lejos de una bajada es «{name}», {m} m.",
     "close": "Drenaje: bajadas — {n}; todos los cuartos húmedos quedan junto a una bajada.",
@@ -202,6 +222,7 @@
     "any_storey": "“{name}” en cualquier nivel",
     "footprint": "sin tu límite para el desplante",
     "rectangle": "una casa rectangular en lugar de una en L",
+    "rectangle_u": "una casa rectangular en lugar de una en U",
     "sides": {
       "N": "por el norte",
       "E": "por el oriente",

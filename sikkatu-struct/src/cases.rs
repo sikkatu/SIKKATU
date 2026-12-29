@@ -27,6 +27,10 @@
 //! * The floor of the lowest storey between separate caps lies on the ground, and so do the
 //!   walls and the stair on it that no grade beam carries: they are not in the cases, their
 //!   weight is in the report.
+//! * What lies on the slab of a terrace on a roof (PR 5.7) is its screed, its insulation and its
+//!   paving ([`sikkatu_model::terrace`]); its parapet stands on it. Snow drifts there to the wall of
+//!   the house and to the parapet. Water that stands there when the drains are stopped is a case of
+//!   its own, in place of the people: nobody walks in it.
 //! * A heavy thing of the user (PR 4.8) presses on the slab under it, evenly over the place it
 //!   covers; people and furniture stay there too. What lies over a whole roof comes down
 //!   as the roof does. All of them are in `lc-2`: they stand there for good.
@@ -40,6 +44,7 @@ use sikkatu_model::extent::{line_inside, slab_parts, wall_pieces, Piece};
 use sikkatu_model::landing::{self, Foot, POST_MM};
 use sikkatu_model::lang::{current, num, num2, object, ByLang, TextFile};
 use sikkatu_model::roof::EdgeKind;
+use sikkatu_model::terrace;
 use sikkatu_model::things::{over_roofs, Nowhere};
 use sikkatu_model::units::poly;
 use sikkatu_model::{
@@ -94,6 +99,10 @@ struct Texts {
     /// The names of the cases by their ids, of `lc-5` with snow, of the same where the snow may
     /// lie otherwise, and of the snow the wind has carried to a side of the house.
     cases: BTreeMap<String, String>,
+    /// The name of the case of the water on terraces, and what is said of its depth: `{mm}` over
+    /// the drain, `{head}` over the foot of the overflow.
+    water_case: String,
+    water: String,
     snow_case: String,
     snow_even_case: String,
     snow_more_case: BTreeMap<String, String>,
@@ -138,6 +147,12 @@ fn texts() -> &'static Texts {
 
 fn round3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
+}
+
+/// The weight of the water on a terrace whose drains are stopped, kPa: as deep everywhere as it is
+/// over the drain.
+fn water_kpa(s: &sikkatu_model::Space, sky: &sikkatu_model::OpenSky) -> f64 {
+    G * terrace::water_mm(s, sky) as f64 / 1000.0
 }
 
 /// The normal of a ring of points in space, all of them counted, so that no three in line
@@ -583,7 +598,10 @@ impl<'a> Builder<'a> {
                     covered += wells;
                     for (c, holes) in parts {
                         covered += net(&c, &holes);
-                        let laid = weights().floor(room.kind).kpa();
+                        let laid = match &room.open_sky {
+                            Some(sky) => terrace::buildup(room, sky).kg_m2() * G / 1000.0,
+                            None => weights().floor(room.kind).kpa(),
+                        };
                         self.area(&id, tag(1, LoadWhat::Floor, from), laid, &c, &holes);
                         let q = norms.floor_load(room.kind).map_or(0.0, |q| q.q_kpa);
                         self.area(&id, tag(3, LoadWhat::People, from), q, &c, &holes);
@@ -809,8 +827,12 @@ impl<'a> Builder<'a> {
             // the corners of the house.
             let hung = hung_kg_m2(p, w, ty) * G / 1000.0 / 1000.0;
             if hung > 0.0 {
-                let base_mm = match foot(p) {
-                    Some(z) if l == 0 => z - z0,
+                let own = terrace::parapet_of(p, w);
+                let own = own.and_then(|s| Some((s, s.open_sky.as_ref()?)));
+                let base_mm = match (foot(p), own) {
+                    (Some(z), _) if l == 0 => z - z0,
+                    // What hangs on a parapet weighs from its slab up.
+                    (_, Some((s, sky))) => -terrace::drop_mm(s, sky),
                     _ => 0,
                 };
                 for s in w.top().windows(2).filter(|s| s[1].0 - s[0].0 > 0.5) {
@@ -1316,6 +1338,8 @@ struct Above {
     /// The side of the house whose slopes the wind has carried the snow to.
     more_on: Option<Side>,
     on: OnRoofs,
+    /// The snow on the terraces on roofs, whatever lies on the other roofs.
+    on_terraces: Vec<Vec<Patch>>,
 }
 
 /// The snow of a house and the ways it lies.
@@ -1537,7 +1561,8 @@ impl Builder<'_> {
         let around = [(-1, -1), (-1, 1), (1, -1), (1, 1)].map(|(i, j)| Pt::new(x + i, y + j));
         (0..self.f.levels.len()).rev().find_map(|l| {
             let top = self.f.levels[l].elevation_mm.0 + self.f.levels[l].height_mm.0;
-            let mut rooms = self.f.rooms(l).map(|r| poly(&r.contour));
+            let rooms = self.f.rooms(l).filter(|r| r.open_sky.is_none());
+            let mut rooms = rooms.map(|r| poly(&r.contour));
             let here = rooms.any(|r| around.iter().any(|p| r.contains(*p)));
             (here && top as f64 <= q[2] + ROOF_TOL_MM).then_some(top)
         })
@@ -1626,7 +1651,8 @@ impl Builder<'_> {
         let highest = highest.filter(|z| z.is_finite()).fold(f64::MIN, f64::max);
         (0..self.f.levels.len()).rev().find_map(|l| {
             let top = self.f.levels[l].elevation_mm.0 + self.f.levels[l].height_mm.0;
-            let here = self.f.rooms(l).any(|r| {
+            let mut rooms = self.f.rooms(l).filter(|r| r.open_sky.is_none());
+            let here = rooms.any(|r| {
                 let parts = chords(&poly(&r.contour), along_x, s);
                 parts.iter().any(|(u, v)| u.max(c0) < v.min(c1) - 1.0)
             });
@@ -1883,11 +1909,13 @@ impl Builder<'_> {
             what: LoadWhat::Snow,
             more_on: x.more_on,
             on: x.on,
+            on_terraces: x.on_terraces,
         });
         let first = Above {
             what,
             more_on: None,
             on: first.on,
+            on_terraces: first.on_terraces,
         };
         let fallen = Fallen {
             ground: ground_kpa,
@@ -1895,6 +1923,37 @@ impl Builder<'_> {
             in_valley: snow.in_valley,
         };
         (std::iter::once(first).chain(carried).collect(), fallen)
+    }
+
+    /// The snow on the terraces on roofs, in the cases of what lies on the others, and the water that
+    /// stands there in a case of its own, the last one.
+    fn on_terraces(&mut self, above: &[Above]) {
+        let p = self.f.p;
+        let l = self.f.levels.iter();
+        let l: Vec<_> = l.map(|l| l.id.clone()).collect();
+        for (i, (room, sky)) in terrace::terraces(p).enumerate() {
+            let from = Some(room.id.as_str());
+            let under = |s: &&Plate| s.kind == PlateKind::Floor && l[s.level] == room.level;
+            let mut put: Vec<(Tag, f64, Poly)> = Vec::new();
+            for (k, a) in above.iter().enumerate() {
+                let t = tag(ON_ROOF + k, LoadWhat::Snow, from);
+                let on = a.on_terraces.get(i).into_iter().flatten();
+                put.extend(on.map(|q| (t.clone(), q.kpa, q.contour.clone())));
+            }
+            let water = tag(ON_ROOF + above.len(), LoadWhat::Water, from);
+            put.push((water, water_kpa(room, sky), poly(&room.contour).to_ccw()));
+            for (t, kpa, body) in put {
+                let plates = self.f.plates.iter().filter(under);
+                let parts: Vec<(String, Poly, Vec<Poly>)> = plates
+                    .flat_map(|s| clip(&body, s).into_iter().map(|c| (s.id.clone(), c.0, c.1)))
+                    .collect();
+                for (id, c, holes) in parts {
+                    if net(&c, &holes) > 0 {
+                        self.area(&id, t.clone(), kpa, &c, &holes);
+                    }
+                }
+            }
+        }
     }
 
     /// The parts of the plane of a flat roof over the slabs of the roof under it.
@@ -1919,7 +1978,8 @@ impl Builder<'_> {
     /// The roofs: their weight and what lies on them in each case.
     fn roofs(&mut self, above: &[Above]) {
         let p = self.f.p;
-        self.loads.resize(ON_ROOF + above.len(), Vec::new());
+        let water = usize::from(terrace::terraces(p).next().is_some());
+        self.loads.resize(ON_ROOF + above.len() + water, Vec::new());
         let cases = || above.iter().enumerate().map(|(k, a)| (ON_ROOF + k, a));
         for (i, r) in p.arch.roofs.iter().enumerate() {
             let from = Some(r.id.as_str());
@@ -2073,6 +2133,21 @@ pub(crate) fn lying(p: &Project) -> Vec<Lying> {
     out
 }
 
+/// The layers of a terrace on a roof in words, each as thick as it is by the door.
+fn terrace_layers(b: &terrace::Buildup) -> String {
+    let t = texts();
+    let one = |x: &terrace::Laid| {
+        let name = t.layers.get(x.key).map_or(x.key, String::as_str);
+        let mm = match x.mm {
+            [a, b] if a < b => format!("{a}\u{2013}{b}"),
+            [_, b] => b.to_string(),
+        };
+        t.layer_mm.replace("{name}", name).replace("{mm}", &mm)
+    };
+    let all: Vec<String> = b.layers.iter().map(one).collect();
+    all.join(", ")
+}
+
 /// The point of a stair `t` along its first flight and `across` from the right hand of one
 /// who goes up it.
 fn stair_at(s: &Stair, t: f64, across: f64) -> (i64, i64) {
@@ -2171,7 +2246,8 @@ fn values(
 ) -> Vec<Vec<LoadValue>> {
     let t = texts();
     let w = weights();
-    let mut out: Vec<Vec<LoadValue>> = vec![Vec::new(); ON_ROOF + above.len()];
+    let water = usize::from(terrace::terraces(p).next().is_some());
+    let mut out: Vec<Vec<LoadValue>> = vec![Vec::new(); ON_ROOF + above.len() + water];
     let mut add = |case: usize, what, of: Vec<String>, value: f64, per, text: String, source| {
         let value = Real(round3(value));
         // One line for two roofs alike.
@@ -2223,10 +2299,12 @@ fn values(
         }
     }
     let used: Vec<RoomKind> = p.arch.spaces.iter().map(|s| s.kind).collect();
+    let covered = p.arch.spaces.iter().filter(|s| s.open_sky.is_none());
+    let covered: Vec<RoomKind> = covered.map(|s| s.kind).collect();
     for (kinds, laid) in w.floors() {
         let of: Vec<String> = kinds
             .iter()
-            .filter(|k| used.contains(k))
+            .filter(|k| covered.contains(k))
             .map(|k| kind_key(*k))
             .collect();
         if !of.is_empty() {
@@ -2241,6 +2319,35 @@ fn values(
                 source,
             );
         }
+    }
+    for (s, sky) in terrace::terraces(p) {
+        let b = terrace::buildup(s, sky);
+        let of = vec![s.id.to_string()];
+        let (kpa, text) = (b.kg_m2() * G / 1000.0, terrace_layers(&b));
+        let own = t.own_assumption.clone();
+        add(
+            1,
+            LoadWhat::Floor,
+            of.clone(),
+            kpa,
+            LoadPer::Plan,
+            text,
+            own,
+        );
+        let mm = terrace::water_mm(s, sky);
+        let head = terrace::terrace_rules().overflow.head_mm;
+        let text = t.water.replace("{mm}", &num(mm as f64));
+        let text = text.replace("{head}", &num(head as f64));
+        let (case, own) = (ON_ROOF + above.len(), t.own_assumption.clone());
+        add(
+            case,
+            LoadWhat::Water,
+            of,
+            water_kpa(s, sky),
+            LoadPer::Plan,
+            text,
+            own,
+        );
     }
     let c = &w.ceiling;
     let (text, source) = (layers(c), cited(&c.source));
@@ -2412,6 +2519,12 @@ fn values(
         };
         add(snow.ground, &text, &source);
         let most = most(&a.on);
+        // On the terraces on roofs, at the wall or at the parapet.
+        let drifted = a.on_terraces.iter().flatten().map(|q| q.kpa);
+        let drifted = drifted.fold(0.0, f64::max);
+        if drifted > snow.ground {
+            add(drifted, &t.snow_wall, &cited(&norms.snow_carried().source));
+        }
         if a.more_on.is_none() {
             if most > snow.ground && snow.at_wall {
                 add(most, &t.snow_wall, &t.own_assumption);
@@ -2434,7 +2547,9 @@ fn values(
 
 /// The cases of a house: those of the package, the last with the snow of the site when it is
 /// the larger load on some roof, and one in its place for every other way the snow lies.
-fn specs(norms: &dyn NormPackage, above: &[Above]) -> Vec<CaseSpec> {
+/// `water`: the house has a terrace on a roof, and the last case is the water on it, in place of
+/// the people.
+fn specs(norms: &dyn NormPackage, above: &[Above], water: bool) -> Vec<CaseSpec> {
     let mut v = norms.load_cases().to_vec();
     let last = norms.snow_case();
     if above.first().is_some_and(|a| a.what == LoadWhat::Snow) {
@@ -2445,6 +2560,21 @@ fn specs(norms: &dyn NormPackage, above: &[Above]) -> Vec<CaseSpec> {
         instead_of: Some(last.id.clone()),
         ..last.clone()
     }));
+    if water {
+        let people = v[3].clone();
+        v.push(CaseSpec {
+            id: LcId::new((ON_ROOF + above.len() + 1) as u64),
+            gamma_f: terrace::terrace_rules().overflow.gamma_f,
+            long_share: 0.0,
+            instead_of: Some(people.id.clone()),
+            source: Some(Source {
+                doc: OWN.to_string(),
+                edition: String::new(),
+                clause: String::new(),
+            }),
+            ..people
+        });
+    }
     v
 }
 
@@ -2541,6 +2671,7 @@ fn cases_of(p: &Project, op: u64) -> Result<(Loads, LoadsReport), NoLoads> {
     b.things();
     b.soil();
     b.roofs(&above);
+    b.on_terraces(&above);
     if !b.nothing.is_empty() {
         let mut ids = b.nothing;
         ids.sort_by(|x, y| cmp_ids(x, y));
@@ -2551,12 +2682,14 @@ fn cases_of(p: &Project, op: u64) -> Result<(Loads, LoadsReport), NoLoads> {
     let origin = Origin::new(op, "loads.build");
     let mut values = values(p, norms, &above, &fallen);
     let mut cases: Vec<LoadCase> = Vec::new();
-    for (i, c) in specs(norms, &above).into_iter().enumerate() {
+    let water = terrace::terraces(p).next().is_some();
+    for (i, c) in specs(norms, &above, water).into_iter().enumerate() {
         let loads = std::mem::take(&mut b.loads[i]);
         let total: f64 = loads.iter().map(Load::kn).sum::<f64>() + 0.0;
         let on_roof = i.checked_sub(ON_ROOF).and_then(|k| above.get(k));
         let name = on_roof
             .and_then(|a| snow_name(t, &above, a))
+            .or_else(|| (water && i == ON_ROOF + above.len()).then(|| t.water_case.clone()))
             .or_else(|| t.cases.get(c.id.as_str()).cloned());
         let name = name.unwrap_or_default();
         cases.push(LoadCase {

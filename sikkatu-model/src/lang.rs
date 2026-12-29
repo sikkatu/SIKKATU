@@ -549,7 +549,8 @@ mod tests {
         }
         // Marks and units are written in Latin letters elsewhere too: `kW`, `mm`.
         fn sign(path: &str) -> bool {
-            path.starts_with("/marks/") || path.starts_with("/vendor/units/")
+            let signs = ["/marks/", "/vendor/units/", "/terrace/marks/"];
+            signs.iter().any(|own| path.starts_with(own))
         }
         // A Russian text with a word of two letters or more in it.
         fn has_words(s: &str) -> bool {

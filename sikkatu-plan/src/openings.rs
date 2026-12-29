@@ -60,7 +60,8 @@ use sikkatu_verify::layout::{
     holds_rect, open_between, open_to_outside, room_at, room_sides, wall_line, WallLine,
 };
 use sikkatu_verify::plan::{
-    ensuite_pairs, fill, levels_in_order, may_enter, needs_daylight, plan_texts, wall_reach,
+    ensuite_pairs, fill, goes_out, levels_in_order, may_enter, needs_daylight, plan_texts,
+    wall_reach,
 };
 use sikkatu_verify::walk::{level_floor, plan_of, rects_of, Floor, StairPlan};
 
@@ -630,9 +631,14 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         }
         false
     };
-    let door_types = |a: RoomKind, b: RoomKind| -> Vec<(Spec, i64)> {
+    let roofed = |i: usize| spaces[i].open_sky.is_none();
+    let door_types = |a: RoomKind, b: RoomKind, on_roof: bool| -> Vec<(Spec, i64)> {
         let mut v = Vec::new();
-        let garden = |k: RoomKind| matches!(k, RoomKind::Living | RoomKind::Dining);
+        // Onto a terrace on a roof one goes from a bedroom by a glazed door too (PR 5.7).
+        let garden = |k: RoomKind| {
+            let upstairs = on_roof && matches!(k, RoomKind::Bedroom | RoomKind::Office);
+            matches!(k, RoomKind::Living | RoomKind::Dining) || upstairs
+        };
         let terrace = |k: RoomKind| k == RoomKind::Terrace;
         if (garden(a) && terrace(b)) || (garden(b) && terrace(a)) {
             let g = o_rules.by_key("garden");
@@ -818,7 +824,9 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         let (Some(l), Some(lv)) = (lines[k], sides[k].2) else {
             continue;
         };
-        let need = door_types(ka, kb).iter().map(|t| t.1).min().unwrap_or(700);
+        let on_roof = !(roofed(a) && roofed(b));
+        let need = door_types(ka, kb, on_roof).iter().map(|t| t.1).min();
+        let need = need.unwrap_or(700);
         if door_stretches(k, &l, lv, &taken[k], need).is_empty() {
             continue;
         }
@@ -850,7 +858,8 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
             break;
         };
         if let Some(k) = wall {
-            let tys = door_types(spaces[a].kind, spaces[b].kind);
+            let on_roof = !(roofed(a) && roofed(b));
+            let tys = door_types(spaces[a].kind, spaces[b].kind, on_roof);
             // The door opens into the room the tree reaches through it.
             let into = if in_tree[a] { b } else { a };
             if door_in(k, into, &mut taken, &mut holes, &tys, false) {
@@ -876,7 +885,9 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
             let g = |k: RoomKind| matches!(k, RoomKind::Living | RoomKind::Dining);
             let o = |k: RoomKind| k == RoomKind::Terrace;
             let (ka, kb) = (spaces[a].kind, spaces[b].kind);
-            if (g(ka) && o(kb)) || (g(kb) && o(ka)) {
+            // Every room beside a terrace on a roof one goes out of has its door to it (PR 5.7).
+            let out = |a: usize, b: usize| !roofed(a) && roofed(b) && goes_out(spaces[b].kind);
+            if (g(ka) && o(kb)) || (g(kb) && o(ka)) || out(a, b) || out(b, a) {
                 extra.insert((a.min(b), a.max(b)));
             }
         }
@@ -885,7 +896,8 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         if doors_between.contains(&(a, b)) || !(enter(a, b) || enter(b, a)) {
             continue;
         }
-        let tys = door_types(spaces[a].kind, spaces[b].kind);
+        let on_roof = !(roofed(a) && roofed(b));
+        let tys = door_types(spaces[a].kind, spaces[b].kind, on_roof);
         // Into the room one does not pass through, else into the smaller one.
         let into = match (hub(spaces[a].kind), hub(spaces[b].kind)) {
             (true, false) => b,
@@ -933,7 +945,7 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         }
         beside.sort_unstable();
         for (_, j, k) in beside {
-            let tys = door_types(spaces[j].kind, RoomKind::Terrace);
+            let tys = door_types(spaces[j].kind, RoomKind::Terrace, !roofed(t));
             if door_in(k, j, &mut taken, &mut holes, &tys, false) {
                 doors_between.insert((j.min(t), j.max(t)));
                 break;
@@ -965,7 +977,7 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
             h.kind == OpeningKind::Door && walls_of.iter().any(|w| w.2 == h.wall && w.0 < 3)
         });
         for &(_, _, k, room) in walls_of.iter().filter(|_| !has) {
-            let tys = door_types(RoomKind::Living, RoomKind::Terrace);
+            let tys = door_types(RoomKind::Living, RoomKind::Terrace, false);
             if door_in(k, room, &mut taken, &mut holes, &tys, true) {
                 break;
             }
@@ -1693,6 +1705,7 @@ mod tests {
                 .collect(),
             net_area_m2: sikkatu_model::Real(0.0),
             open_sides: Vec::new(),
+            open_sky: None,
             origin: None,
         }
     }

@@ -458,6 +458,28 @@ fn concrete_of(
         })
 }
 
+/// The concrete the frame of `p` will be of, as a material `id` of its library: what is poured with
+/// the frame before it is there, the parapets of a plan, is of it too (PR 5.7).
+pub fn frame_concrete(p: &Project, id: MatId) -> Material {
+    let place = crate::place::place_of(p);
+    let norms = sikkatu_norms::package(p.meta.norm_package.as_str());
+    let made = norms.and_then(|n| concrete_of(p, place.country, n).ok());
+    let usual = || {
+        let class = &struct_rules().concrete.class;
+        (grade_of(place.country, class), class.clone())
+    };
+    let (grade, norm_class) = made.unwrap_or_else(usual);
+    Material {
+        id,
+        kind: MaterialKind::Concrete,
+        grade,
+        norm_class,
+        density_kg_m3: Real(struct_rules().concrete.density_kg_m3),
+        lambda_w_mk: None,
+        origin: None,
+    }
+}
+
 /// The grade of a class in a country, or the class itself.
 fn grade_of(country: &Country, class: &str) -> String {
     let mut rows = country.concrete.iter();
@@ -894,7 +916,7 @@ fn write(
             } else {
                 BeamKind::Floor
             },
-            top_z_mm: b.raised.then_some(Mm(b.top_z)),
+            top_z_mm: (b.raised || b.low > 0).then_some(Mm(b.top_z)),
             section,
             material: mat.clone(),
             origin: by(),
@@ -918,6 +940,7 @@ fn write(
             },
             contour: f.contour.iter().map(|q| Xy::new(q.x, q.y)).collect(),
             thickness_mm: Mm(f.thickness_mm),
+            drop_mm: Mm(f.drop),
             span_type: if f.two_way {
                 SpanType::TwoWay
             } else {

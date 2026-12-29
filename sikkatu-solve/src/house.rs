@@ -6,6 +6,10 @@
 //!   top, grade beams at the axis of the deepest of them. Slabs and rafts are cut into
 //!   rectangles of up to [`STEP_MM`] by lines through every beam, column, pile and edge; a
 //!   beam has a joint at each line.
+//! * The slab of a terrace on a roof lies some 0.3 m lower than the floor beside it (PR 5.7), and
+//!   the beam between the two holds both. Here they lie on one level and share the joints of that
+//!   beam, as everything of a deck does whatever its depth, and the columns under such a slab are
+//!   as much longer.
 //! * A column goes from its foot to its top with a joint at each deck it meets.
 //! * A pile is a spring under its head, tied rigidly to the foot of the column of its cap, or
 //!   to the raft over it. The ground under a raft carries nothing.
@@ -18,7 +22,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use sikkatu_model::{
-    FootingKind, Load, LoadCase, LoadNature, LoadWhat, MatId, Node, PilId, Project, SecId, Xy,
+    BeamKind, FootingKind, Load, LoadCase, LoadNature, LoadWhat, MatId, Node, PilId, Project,
+    SecId, Xy,
 };
 use sikkatu_norms::{NormPackage, Stiffness};
 
@@ -63,6 +68,11 @@ pub struct Run {
     /// The sides of its section, mm: of a beam its width and its depth, of a column along X and
     /// along Y.
     pub size: [f64; 2],
+    /// How much longer it is here than in the house: a column under the slab of a terrace on a
+    /// roof goes up to the level of the storey here (PR 5.7), mm.
+    pub over: f64,
+    /// How much lower than here it lies in the house: a beam under such a slab, mm.
+    pub low: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,6 +153,8 @@ struct Beam {
     size: (f64, f64),
     e: f64,
     grade: bool,
+    /// How much lower it lies in the house.
+    low: i64,
 }
 
 struct Slab {
@@ -159,6 +171,8 @@ struct Post {
     at: (i64, i64),
     bottom: i64,
     top: i64,
+    /// How much higher that is than in the house.
+    over: i64,
     size: (f64, f64),
     e: f64,
 }
@@ -864,14 +878,18 @@ impl Reader<'_> {
                 let (x0, y0, x1, y1) = (r.min.0 .0, r.min.1 .0, r.max.0 .0, r.max.1 .0);
                 Some(vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
             });
-            decks.entry(s.top(l).0).or_default().slabs.push(Slab {
-                id: s.id.to_string(),
-                contour: ring(&s.contour),
-                holes: wells.collect(),
-                t: s.thickness_mm.0 as f64,
-                e: self.modulus(&s.material, self.soft.level)?,
-                raft: false,
-            });
+            decks
+                .entry(s.top(l).0 + s.drop_mm.0)
+                .or_default()
+                .slabs
+                .push(Slab {
+                    id: s.id.to_string(),
+                    contour: ring(&s.contour),
+                    holes: wells.collect(),
+                    t: s.thickness_mm.0 as f64,
+                    e: self.modulus(&s.material, self.soft.level)?,
+                    raft: false,
+                });
         }
         for b in &st.beams {
             let (Some(l), Some(line), Some(size)) = (
@@ -881,12 +899,17 @@ impl Reader<'_> {
             ) else {
                 continue;
             };
-            decks.entry(b.top(l).0).or_default().beams.push(Beam {
+            let top = match b.kind {
+                BeamKind::Floor => l.elevation_mm.0,
+                _ => b.top(l).0,
+            };
+            decks.entry(top).or_default().beams.push(Beam {
                 id: b.id.to_string(),
                 line,
                 size,
                 e: self.modulus(&b.material, self.soft.level)?,
                 grade: false,
+                low: top - b.top(l).0,
             });
         }
         // Grade beams of one top meet each other, so they lie on one level.
@@ -915,6 +938,7 @@ impl Reader<'_> {
                         size,
                         e: self.modulus(&f.material, self.soft.level)?,
                         grade: true,
+                        low: 0,
                     });
                 }
                 (FootingKind::Raft, Some(c), Some(t), ..) => {
@@ -936,7 +960,18 @@ impl Reader<'_> {
         Ok(decks)
     }
 
+    /// The tops of the beams that lie lower than their floor, with that floor.
+    fn lower(&self) -> BTreeMap<i64, i64> {
+        let of = |b: &sikkatu_model::Beam| {
+            let l = self.p.levels.iter().find(|l| l.id == b.level)?;
+            let low = b.kind == BeamKind::Floor && b.top_z_mm.is_some();
+            low.then(|| (b.top(l).0, l.elevation_mm.0))
+        };
+        self.p.structure.beams.iter().filter_map(of).collect()
+    }
+
     fn posts(&self) -> Result<Vec<Post>, Unfit> {
+        let lower = self.lower();
         let mut out = Vec::new();
         for c in &self.p.structure.columns {
             let (Some(at), Some((b, h))) = (self.node(&c.node), self.size(&c.section)) else {
@@ -947,7 +982,8 @@ impl Reader<'_> {
                 id: c.id.to_string(),
                 at,
                 bottom: c.bottom_z_mm.0,
-                top: c.top_z_mm.0,
+                top: *lower.get(&c.top_z_mm.0).unwrap_or(&c.top_z_mm.0),
+                over: lower.get(&c.top_z_mm.0).map_or(0, |z| z - c.top_z_mm.0),
                 size: if turned { (h, b) } else { (b, h) },
                 e: self.modulus(&c.material, self.soft.upright)?,
             });
@@ -1059,6 +1095,9 @@ impl Builder {
                 })
                 .collect();
             self.run(&b.id, kind, &points, &places, b.size, b.e, self.torsion);
+            if let Some(run) = self.runs.last_mut() {
+                run.low = b.low as f64;
+            }
         }
     }
 
@@ -1089,6 +1128,8 @@ impl Builder {
             first,
             start: places[0],
             size: [size.0, size.1],
+            over: 0.0,
+            low: 0.0,
         });
     }
 
@@ -1109,6 +1150,9 @@ impl Builder {
         let (x, y) = (c.at.0 as f64, c.at.1 as f64);
         let points: Vec<V3> = places.iter().map(|z| [x, y, *z]).collect();
         self.run(&c.id, RunKind::Column, &points, &places, c.size, c.e, 1.0);
+        if let Some(run) = self.runs.last_mut() {
+            run.over = c.over as f64;
+        }
     }
 
     /// The springs of the piles, and the caps for the loads on them. The pile of each spring

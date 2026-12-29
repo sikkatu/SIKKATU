@@ -242,7 +242,11 @@
     },
     "roof-misplaced": {
       "message": "Roof {id} is out of place: {detail}.",
-      "hint": "A roof covers the whole top storey, rests no lower than the top of its walls and does not go over the boundary of the plot."
+      "hint": "A roof covers the whole top storey, rests no lower than the top of its walls and does not go over the boundary of the plot. arch.fit_roof makes its slopes anew."
+    },
+    "terrace-unsound": {
+      "message": "Terrace {id} on the roof is wrong: {detail}.",
+      "hint": "A terrace on a roof needs a parapet of 1.2 m on every open side, two ways down for the water and an overflow, a room at least 2.5 m high under it and the sky over it."
     },
     "door-to-void": {
       "message": "Door {id} on storey {level} leads into a void: there is neither a room nor an open terrace behind it.",

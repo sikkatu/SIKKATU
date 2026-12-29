@@ -120,6 +120,38 @@ impl From<&LoadCase> for CaseSpec {
     }
 }
 
+/// A lower roof beside a higher part of the house, seen across the wall between them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Beside {
+    pub ground_kpa: f64,
+    /// From the lower roof to the eaves of the upper one, mm.
+    pub step_mm: f64,
+    /// How far each of the two goes from the wall: the wind sweeps the snow of so much of them.
+    pub upper_mm: f64,
+    pub lower_mm: f64,
+    /// The slope of the upper one.
+    pub upper_deg: f64,
+}
+
+/// The snow that has drifted to a wall or to a parapet, as times that on the ground: at it, less
+/// and less over `wide_mm`, and so much beyond.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drift {
+    pub at: f64,
+    pub beyond: f64,
+    pub wide_mm: f64,
+}
+
+impl Drift {
+    /// How much lies `mm` from the wall.
+    pub fn times(&self, mm: f64) -> f64 {
+        match mm < self.wide_mm {
+            true => self.beyond + (self.at - self.beyond) * (1.0 - mm / self.wide_mm),
+            false => self.beyond,
+        }
+    }
+}
+
 /// The snow regions of a package: the weight of snow on the ground of each, kPa.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SnowRegions {
@@ -286,6 +318,10 @@ pub trait NormPackage: Sync {
     /// The snow that gathers on a lower roof at the wall of a higher part of the house,
     /// `step_mm` high, kPa of the plan.
     fn snow_at_wall(&self, ground_kpa: f64, step_mm: i64) -> f64;
+    /// How it drifts there to the wall over a terrace on a roof (PR 5.7), none where the step is too
+    /// low for it, and to the parapet round that.
+    fn snow_drift(&self, x: &Beside) -> Option<Drift>;
+    fn snow_at_parapet(&self, ground_kpa: f64, high_mm: f64) -> Option<Drift>;
     /// The combinations of `cases`, numbered from `cmb-1`.
     fn combinations(&self, cases: &[CaseSpec]) -> Vec<Combination>;
 

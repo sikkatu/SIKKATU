@@ -6,9 +6,10 @@
 //! time and the memory of every step.
 //!
 //! The houses are those of `second-check` ([`HOUSES`]), an L, three more under a gable, a hip
-//! roof and a hip with two slopes, the same three under snow ([`MORE`], PR 5.7), and four houses
-//! with walls of layers (PR 4.9). The way begins with the plan: the brief and its first variant,
-//! or the sketch, and the report of the ground; the two samples have theirs in `tests/fixtures/`.
+//! roof and a hip with two slopes, the same three under snow, three of a U with terraces on the
+//! roofs of its wings ([`MORE`], PR 5.7), and four houses with walls of layers (PR 4.9). The way
+//! begins with the plan: the brief and its first variant, or the sketch, and the report of the
+//! ground; the two samples have theirs in `tests/fixtures/`.
 //! Then every step is one operation of [`STEPS`], each in a process of its own, as `sikkatu` runs
 //! it for a user: so its peak of memory is its own. `--project` takes the directory of any project
 //! instead, `--until` stops after a step.
@@ -51,8 +52,10 @@ pub const STEPS: [&str; 7] = [
 /// under a gable, one under a hip roof, one under a hip that is gentler along its edges, and
 /// the last three under the snow of the fourth region, which lies in three ways and in five;
 /// then two on pile caps and one on a raft whose walls are made of layers with a facing of
-/// bricks, and the L with solar panels on its walls.
-pub const MORE: [&str; 11] = [
+/// bricks, and the L with solar panels on its walls; then the houses of a U: under snow, with
+/// gullies in its terraces, and with a facing of bricks up to the caps of their parapets, and one
+/// where there is no winter, with spouts through them.
+pub const MORE: [&str; 14] = [
     "b08",
     "b09",
     "b11",
@@ -64,6 +67,9 @@ pub const MORE: [&str; 11] = [
     "house-b-walls",
     "b09-walls",
     "b08-solar",
+    "b32-snow",
+    "b32-walls",
+    "b33",
 ];
 /// The first step, before the operations: the plan of the house and the report of the ground.
 const PLAN: &str = "plan";

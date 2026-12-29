@@ -28,9 +28,9 @@ use crate::report::{self, PileShape};
 use crate::sections::{Sections, SectionsFile};
 use crate::sp24::PileRules;
 use crate::{
-    Analysis, AreaLoad, CaseSpec, Combination, CombinationKind, Concrete, Duration, LimitState,
-    Nature, NormPackage, PileLayout, Rebar, SnowCarried, SnowRegions, SnowValley, Source,
-    Stiffness,
+    Analysis, AreaLoad, Beside, CaseSpec, Combination, CombinationKind, Concrete, Drift, Duration,
+    LimitState, Nature, NormPackage, PileLayout, Rebar, SnowCarried, SnowRegions, SnowValley,
+    Source, Stiffness,
 };
 
 /// The id of the package.
@@ -143,6 +143,45 @@ struct SnowFile {
     carried: SnowOver,
     valley: SnowDown,
     step: SnowStep,
+    drift: SnowDrift,
+    parapet: SnowParapet,
+}
+
+/// Annex B, B.8: how much of the snow of the two roofs the wind brings to the wall between them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnowDrift {
+    from_upper: FromUpper,
+    from_lower: FromLower,
+    step_most_m: f64,
+    most: f64,
+    wide_most_m: f64,
+    /// The drift goes no farther than so many steps.
+    wide_steps: f64,
+    source: Cite,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FromUpper {
+    to_deg: f64,
+    flat: f64,
+    steep: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FromLower {
+    times: f64,
+    wide_m: f64,
+    least: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnowParapet {
+    most: f64,
+    source: Cite,
 }
 
 #[derive(Deserialize)]
@@ -405,6 +444,8 @@ impl SpRu {
             &snow.long_share.source,
             &snow.slope.source,
             &snow.step.source,
+            &snow.drift.source,
+            &snow.parapet.source,
         ] {
             whole(c)?;
         }
@@ -661,6 +702,48 @@ impl NormPackage for SpRu {
         let step_m = step_mm.max(0) as f64 / 1000.0;
         let full = step_m * s.density_kg_m3 * crate::weights::G / 1000.0;
         (s.times * ground_kpa).min(full).max(ground_kpa)
+    }
+
+    fn snow_drift(&self, x: &Beside) -> Option<Drift> {
+        let d = &self.snow.drift;
+        let [step, upper, lower] = [x.step_mm, x.upper_mm, x.lower_mm].map(|v| v / 1000.0);
+        if x.ground_kpa <= 0.0 || step < x.ground_kpa / 2.0 {
+            return None;
+        }
+        let m1 = match x.upper_deg <= d.from_upper.to_deg {
+            true => d.from_upper.flat,
+            false => d.from_upper.steep,
+        };
+        let part = (lower / d.from_lower.wide_m).min(1.0).sqrt();
+        let m2 = (d.from_lower.times * part).max(d.from_lower.least);
+        let own = 1.0 + (m1 * upper + m2 * lower) / step.min(d.step_most_m);
+        let beyond = 1.0 - 2.0 * m2;
+        // No higher than up to the eaves: a metre of snow at a wall is some 2 kPa.
+        let full = 2.0 * step / x.ground_kpa;
+        let wide = match own <= full {
+            true => 2.0 * step,
+            false => {
+                let spread = (own - beyond) / (full - beyond) * 2.0 * step;
+                spread.min(d.wide_steps * step)
+            }
+        };
+        Some(Drift {
+            at: own.min(full).min(d.most),
+            beyond,
+            wide_mm: wide.min(d.wide_most_m) * 1000.0,
+        })
+    }
+
+    fn snow_at_parapet(&self, ground_kpa: f64, high_mm: f64) -> Option<Drift> {
+        let high = high_mm / 1000.0;
+        if ground_kpa <= 0.0 || high <= ground_kpa / 2.0 {
+            return None;
+        }
+        Some(Drift {
+            at: (2.0 * high / ground_kpa).min(self.snow.parapet.most),
+            beyond: 1.0,
+            wide_mm: 2.0 * high_mm,
+        })
     }
 
     fn combinations(&self, cases: &[CaseSpec]) -> Vec<Combination> {

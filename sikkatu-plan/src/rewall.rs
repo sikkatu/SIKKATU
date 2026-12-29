@@ -8,6 +8,8 @@
 //! - a stair goes back against the walls it stood at;
 //! - its rooms are measured again, and where one has grown so much that its windows are too small
 //!   for its floor, they are made wider;
+//! - the drains of its terraces on a roof go after their parapets and keep away from the windows
+//!   below (PR 5.7);
 //! - its roof is made again over it, as far past the new face as it would be past the old one;
 //!   where a person has drawn several roofs they stay as they are.
 
@@ -69,6 +71,7 @@ pub fn rewalled(p: &mut Project, before: &Project) -> Rewalled {
     }
     (done.stairs, done.tight) = against_walls(p, before, done.moved_mm.unwrap_or_default());
     done.wider = more_light(p, before);
+    crate::terrace::drain(p);
     done
 }
 
@@ -198,10 +201,11 @@ fn shift(p: &mut Project, dx: i64, dy: i64) {
         g.to_mm.0 += along;
     }
     let a = &mut p.arch;
-    a.spaces
-        .iter_mut()
-        .flat_map(|s| &mut s.contour)
-        .for_each(go);
+    for s in &mut a.spaces {
+        s.contour.iter_mut().for_each(go);
+        let drains = s.open_sky.iter_mut().flat_map(|k| &mut k.drains);
+        drains.for_each(|d| go(&mut d.at));
+    }
     for w in &mut a.walls {
         go(&mut w.a);
         go(&mut w.b);

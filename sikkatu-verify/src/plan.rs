@@ -50,7 +50,8 @@
 //! - A whole plan ([`crate::whole`], PR 3.14): the walls where the generator puts them
 //!   (`wall-missing`), their heights to the storey and the roof
 //!   (`wall-height-mismatch`), the areas to the contours (`room-area-mismatch`), the
-//!   roofs over the house (`roof-misplaced`), no door into the void (`door-to-void`).
+//!   roofs over the house and their slopes as the roof says they are ([`crate::slopes`],
+//!   PR 5.7; `roof-misplaced`), no door into the void (`door-to-void`).
 //! - `stale-plan`: a plan made from the brief whose brief has changed since.
 //!
 //! The geometry is orthogonal, as the plans of v1 are: rooms are cut into the cells of a
@@ -199,6 +200,13 @@ pub struct PlanTexts {
     pub roof_bare: String,
     pub roof_over_boundary: String,
     pub roof_low: String,
+    /// What [`crate::slopes`] finds, see [`crate::slopes::Wrong`] (PR 5.7).
+    pub roof_twice: String,
+    pub roof_hole: String,
+    pub roof_step: String,
+    pub roof_angle: String,
+    pub roof_height: String,
+    pub roof_water: String,
     pub overlap: String,
     pub gap_hole: String,
     pub gap_pieces: String,
@@ -251,6 +259,7 @@ pub struct PlanTexts {
     pub roof_edge: String,
     pub roof: RoofTexts,
     pub corner: CornerTexts,
+    pub wings: WingsTexts,
     pub pipes: PipesTexts,
     /// A house longer for its width than the usual ones (PR 3.19).
     pub long_house: String,
@@ -345,6 +354,31 @@ pub struct CornerTexts {
     pub looks: BTreeMap<String, String>,
 }
 
+/// What is told of a U-shaped house and of the terraces on the roofs of its wings (PR 5.7).
+#[derive(Clone, Debug, Deserialize)]
+pub struct WingsTexts {
+    /// Its yard and where it is open to.
+    pub yard: String,
+    /// The terraces, and the rooms with a door to them.
+    pub terraces: String,
+    /// The plot has no place for the least house of this shape.
+    pub least: String,
+    /// The brief wants another number of storeys than two.
+    pub storeys: String,
+    /// What is wrong with a terrace on a roof.
+    pub unsound: UnsoundTexts,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct UnsoundTexts {
+    pub drains: String,
+    pub overflow: String,
+    pub astray: String,
+    pub before: String,
+    pub low: String,
+    pub eaves: String,
+}
+
 /// What is told of the waste pipes of a plan (PR 5.7).
 #[derive(Clone, Debug, Deserialize)]
 pub struct PipesTexts {
@@ -380,6 +414,8 @@ pub struct WaysTexts {
     pub footprint: String,
     /// In place of an L (PR 5.7).
     pub rectangle: String,
+    /// The same in place of a U.
+    pub rectangle_u: String,
     /// `N`, `E`, `S`, `W` and `all`.
     pub sides: BTreeMap<String, String>,
 }
@@ -1196,15 +1232,34 @@ pub fn ensuite_pairs(p: &Project) -> BTreeMap<usize, usize> {
 
 /// Whether the room `to` may be entered from the room `from` (indices of
 /// `p.arch.spaces`; `n` is the outside): from the outside or a room one passes through
-/// always; from another room only an ensuite bathroom from its bedroom and the rooms of
-/// `entered_from` of `data/plan_rules.json`.
+/// always; from another room only an ensuite bathroom from its bedroom, the rooms of
+/// `entered_from` of `data/plan_rules.json` and a terrace on a roof, onto which one goes from a
+/// bedroom, a bathroom or a study too (PR 5.7).
 pub fn may_enter(p: &Project, ensuite: &BTreeMap<usize, usize>, from: usize, to: usize) -> bool {
     let spaces = &p.arch.spaces;
     let r = plan_rules();
     from == spaces.len()
         || r.is_transit(spaces[from].kind)
         || ensuite.get(&to) == Some(&from)
-        || (to < spaces.len() && r.enters_from(spaces[from].kind, spaces[to].kind))
+        || (to < spaces.len()
+            && (r.enters_from(spaces[from].kind, spaces[to].kind)
+                || spaces[to].open_sky.is_some() && goes_out(spaces[from].kind)))
+}
+
+/// Whether one goes from a room of kind `k` onto a terrace on a roof beside it (PR 5.7).
+pub fn goes_out(k: sikkatu_model::RoomKind) -> bool {
+    use sikkatu_model::RoomKind;
+    matches!(
+        k,
+        RoomKind::Bedroom
+            | RoomKind::Bathroom
+            | RoomKind::Office
+            | RoomKind::Living
+            | RoomKind::Dining
+            | RoomKind::Kitchen
+            | RoomKind::Hall
+            | RoomKind::Corridor
+    )
 }
 
 /// Every room is reached from the outside of the lowest storey, and through rooms one
@@ -1661,7 +1716,8 @@ fn program_issues(p: &Project, out: &mut Vec<Issue>) {
                 )],
             ));
         }
-        if area > max + 1e-9 {
+        // A terrace on a roof takes all of the roof (PR 5.7).
+        if area > max + 1e-9 && s.open_sky.is_none() {
             out.push(Issue::new(
                 Code::RoomAreaHigh,
                 vec![id.clone()],
@@ -1732,7 +1788,9 @@ fn program_issues(p: &Project, out: &mut Vec<Issue>) {
         }
     }
     for s in &p.arch.spaces {
-        if !program.contains(s.id.as_str()) && !rules.is_circulation(s.kind) {
+        // The generator makes a terrace of every roof of a wing (PR 5.7).
+        let added = rules.is_circulation(s.kind) || s.open_sky.is_some();
+        if !program.contains(s.id.as_str()) && !added {
             out.push(mismatch(
                 vec![s.id.to_string()],
                 fill(
@@ -1749,7 +1807,7 @@ fn program_issues(p: &Project, out: &mut Vec<Issue>) {
             .program
             .iter()
             .filter_map(|r| spaces.get(r.id.as_str()).map(|s| (r, *s)))
-            .filter(|(_, s)| s.level == l.id)
+            .filter(|(_, s)| s.level == l.id && s.open_sky.is_none())
             .collect();
         if rooms.is_empty() {
             continue;
@@ -1912,6 +1970,7 @@ pub fn plan_issues_with(p: &Project, norms: &PlanNorms) -> (Vec<Issue>, BTreeMap
     stair_issues(p, norms, &mut out);
     opening_issues(p, &f, &mut out);
     crate::whole::whole_issues(p, &mut out);
+    crate::terrace::terrace_issues(p, &mut out);
     stats.insert(
         "program_checked".to_string(),
         if program_applies(p) { 1.0 } else { 0.0 },
@@ -1943,6 +2002,7 @@ impl Check for PlanCheck {
             Code::WallOffGrid,
             Code::PlanFootprintMismatch,
             Code::ProgramMismatch,
+            Code::TerraceUnsound,
             Code::SpanOverLimit,
             Code::RoomAreaOffTarget,
             Code::ColumnInRoom,

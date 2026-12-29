@@ -35,6 +35,8 @@ pub struct LineOf {
     pub deck: usize,
     /// On columns that go on up to a pitched roof.
     pub raised: bool,
+    /// Lower than the floor, under the slab of a terrace on a roof (PR 5.7).
+    pub low: bool,
     pub along_x: bool,
     pub pos: i64,
 }
@@ -182,7 +184,8 @@ pub fn part_of(p: &Project, id: &str) -> Option<Part> {
         let seg = line(p, &b.a, &b.b)?;
         return Some(Part::Beam(LineOf {
             deck: storey(&b.level)? + usize::from(b.kind == BeamKind::Roof),
-            raised: b.top_z_mm.is_some(),
+            raised: b.top_z_mm.is_some() && b.kind == BeamKind::Roof,
+            low: b.top_z_mm.is_some() && b.kind == BeamKind::Floor,
             along_x: seg.along_x,
             pos: seg.pos,
         }));

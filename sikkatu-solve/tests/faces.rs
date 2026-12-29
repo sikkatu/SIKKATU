@@ -138,3 +138,31 @@ fn at_the_faces_the_mesh_does_not_matter() {
         "{coarse:?} {fine:?}"
     );
 }
+
+/// The house of a U whose wings carry terraces (PR 5.7): their beams lie 170 mm under the floor at
+/// 3200, 300 mm deep along X and 350 along Y, those of the hall beside them 500 and 400. All
+/// columns begin at -650, 275 mm under the axis of the grade beams, the shallower of which are 450
+/// deep. One at the corner of a wing ends with the wing at 3030 and is free up to 300 mm under
+/// that; one between the wing and the hall is free up to the shallower of those of the hall, 400
+/// under the floor, and from the floor to the shallower beam under the roof at 6400, 350 deep.
+#[test]
+fn a_column_beside_a_terrace() {
+    let path = "../tests/rafters/b33.project.json";
+    let text = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
+    let mut p = from_json_str(&text).unwrap();
+    p.loads = sikkatu_struct::build_loads(&p, 1).unwrap().0;
+    let a = analyse(&p, norms()).unwrap();
+    let free = |id: &str| -> Vec<[f64; 2]> {
+        let all = bar(&a, id).free_mm.iter();
+        all.map(|f| f.map(|v| v.0)).collect()
+    };
+    let up = |z: f64| z + 650.0;
+    let corner = [[0.0, 50.0], [500.0, up(3030.0 - 300.0)]];
+    assert_eq!(free("col-1"), corner);
+    let through = [
+        [0.0, 50.0],
+        [500.0, up(3200.0 - 400.0)],
+        [up(3200.0), up(6400.0 - 350.0)],
+    ];
+    assert_eq!(free("col-6"), through);
+}

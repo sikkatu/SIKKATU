@@ -39,6 +39,7 @@
     "roof_top": "最高处高出一层地面 {m} 米",
     "shape_rect": "平面中的房屋不是矩形",
     "shape_l": "平面中的房屋是矩形，没有院子",
+    "shape_u": "平面中的房屋不是 U 形：没有两个侧翼和中间的院子",
     "yard": "院子朝{have}敞开",
     "footprint": "房屋占地大于给定值",
     "refused": "平面中有这类房间",
@@ -99,6 +100,7 @@
       "footprint": "最大建筑占地",
       "roof": "屋顶类型",
       "shape": "房屋的形状",
+      "paving": "露台铺装",
       "budget": "预算"
     },
     "questions": {
@@ -231,6 +233,50 @@
           {
             "label": "L 形，院子远离道路",
             "value": "L-away"
+          }
+        ],
+        "default": 0
+      },
+      "shape_two": {
+        "text": "想要什么形状的房屋？U 形房屋的中间部分两层，两侧的翼一层：翼的屋顶是露台，从二层的卧室和卫生间可以走出去。与同面积的矩形房屋相比，外墙、基础和保温屋面更多。还没决定的话，两种都会给您看。",
+        "options": [
+          {
+            "label": "矩形",
+            "value": "rect"
+          },
+          {
+            "label": "U 形，院子朝向阳光",
+            "value": "U-sun"
+          },
+          {
+            "label": "U 形，院子在阴凉处",
+            "value": "U-shade"
+          },
+          {
+            "label": "U 形，院子远离道路",
+            "value": "U-away"
+          }
+        ],
+        "default": 0
+      },
+      "paving": {
+        "text": "两翼的露台用什么铺装？任何铺装下面都有防水层和坡向排水口的坡度。支架上的地砖和木地板可以掀开找漏点，其他做法都要凿开。还有不铺地砖的聚氨酯涂层：需要的话请说明。",
+        "options": [
+          {
+            "label": "可调支架上的地砖",
+            "value": "pedestals"
+          },
+          {
+            "label": "砂浆铺贴地砖",
+            "value": "mortar"
+          },
+          {
+            "label": "龙骨上的户外木地板",
+            "value": "decking"
+          },
+          {
+            "label": "带排水层的混凝土面层",
+            "value": "concrete"
           }
         ],
         "default": 0
@@ -473,6 +519,8 @@
       "lc-5": "屋面检修"
     },
     "snow_case": "屋面积雪",
+    "water_case": "露台积水",
+    "water": "水位达到溢流口并高出其底边 {head} mm，雨水口处 {mm} mm",
     "snow_even_case": "积雪均匀分布",
     "snow_more_case": {
       "N": "积雪，北坡较多",
@@ -487,6 +535,13 @@
       "waterproofing": "防水层",
       "gypsum": "石膏板",
       "ceiling_frame": "吊顶龙骨",
+      "barrier": "隔汽层",
+      "drainage": "排水板",
+      "pedestals": "可调支撑架空地砖",
+      "mortar": "砂浆铺贴地砖",
+      "decking": "龙骨木地板",
+      "concrete": "配筋细石混凝土",
+      "polyurethane": "聚氨酯涂层",
       "lamps": "灯具和线路",
       "opening": "门窗",
       "membrane": "卷材防水",
@@ -547,7 +602,7 @@
     }
   },
   "masonry": {"aac": "加气混凝土砌块", "hollow_block": "空心砌块", "brick": "实心砖", "rc_panel": "钢筋混凝土墙板"},
-  "wall_parts": {"outer": "外墙 {t}", "inner": "隔墙 {t}", "unsaid": "砌体", "stone_wool": "岩棉", "glass_wool": "玻璃棉", "eps": "模塑聚苯板（EPS）", "xps": "挤塑聚苯板（XPS）", "pir": "聚异氰脲酸酯板（PIR）", "other": "保温材料", "air": "空气层", "facing_brick": "实心清水砖", "facing_hollow_brick": "空心清水砖", "facing_stone": "天然石材", "facing_render": "抹灰", "facing_panels": "龙骨挂板", "facing_solar_panels": "太阳能板", "facing_siding": "挂板（壁板）", "facing_wood": "木板", "frame_aluminium": "铝合金龙骨", "frame_steel": "镀锌钢龙骨", "frame_stainless": "不锈钢龙骨", "frame_wood": "木龙骨"},
+  "wall_parts": {"outer": "外墙 {t}", "inner": "隔墙 {t}", "parapet": "露台女儿墙 {t}", "unsaid": "砌体", "stone_wool": "岩棉", "glass_wool": "玻璃棉", "eps": "模塑聚苯板（EPS）", "xps": "挤塑聚苯板（XPS）", "pir": "聚异氰脲酸酯板（PIR）", "other": "保温材料", "air": "空气层", "facing_brick": "实心清水砖", "facing_hollow_brick": "空心清水砖", "facing_stone": "天然石材", "facing_render": "抹灰", "facing_panels": "龙骨挂板", "facing_solar_panels": "太阳能板", "facing_siding": "挂板（壁板）", "facing_wood": "木板", "frame_aluminium": "铝合金龙骨", "frame_steel": "镀锌钢龙骨", "frame_stainless": "不锈钢龙骨", "frame_wood": "木龙骨"},
   "struct_check": {
     "column": "柱 {id}",
     "beam": "梁 {id}",
@@ -750,6 +805,7 @@
       "steel_two": "两根 {name} 对口拼合",
       "steel_pair": "两根方管 {name} 并排",
       "askew": "相对于梁旋转45°",
+      "damp": "下铺两层防潮卷材",
       "notch": "切口 {long}×{deep}",
       "over": "切去上角 {long}×{deep}",
       "tip": "切去尖角 {n}×{n}",
@@ -1011,6 +1067,159 @@
     "studs_near": "混凝土中两根螺杆相距 {got} mm，至少需要 {want}",
     "beyond": "节点“{joint}”中有钢板超出其焊接或搁置的构件",
     "build_hint": "请重新调用 roof.run；如果问题仍在，说明程序在此处有误：不要按此节点施工。"
+  },
+  "terrace": {
+    "heads": {
+      "plan": "屋顶露台平面图",
+      "joints": "屋顶露台节点",
+      "one": "露台 {n}，{area} m²",
+      "layers": "构造层次",
+      "water": "排水",
+      "sill": "门槛",
+      "parapet": "女儿墙",
+      "gully": "雨水斗",
+      "spout": "穿女儿墙落水口",
+      "overflow": "穿女儿墙溢流口",
+      "hole": "从露台看"
+    },
+    "columns": {
+      "layer": "构造层（自上而下）",
+      "mm": "厚度，mm",
+      "mark": "编号",
+      "what": "安装内容",
+      "count": "数量"
+    },
+    "marks": {
+      "gully": "YD",
+      "spout": "LS",
+      "overflow": "YL"
+    },
+    "water": {
+      "gully": "DN{bore} 雨水斗，带法兰、加长节和滤网",
+      "spout": "DN{bore} 落水口，带法兰，外接雨水斗和立管",
+      "overflow": "溢流口，净尺寸 {w}×{h} mm，套管带法兰"
+    },
+    "layers": {
+      "pedestals": "{mm} mm 面砖，可调支座架空",
+      "mortar": "砂浆铺贴面砖",
+      "decking": "木塑地板，龙骨和垫块",
+      "concrete": "配筋混凝土，每 {m} m 分缝",
+      "polyurethane": "聚氨酯涂层",
+      "drainage": "排水板带滤布",
+      "membrane": "两层防水",
+      "falls": "{pct} % 找坡层",
+      "insulation": "挤塑聚苯板",
+      "barrier": "隔汽层",
+      "slab": "现浇混凝土板"
+    },
+    "notes": {
+      "levels": "标高以一层楼板顶面为零，单位为米；平面图上为防水层顶面，括号内为面层顶面。",
+      "gully": "找坡层从雨水斗向四周升高 {pct} %。雨水斗周围 {r} mm 内防水层低 {low} mm。",
+      "spout": "找坡层从落水口向四周升高 {pct} %。",
+      "upstand": "防水层沿墙和女儿墙上翻，高出面层 {mm} mm，上口用压条固定并密封。",
+      "sill": "门槛至少比面层高 {mm} mm，而不是通常的 150 mm，因此门前必须设 {grate} mm 宽的带篦排水沟。",
+      "joints": "找坡层分格不大于 {m} × {m} m，沿墙和女儿墙留 {gap} mm 缝。",
+      "test": "铺面层之前堵住雨水斗和落水口，蓄水到溢流口底，保持 24 小时，不得渗漏。"
+    },
+    "told": {
+      "frame": [
+        "门框",
+        "下垫保温块和支撑"
+      ],
+      "flashing": [
+        "窗台泛水盖在防水层上",
+        "带滴水"
+      ],
+      "grate": [
+        "{mm} mm 带篦排水沟",
+        "与门同宽"
+      ],
+      "under_sill": [
+        "防水层",
+        "伸入门槛下"
+      ],
+      "edge_wool": [
+        "{mm} mm 保温板",
+        "贴在梁侧"
+      ],
+      "parapet_wool": [
+        "{mm} mm 保温板",
+        "贴在女儿墙上，防水层之下"
+      ],
+      "step": [
+        "错层处的梁",
+        ""
+      ],
+      "floor": [
+        "室内地面 {mm} mm",
+        ""
+      ],
+      "cap": [
+        "镀锌钢板压顶",
+        "向内 {pct} % 坡度"
+      ],
+      "bar": [
+        "压条和密封胶",
+        "上面做泛水板"
+      ],
+      "parapet": [
+        "现浇混凝土女儿墙",
+        "与楼板一起浇筑"
+      ],
+      "cant": [
+        "{mm}×{mm} mm 三角条",
+        ""
+      ],
+      "edge": [
+        "{mm} mm 缝",
+        "沿女儿墙"
+      ],
+      "facing": [
+        "外墙饰面",
+        "向上到压顶"
+      ],
+      "gully": [
+        "DN{bore} 雨水斗带加长节",
+        "防水层压在法兰内"
+      ],
+      "lid": [
+        "活动面砖",
+        "下面是滤网"
+      ],
+      "pipe": [
+        "DN{bore} 立管",
+        "在室内"
+      ],
+      "extra": [
+        "加铺一层防水",
+        "周围 {mm} mm"
+      ],
+      "sleeve": [
+        "DN{bore} 套管带法兰",
+        "向外找坡"
+      ],
+      "hopper": [
+        "雨水斗",
+        "和 DN{bore} 立管"
+      ],
+      "hole": [
+        "洞口 {w}×{h} mm",
+        "套管带法兰"
+      ],
+      "foot": [
+        "底部比雨水斗处",
+        "防水层高 {mm} mm"
+      ],
+      "water": [
+        "全部堵塞时的水位",
+        "高出溢流口底 {mm} mm"
+      ],
+      "beam": [
+        "女儿墙下的梁",
+        ""
+      ]
+    },
+    "fall": "{pct} %"
   },
   "mep_check": {"stale": "设计之后有变化的是：{list}", "parts": {"arch": "房屋平面", "struct": "框架和基础", "lib": "材料、墙体和门窗类型", "packs": "厂家资料", "inputs": "输入数据"}},
   "mep": {

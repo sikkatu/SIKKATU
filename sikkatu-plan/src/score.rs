@@ -168,7 +168,15 @@ pub fn criteria(
         let rooms = kinds(l);
         if rooms.iter().any(|(k, _)| wet::weight(w, *k).is_some()) {
             let below = l.checked_sub(1).map(kinds);
-            let metres = wet::metres(w, &rooms, below.as_deref());
+            // Under the terraces of a U no riser goes on up (PR 5.7).
+            let closed = |l: usize| -> Vec<Rect> {
+                let of = lay.levels[l].iter();
+                of.filter(|x| !rs[x.0].sky).map(|x| x.1).collect()
+            };
+            let sky = lay.levels.get(l + 1);
+            let sky = sky.is_some_and(|on| on.iter().any(|x| rs[x.0].sky));
+            let over = sky.then(|| closed(l + 1));
+            let metres = wet::metres(w, &rooms, below.as_deref(), over.as_deref());
             parts.push((1.0 - metres / w.worst_metres).clamp(0.0, 1.0));
         }
     }

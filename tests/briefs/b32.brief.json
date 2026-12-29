@@ -1,0 +1,444 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "brief.setback_mm"
+        },
+        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+      }
+    ],
+    "entry_side": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "вход с юга"
+      },
+      "value": "S"
+    },
+    "features": [],
+    "footprint": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "дом буквой П"
+      },
+      "value": {
+        "shape": "U"
+      }
+    },
+    "lang": "ru",
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "двухэтажный дом"
+      },
+      "value": 2
+    },
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.living"
+          },
+          "value": {
+            "max": 40,
+            "min": 16,
+            "target": 22
+          }
+        },
+        "id": "spc-1",
+        "kind": "living",
+        "level": "any",
+        "name": "Гостиная"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.dining"
+          },
+          "value": {
+            "max": 20,
+            "min": 8,
+            "target": 12
+          }
+        },
+        "id": "spc-2",
+        "kind": "dining",
+        "level": "any",
+        "name": "Столовая"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          },
+          "value": {
+            "max": 20,
+            "min": 8,
+            "target": 12
+          }
+        },
+        "id": "spc-3",
+        "kind": "kitchen",
+        "level": "any",
+        "name": "Кухня"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.office"
+          },
+          "value": {
+            "max": 16,
+            "min": 7,
+            "target": 10
+          }
+        },
+        "id": "spc-4",
+        "kind": "office",
+        "level": "any",
+        "name": "Кабинет"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.utility"
+          },
+          "value": {
+            "max": 10,
+            "min": 3,
+            "target": 5
+          }
+        },
+        "id": "spc-5",
+        "kind": "utility",
+        "level": "any",
+        "name": "Постирочная"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-6",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-7",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-8",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-9",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 4"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-10",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Санузел 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-11",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Санузел 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-12",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Санузел 3"
+      }
+    ],
+    "roof": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "два этажа под вальмовой крышей; покрытие там — плитка на регулируемых опорах"
+      },
+      "value": {
+        "paving": "pedestals",
+        "type": "hip"
+      }
+    },
+    "total_area_m2": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "примерно 240 м²"
+      },
+      "value": 240
+    }
+  },
+  "missing": {
+    "blocking": [],
+    "issues": [],
+    "other": [
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "бюджет"
+      }
+    ],
+    "questions": []
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+        }
+      ],
+      "facts_added": [
+        "site.boundary",
+        "site.setbacks",
+        "brief.entry_side",
+        "brief.footprint",
+        "brief.levels_count",
+        "brief.program",
+        "brief.roof",
+        "brief.total_area_m2"
+      ],
+      "not_placed": [],
+      "questions": [],
+      "read_by": "model",
+      "stated": 14,
+      "summary_changed": true,
+      "text_blob": "148d05049f4aa879abab4961fd733766946936c54addbeaf9ec1453f8fda5e68",
+      "unread": [
+        "Верхняя полоска буквы П",
+        "Две другие в один этаж с плоской крышей",
+        "по которой можно ходить",
+        "на неё выходят из спален",
+        "санузлов второго этажа"
+      ]
+    }
+  ],
+  "site": {
+    "boundary": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "участок 30 на 32 метра"
+      },
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          30000,
+          0
+        ],
+        [
+          30000,
+          32000
+        ],
+        [
+          0,
+          32000
+        ]
+      ]
+    },
+    "setbacks": {
+      "source": {
+        "kind": "default",
+        "rule": "brief.setback_mm"
+      },
+      "value": [
+        2000,
+        2000,
+        2000,
+        2000
+      ]
+    }
+  },
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+      }
+    ],
+    "not_said": [
+      {
+        "field": "site.setbacks",
+        "rule": "brief.setback_mm",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-1 Гостиная].area_m2",
+        "rule": "room_kinds.living",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 Столовая].area_m2",
+        "rule": "room_kinds.dining",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 Кухня].area_m2",
+        "rule": "room_kinds.kitchen",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-4 Кабинет].area_m2",
+        "rule": "room_kinds.office",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-5 Постирочная].area_m2",
+        "rule": "room_kinds.utility",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-6 Спальня 1].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-7 Спальня 2].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 Спальня 3].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-9 Спальня 4].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-10 Санузел 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-11 Санузел 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-12 Санузел 3].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      }
+    ],
+    "summary_hash": "04d2e69e9201beea7aa688980a14c34db5b619a9bee5e2052d14d29f15a1b30d",
+    "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 240 м².\nФорма дома: буквой «П» — средняя часть в два этажа, крылья в один, на их крышах террасы; куда смотрит двор, решит программа: к солнцу, а в жарком климате в тень.\nУчасток: 30 × 32 м, отступы от границ 2 м.\nВход: с юга.\nПомещения (12): Гостиная: 22 м², Столовая: 12 м², Кухня: 12 м², Кабинет: 10 м², Постирочная: 5 м², Спальня 1: 14 м², Спальня 2: 14 м², Спальня 3: 14 м², Спальня 4: 14 м², Санузел 1: 4,5 м², Санузел 2: 4,5 м², Санузел 3: 4,5 м².\nКровля: четырёхскатная; террасы на крыльях — плитка на регулируемых опорах.\nДопущения:\n— Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+  }
+}

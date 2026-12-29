@@ -650,6 +650,11 @@ pub fn skins(p: &Project) -> Vec<Skin<'_>> {
             continue;
         };
         let len = w.length();
+        // No roof lies on a parapet.
+        let slopes = match w.least_height() < l.height_mm {
+            true => &[][..],
+            false => &slopes,
+        };
         let foot_mm = match foot {
             Some(z) if Some(l.elevation_mm.0) == lowest => (z - l.elevation_mm.0) as f64,
             _ => 0.0,
@@ -679,7 +684,7 @@ pub fn skins(p: &Project) -> Vec<Skin<'_>> {
         for (at, (layer, out)) in ty.outside_at().into_iter().enumerate() {
             let from_mm = -past(&p.arch.walls, w, false, out);
             let to_mm = len + past(&p.arch.walls, w, true, out);
-            let lower = falls(&slopes, w, l, outwards, out[1]);
+            let lower = falls(slopes, w, l, outwards, out[1]);
             let bends = w.top().into_iter();
             let bends = bends.filter(|q| from_mm.max(0.0) < q.0 && q.0 < to_mm.min(len));
             // Past a corner a level top stays level, a falling one falls on; no higher than the
@@ -687,7 +692,7 @@ pub fn skins(p: &Project) -> Vec<Skin<'_>> {
             let end = |last: bool| -> Vec<[f64; 2]> {
                 let (t, at) = if last { (to_mm, len) } else { (from_mm, 0.0) };
                 let there = w.top_at(t) - lower;
-                let falls = falls_past(&slopes, w, l, last) * (t - at).abs();
+                let falls = falls_past(slopes, w, l, last) * (t - at).abs();
                 match (t < 0.0 || t > len) && w.top_at(at) - falls < there - 0.5 {
                     true => vec![[at, w.top_at(at) - lower], [t, w.top_at(at) - falls]],
                     false => vec![[t, there]],
@@ -803,6 +808,7 @@ mod tests {
                 .map(|q| Xy::new(q.0, q.1))
                 .to_vec(),
             thickness_mm: Mm(140),
+            drop_mm: Mm(0),
             span_type: SpanType::TwoWay,
             holes: Vec::new(),
             material: MatId::new(1),

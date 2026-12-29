@@ -44,15 +44,19 @@ fn ground(h: &House, [below, over, left, right]: &[Vec<f64>; 4]) -> Result<Groun
     let [x0, y0, x1, y1] = h.edge;
     let title = sheets().title_mm;
     // Beside one row alone there is room for the numbers of short steps, up to so much of it.
-    let beyond = |at: &[f64], room: f64, k: f64| (raised_steps(at, k) - room).max(0.0);
-    let on_top = |k: f64| NARROW + 8.0 + beyond(over, 10.0, k);
+    let beyond = |more: f64, room: f64| (more - room).max(0.0);
+    let on_top = |k: f64| NARROW + 8.0 + beyond(raised_steps(over, k, false), 10.0);
     let of = |format: &'static str, k: f64| -> Option<(P2, P2)> {
         let [w, t] = sheets().formats_mm[format];
         let [l, b, r, u] = sheets().margins_mm;
         let inner = [w - l - r - 4.0, t - b - u - 4.0];
         let need = [
-            (x1 - x0) / k + WIDE + raised_steps(left, k) + NARROW + beyond(right, 2.0, k),
-            (y1 - y0) / k + WIDE + raised_steps(below, k) + on_top(k),
+            (x1 - x0) / k
+                + WIDE
+                + raised_steps(left, k, false)
+                + NARROW
+                + beyond(raised_steps(right, k, true), 2.0),
+            (y1 - y0) / k + WIDE + raised_steps(below, k, true) + on_top(k),
         ];
         let over = need[0] <= inner[0] && need[1] <= inner[1] - title[1];
         let beside = need[0] <= inner[0] - title[0] && need[1] <= inner[1];
@@ -71,7 +75,7 @@ fn ground(h: &House, [below, over, left, right]: &[Vec<f64>; 4]) -> Result<Groun
         .or_else(|| of("A2", 200.0).map(|(n, i)| ("A2", 200.0, n, i)))
         .ok_or("no sheet is large enough for the roof")?;
     let paper = Paper::new(k)?;
-    let more = [left, below].map(|at| raised_steps(at, k));
+    let more = [(left, false), (below, true)].map(|(at, down)| raised_steps(at, k, down));
     let [l, _, _, u] = sheets().margins_mm;
     let high = sheets().formats_mm[format][1];
     // The upper left corner of the plan with its sizes is that of the frame.
@@ -478,6 +482,20 @@ fn outside(h: &House, of: &dyn Fn(&Side) -> Vec<f64>, p: &mut Paper, taken: &mut
     }
 }
 
+/// The numbers of these rows and nothing else.
+fn row_words(h: &House, of: &dyn Fn(&Side) -> Vec<f64>, p: &Paper) -> Taken {
+    let mut out = Taken::default();
+    for s in h.sides.iter().filter(|s| s.outer) {
+        let at = of(s);
+        if !at.is_empty() {
+            for b in Walled::new(s, &at).laid(p, p.mm(FIRST)).0 {
+                out.take([b[0], b[1]], [b[2], b[3]]);
+            }
+        }
+    }
+    out
+}
+
 /// How bad it is that numbers stand on what is there: one on another is worse than any number of
 /// lines through it.
 fn worth(on: &Taken, boxes: &[[f64; 4]]) -> usize {
@@ -646,7 +664,7 @@ pub fn rafters(h: &House, refs: &Refs) -> Result<Page, String> {
         let marks = super::cuts::mark_boxes(h, p);
         in_corners(h, &|s| row(h, s), &marks, p, &mut taken);
         outside(h, &|s| row(h, s), p, &mut taken);
-        super::cuts::marks(h, p, &mut taken);
+        super::cuts::marks(h, p, &Taken::default(), &mut taken);
     } else {
         // The marks of the sections stand where they do: words keep off them.
         for [x0, y0, x1, y1] in super::cuts::mark_boxes(h, p) {
@@ -690,8 +708,9 @@ pub fn rafters(h: &House, refs: &Refs) -> Result<Page, String> {
     }
     braces(h, p, &mut taken);
     if h.whole() {
+        let rows = row_words(h, &|s| row(h, s), p);
         outside(h, &|s| row(h, s), p, &mut taken);
-        super::cuts::marks(h, p, &mut taken);
+        super::cuts::marks(h, p, &rows, &mut taken);
     }
     // The joints no section shows.
     let of = |i: usize| {

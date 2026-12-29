@@ -35,7 +35,9 @@ struct Templates {
     /// house whose shape nobody named (PR 5.7).
     shape_rect: String,
     shape_l: String,
+    shape_u: String,
     shape_none: String,
+    shape_none_two: String,
     yards: BTreeMap<String, String>,
     area_none: String,
     plot_rect: String,
@@ -82,6 +84,8 @@ struct Templates {
     roof_overhang: String,
     roof_eaves: BTreeMap<String, String>,
     roof_top: String,
+    /// What the terraces on the wings of a U are paved with (PR 5.7).
+    roof_paving: BTreeMap<String, String>,
     /// Nobody has named a roof: the one the program makes.
     roof_none: String,
     /// What the outside walls are made of, layer by layer, where the user has said it (PR 4.9).
@@ -282,9 +286,25 @@ pub fn missing(p: &Project) -> Missing {
     }
     // The shape of the house is the user's to choose where one with a yard is worth its walls
     // (PR 5.7), and before the roof, which goes over it.
-    if asks_shape(p) {
+    let u = p.brief.footprint.as_ref();
+    let u = u.is_some_and(|f| f.value.shape == FootprintShape::U);
+    if let Some(of) = asks_shape(p) {
         other.insert(0, field("shape", Impact::Low));
-        questions.extend(question_of("shape"));
+        let q = question_of(of).map(|q| Question {
+            field: "shape".to_string(),
+            ..q
+        });
+        questions.extend(q);
+    }
+    // What people walk on over the wings of a U.
+    let paved = p
+        .brief
+        .roof
+        .as_ref()
+        .is_some_and(|r| r.value.paving.is_some());
+    if u && !paved {
+        other.insert(0, field("paving", Impact::Low));
+        questions.extend(question_of("paving"));
     }
     // The roof is seen from everywhere and nobody guesses it (PR 5.7): asked after what the
     // plan cannot do without.
@@ -301,14 +321,21 @@ pub fn missing(p: &Project) -> Missing {
     }
 }
 
-/// Whether the house has one storey and is large enough for two wings round a yard, and the
-/// user has said nothing of its outline (PR 5.7).
-fn asks_shape(p: &Project) -> bool {
+/// The question on the shape of the house where another than a rectangle is worth its walls and the
+/// user has said nothing of its outline (PR 5.7): one of one storey large enough for the two wings
+/// of an L, one of two storeys large enough for the wings of a U, with no room two storeys high, for
+/// which a U has no place.
+fn asks_shape(p: &Project) -> Option<&'static str> {
     let b = &p.brief;
-    let one = b.levels_count.as_ref().is_some_and(|l| l.value == 1);
-    let large = sikkatu_model::program::plan_rules().yard_from_m2;
-    let area = b.total_area_m2.as_ref();
-    one && b.footprint.is_none() && area.is_some_and(|a| a.value.0 >= large)
+    let rules = sikkatu_model::program::plan_rules();
+    let tall = |r: &sikkatu_model::ProgramRoom| r.double_height.as_ref().is_some_and(|d| d.value);
+    let (from, question) = match b.levels_count.as_ref()?.value {
+        1 => (rules.yard_from_m2, "shape"),
+        2 if !b.program.iter().any(tall) => (rules.wings_from_m2, "shape_two"),
+        _ => return None,
+    };
+    let area = b.total_area_m2.as_ref()?.value.0;
+    (b.footprint.is_none() && area >= from).then_some(question)
 }
 
 /// The line of the summary about the shape of the house (PR 5.7).
@@ -317,7 +344,7 @@ fn shape_line(p: &Project) -> Option<String> {
     let said = p.brief.footprint.as_ref().map(|f| &f.value);
     match said.map(|f| f.shape) {
         Some(FootprintShape::Rect) => Some(tt.shape_rect.clone()),
-        Some(FootprintShape::L) => {
+        Some(shape @ (FootprintShape::L | FootprintShape::U)) => {
             let yard = said.and_then(|f| f.yard);
             let key = yard.map_or("none", |y| match y {
                 YardWish::Sun => "sun",
@@ -325,10 +352,17 @@ fn shape_line(p: &Project) -> Option<String> {
                 YardWish::Away => "away",
             });
             let yard = tt.yards.get(key).cloned().unwrap_or_default();
-            Some(fill(&tt.shape_l, &[("yard", yard)]))
+            let tpl = match shape {
+                FootprintShape::U => &tt.shape_u,
+                _ => &tt.shape_l,
+            };
+            Some(fill(tpl, &[("yard", yard)]))
         }
         Some(FootprintShape::Any) => None,
-        None => asks_shape(p).then(|| tt.shape_none.clone()),
+        None => asks_shape(p).map(|of| match of {
+            "shape_two" => tt.shape_none_two.clone(),
+            _ => tt.shape_none.clone(),
+        }),
     }
 }
 
@@ -568,7 +602,11 @@ pub fn state_lines(p: &Project) -> Vec<String> {
     out.push(match &b.roof {
         Some(r) => fill(&tt.roof, &[("roof", roof_words(&r.value))]),
         None => {
-            let own = key_of(&sikkatu_model::catalog::roof_rules().default_kind);
+            // Over the middle part of a U a hip (PR 5.7).
+            let rules = sikkatu_model::catalog::roof_rules();
+            let u = b.footprint.as_ref();
+            let u = u.is_some_and(|f| f.value.shape == FootprintShape::U);
+            let own = key_of(&[rules.default_kind, rules.outline_kind][usize::from(u)]);
             let name = own.and_then(|k| tt.roofs.get(&k).cloned());
             fill(&tt.roof_none, &[("roof", name.unwrap_or_default())])
         }
@@ -660,6 +698,9 @@ fn roof_words(r: &sikkatu_model::RoofWish) -> String {
     }
     if let Some(m) = r.top_mm {
         out.push_str(&fill(&tt.roof_top, &[("m", metres(m))]));
+    }
+    if let Some(p) = r.paving {
+        out.push_str(tt.roof_paving.get(p.as_str()).map_or("", String::as_str));
     }
     out
 }

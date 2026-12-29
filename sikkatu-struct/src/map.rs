@@ -116,6 +116,9 @@ pub(crate) struct Map<'a> {
     /// The facings that stand by themselves, kN per mm, by the floor they come down to: the
     /// first is the foundation, the last the roof over the highest storey (PR 4.9).
     pub facings: Vec<Vec<(Seg, f64)>>,
+    /// How much lower than its storey the slab over each cell of it lies: under a terrace on the
+    /// roof of the storey below, with nothing over it (PR 5.7).
+    pub sky: Vec<Vec<Option<i64>>>,
     /// The openings of the stairs that come up to each storey.
     pub wells: Vec<Vec<Rect>>,
     pub frame: Frame,
@@ -276,6 +279,17 @@ impl<'a> Map<'a> {
                     .collect()
             })
             .collect();
+        let drops: Vec<Option<i64>> = p
+            .arch
+            .spaces
+            .iter()
+            .map(|s| Some(sikkatu_model::terrace::drop_mm(s, s.open_sky.as_ref()?)))
+            .collect();
+        let sky = rooms.iter().map(|on| {
+            let of = |c: &Option<usize>| c.and_then(|i| drops[i]);
+            on.iter().map(of).collect()
+        });
+        let sky = sky.collect();
         let frame = light_frame(&p.levels, &p.grid, &p.arch, &frame_rules());
         let nodes = frame.columns.iter().copied().collect();
         Some(Map {
@@ -286,6 +300,7 @@ impl<'a> Map<'a> {
             air,
             walls,
             facings,
+            sky,
             wells,
             frame,
             nodes,
@@ -300,6 +315,21 @@ impl<'a> Map<'a> {
     /// Whether storey `l` lies over cell `c`: a room of it or the air of one below.
     pub fn covers(&self, l: usize, c: usize) -> bool {
         self.rooms[l][c].is_some() || self.air[l][c]
+    }
+
+    /// Whether storey `l` over cell `c` has a roof or a storey over it: all that lies over the cell
+    /// but the terraces on the roof of the storey below.
+    pub fn covered(&self, l: usize, c: usize) -> bool {
+        self.covers(l, c) && self.sky[l][c].is_none()
+    }
+
+    /// How much lower than the floor of storey `l` what lies on all of `cells` is: nothing where one
+    /// of them is a room, or nothing of the storey lies there.
+    pub fn low(&self, l: usize, cells: &[usize]) -> i64 {
+        let Some(sky) = self.sky.get(l) else { return 0 };
+        let on = cells.iter().filter(|&&c| self.covers(l, c));
+        let all: Option<Vec<i64>> = on.map(|&c| sky[c]).collect();
+        all.and_then(|v| v.into_iter().min()).unwrap_or(0)
     }
 
     /// Whether stair `i` comes up to storey `l` through cell `c`.

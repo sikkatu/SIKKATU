@@ -62,6 +62,7 @@ fn house_of(ring: &[(i64, i64)], xs: &[i64], ys: &[i64], r: Roof) -> Project {
         contour: ring.iter().map(|q| Xy::new(q.0, q.1)).collect(),
         net_area_m2: Real(1.0),
         open_sides: Default::default(),
+        open_sky: None,
         origin: None,
     });
     for (i, a) in ring.iter().enumerate() {

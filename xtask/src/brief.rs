@@ -40,10 +40,11 @@ use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Reply};
 
 /// The briefs: b11 asks for a hip roof and b12, in three replies, for one that is gentler
 /// along its edges, with short eaves and no higher than 7 m (PR 5.7); b20 is the description of the owner of 18
-/// December (PR 3.12); b21-b31 are in English, Chinese, Thai and Spanish (Mexico) (PR 3.17).
-pub const BRIEFS: [&str; 24] = [
+/// December (PR 3.12); b21-b31 are in English, Chinese, Thai and Spanish (Mexico) (PR 3.17);
+/// b32 and b33 ask for a U with terraces on the roofs of its wings, in Russian and in Thai (PR 5.7).
+pub const BRIEFS: [&str; 26] = [
     "b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b10", "b11", "b12", "b20",
-    "b21", "b22", "b23", "b24", "b25", "b26", "b27", "b28", "b29", "b30", "b31",
+    "b21", "b22", "b23", "b24", "b25", "b26", "b27", "b28", "b29", "b30", "b31", "b32", "b33",
 ];
 
 /// The briefs the fallback reads as the model does.

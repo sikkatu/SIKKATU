@@ -48,16 +48,24 @@ impl TooLong<'_> {
             of.map(|s| s / (s / piece).floor())
                 .fold(f64::INFINITY, f64::min)
         };
+        // What is bent at the one end of this bar is at the other end of the one beside it: where
+        // one of them has more, that piece is so much longer there.
+        let [a, b] = self.extra;
+        let more = [(b - a).max(0.0), (a - b).max(0.0)];
         let mut best: Option<(f64, Vec<f64>)> = None;
         let mut first = most;
         while first > 2.0 * lap {
+            if first + more[0] > most {
+                first -= own.round_mm;
+                continue;
+            }
             let mut ends = vec![from + first - self.extra[0]];
             let rest = |ends: &[f64]| to + self.extra[1] - (ends[ends.len() - 1] - lap);
             while rest(&ends) > most && ends.len() < 9 {
                 ends.push(ends[ends.len() - 1] - lap + most);
             }
             let last = rest(&ends);
-            if last <= most && last >= 2.0 * lap {
+            if last + more[1] <= most && last >= 2.0 * lap {
                 let count = ends.len() as f64;
                 let long = bought(first) + (count - 1.0) * most + bought(last);
                 let mut price = kg_m(self.d as f64) * long / 1000.0 + count * own.lap_kg;
@@ -159,6 +167,30 @@ mod tests {
         };
         for a in middles(false) {
             assert!(middles(true).iter().all(|b| (a - b).abs() >= 650.0));
+        }
+    }
+
+    /// A bar of 14.4 m that is bent at one of its ends only: turned end for end it has the bent
+    /// one on its other piece, and that too is no longer than a bar of the shops (PR 5.7).
+    #[test]
+    fn bent_at_one_end_only() {
+        for extra in [[0.0, 88.0], [88.0, 0.0]] {
+            let bar = TooLong {
+                d: 10,
+                from: 0.0,
+                to: 14_445.0,
+                extra,
+                lap: 500.0,
+                place: 650.0,
+                stock: &[11_700],
+            };
+            let p = bar.pieces(|_, _| 0.0);
+            for (i, turned) in [(0, false), (1, false), (0, true), (1, true)] {
+                let (u, tips) = p.piece(i, [bar.from, bar.to], turned);
+                let bent = |k: usize| if tips[k] { extra[k] } else { 0.0 };
+                let long = u[1] - u[0] + bent(0) + bent(1);
+                assert!(long <= 11_700.0, "{long}");
+            }
         }
     }
 }

@@ -24,6 +24,10 @@
 //! whole millimetres; only the cut at a column of a wall off the axes of the grid is a
 //! fraction.
 //!
+//! The slab under a terrace on a roof lies lower than its storey (PR 5.7), and what lies on it
+//! fills the rest: the walls below end under that slab, and the parapet of the terrace, which is
+//! poured with it, begins there ([`crate::terrace`]).
+//!
 //! A wall with a height of its own at the end `b` (a wall raised under a shed roof) has a
 //! sloping top, the straight line between its two heights; that of a gable bends under the
 //! ridge (PR 5.7), and a piece ends there. The top of each piece is the lower of that line
@@ -319,10 +323,11 @@ pub fn line_inside(
 fn solids(
     p: &Project,
     x: &Axis,
-    z0: i64,
+    own: &Level,
     [s0, s1]: [f64; 2],
     faces: Option<[f64; 2]>,
 ) -> Vec<Solid> {
+    let z0 = own.elevation_mm.0;
     let mut out: Vec<Solid> = Vec::new();
     // A part so wide with its middle so far aside of the line takes half of the wall.
     let takes = |aside: f64, wide: f64| {
@@ -413,8 +418,10 @@ fn solids(
             .map(|r| well(&r.rect))
             .collect();
         let top = s.top(sl).0;
+        // What lies on a slab that is lower than its storey is over the walls below it too.
+        let laid = if s.level == own.id { 0 } else { s.drop_mm.0 };
         for (u, v) in x.inside(&s.contour, &holes) {
-            push(end(u), end(v), top - s.thickness_mm.0, top);
+            push(end(u), end(v), top - s.thickness_mm.0, top + laid);
         }
     }
     out
@@ -482,8 +489,12 @@ pub fn wall_left(p: &Project, w: &Wall) -> Vec<Piece> {
     let (s0, s1) = (-joint(p, w, x.a, x.b), len + joint(p, w, x.b, x.a));
     let high = w.most_height().0;
     let ty = p.lib.wall_types.iter().find(|t| t.id == w.wall_type);
-    let mut cut: Vec<Solid> = solids(p, &x, z0, [s0, s1], ty.map(|t| t.faces()));
-    cut.retain(|c| c.top > 0 && c.bottom < high && c.to > c.from);
+    let mut cut: Vec<Solid> = solids(p, &x, lvl, [s0, s1], ty.map(|t| t.faces()));
+    // A parapet begins on its slab, under the floor of the storey.
+    let terrace = crate::terrace::parapet_of(p, w);
+    let sky = terrace.and_then(|s| Some((s, s.open_sky.as_ref()?)));
+    let foot = sky.map_or(0, |(s, sky)| -crate::terrace::drop_mm(s, sky));
+    cut.retain(|c| c.top > foot && c.bottom < high && c.to > c.from);
     cut.sort_by_key(|c| (c.bottom, c.top));
     let feet = feet(p, &x, z0);
 
@@ -508,7 +519,7 @@ pub fn wall_left(p: &Project, w: &Wall) -> Vec<Piece> {
             .filter(|f| f.0 <= mid && mid <= f.1)
             .map(|f| f.2)
             .max()
-            .unwrap_or(0);
+            .unwrap_or(foot);
         let mut free: Vec<(i64, Option<i64>)> = Vec::new();
         for c in cut.iter().filter(|c| c.from <= u && v <= c.to) {
             if c.bottom > from {
@@ -924,9 +935,9 @@ mod tests {
         let mut seen = 0;
         for w in &p.arch.walls {
             let x = Axis::of(w);
-            let z0 = level(&p, &w.level).unwrap().elevation_mm.0;
+            let own = level(&p, &w.level).unwrap();
             let (s0, s1) = (-joint(&p, w, x.a, x.b), x.len + joint(&p, w, x.b, x.a));
-            let cut = solids(&p, &x, z0, [s0, s1], None);
+            let cut = solids(&p, &x, own, [s0, s1], None);
             let pieces = wall_pieces(&p, w);
             let steps = ((s1 - s0) / 97.0) as i64;
             for i in 0..steps {

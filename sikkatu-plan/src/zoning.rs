@@ -23,7 +23,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::lang::{self, Lang};
 use sikkatu_model::program::{kind_data, may_grow, plan_rules, room_min_width_mm, stair_shapes};
-use sikkatu_model::{AdjacencyRule, Facade, ProgramLevel, Project, RoomKind, Side, SpcId};
+use sikkatu_model::{
+    AdjacencyRule, Facade, FootprintShape, ProgramLevel, Project, RoomKind, Side, SpcId,
+};
 use sikkatu_verify::plan::plan_texts;
 
 /// The storeys an outside agent chose for the rooms of the program.
@@ -85,6 +87,8 @@ pub struct Room {
     /// How many sides of the outline the user wants its windows on (`glazing.sides`): the
     /// search would have the room reach as many, a corner for two (PR 3.15).
     pub sides: u8,
+    /// A terrace on the roof of the storey below, open to the sky (PR 5.7).
+    pub sky: bool,
 }
 
 /// A wish about two rooms.
@@ -110,6 +114,9 @@ pub struct Program {
     /// The terrace that waits for the yard of an L (PR 5.7): on no storey while the rooms
     /// are cut.
     pub yard_terrace: Option<usize>,
+    /// The terraces on the roofs of the wings of a U (PR 5.7), beside its upper storey: on no
+    /// storey while the rooms are cut.
+    pub wing_terraces: Vec<usize>,
 }
 
 impl Program {
@@ -150,6 +157,7 @@ impl Program {
                 void_of: None,
                 facade: None,
                 sides: 0,
+                sky: false,
             });
         }
         self
@@ -165,6 +173,111 @@ impl Program {
             }
         }
         self
+    }
+
+    /// With the two terraces on the roofs of the wings of a U (PR 5.7): those of the brief of `p`
+    /// that are not to be on the lowest storey, and added ones; and with so many rooms on its
+    /// lower storey that they fill the wings.
+    pub fn with_wings(mut self, p: &Project, w: &crate::weights::Weights) -> Program {
+        let low = |i: usize| {
+            let r = p.brief.program.get(i);
+            r.is_some_and(|r| r.level == ProgramLevel::Index(0))
+        };
+        let of = (0..self.rooms.len()).filter(|&i| self.rooms[i].kind == RoomKind::Terrace);
+        self.wing_terraces = of.filter(|&i| !low(i)).take(2).collect();
+        let d = kind_data(RoomKind::Terrace);
+        while self.wing_terraces.len() < 2 {
+            let next = self.rooms.iter().map(|r| r.id.number() + 1).max();
+            self.wing_terraces.push(self.rooms.len());
+            self.rooms.push(Room {
+                id: SpcId::new(next.unwrap_or(1)),
+                kind: RoomKind::Terrace,
+                name: d.name(sikkatu_model::lang::current()).to_string(),
+                level: usize::MAX,
+                target: d.area_m2.target,
+                min: 0.0,
+                max: 1e6,
+                min_w: 0,
+                added: true,
+                open: true,
+                wet: false,
+                public: false,
+                private: false,
+                circulation: false,
+                daylight: false,
+                entry: false,
+                corridor: false,
+                ensuite_of: None,
+                grow: false,
+                void_of: None,
+                facade: None,
+                sides: 0,
+                sky: true,
+            });
+        }
+        for &t in &self.wing_terraces.clone() {
+            self.rooms[t].level = usize::MAX;
+            self.rooms[t].sky = true;
+        }
+        self.fill_wings(p, w);
+        self
+    }
+
+    /// Moves rooms the brief leaves on no storey of its own to the lower one of a U while the
+    /// rooms there cannot fill the bar and the least wings: a room to work in, a store room, a
+    /// bathroom where the lower storey has none, a bedroom while two are left upstairs.
+    fn fill_wings(&mut self, p: &Project, w: &crate::weights::Weights) {
+        let k = w.search.k;
+        let [bar, wings] = crate::wings::least_m2(w);
+        let free = |r: &Room, i: usize| {
+            let said = p.brief.program.get(i).map(|x| &x.level);
+            let fixed = matches!(said, None | Some(ProgramLevel::Index(_)));
+            !r.added && r.ensuite_of.is_none() && !fixed
+        };
+        loop {
+            let sum = |l: usize, f: &dyn Fn(&Room) -> f64| -> f64 {
+                let on = self
+                    .rooms
+                    .iter()
+                    .filter(|r| r.level == l && r.void_of.is_none());
+                on.map(f).sum()
+            };
+            let grown = |r: &Room| if r.grow { r.target * 1.35 } else { r.target }.max(r.min);
+            let need = (sum(1, &|r| r.target) * k).max(bar) + wings;
+            if sum(0, &|r| grown(r).min(r.max.max(r.target))) * k >= need {
+                return;
+            }
+            let on = |k: RoomKind, l: usize| {
+                let of = self.rooms.iter().filter(|r| r.kind == k && r.level == l);
+                of.count()
+            };
+            let washes = on(RoomKind::Bathroom, 0) + on(RoomKind::Toilet, 0) > 0;
+            let bound = |i: usize| {
+                let of = |l: &&Link| l.rel == AdjacencyRule::Must && (l.a == i || l.b == i);
+                self.links.iter().any(|l| of(&l))
+            };
+            let owned = |i: usize| self.rooms.iter().any(|r| r.ensuite_of == Some(i));
+            let worth = |i: &usize| {
+                let r = &self.rooms[*i];
+                if r.level != 1 || !free(r, *i) || bound(*i) || owned(*i) {
+                    return None;
+                }
+                match r.kind {
+                    RoomKind::Bedroom if on(RoomKind::Bedroom, 1) > 2 => Some(3),
+                    RoomKind::Bedroom => None,
+                    RoomKind::Bathroom if !washes && on(RoomKind::Bathroom, 1) > 1 => Some(2),
+                    RoomKind::Bathroom => None,
+                    RoomKind::Utility | RoomKind::Storage | RoomKind::Toilet => Some(1),
+                    k if self.rooms[*i].void_of.is_none() && k != RoomKind::Stair => Some(0),
+                    _ => None,
+                }
+            };
+            let next = (0..self.rooms.len()).filter_map(|i| Some((worth(&i)?, i)));
+            let Some((_, i)) = next.min() else {
+                return;
+            };
+            self.rooms[i].level = 0;
+        }
     }
 
     /// The band a room takes part in the sharing of a floor with: its own, except the
@@ -214,12 +327,18 @@ impl Program {
 }
 
 /// The height from floor to floor of the storeys of a new plan: the one the brief names,
-/// else `storey_height_mm` of `data/plan_rules.json` (PR 3.15).
+/// else `storey_height_mm` of `data/plan_rules.json` (PR 3.15); in a U more where the rooms under
+/// its terraces, whose slabs lie lower, would be too low (PR 5.7).
 pub fn storey_height_mm(p: &Project) -> i64 {
-    p.brief
-        .storey_height_mm
-        .as_ref()
-        .map_or(plan_rules().storey_height_mm, |h| h.value.0)
+    if let Some(h) = &p.brief.storey_height_mm {
+        return h.value.0;
+    }
+    let usual = plan_rules().storey_height_mm;
+    let shape = p.brief.footprint.as_ref().map(|f| f.value.shape);
+    if shape != Some(FootprintShape::U) {
+        return usual;
+    }
+    usual.max(crate::terrace::storey_mm(p))
 }
 
 /// The side of the outline a facade of the brief is: the front is the side of the
@@ -352,6 +471,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                     .and_then(|g| g.value.side)
                     .map(|f| facade_side(f, entry)),
                 sides: r.glazing.as_ref().and_then(|g| g.value.sides).unwrap_or(0),
+                sky: false,
             }
         })
         .collect();
@@ -545,6 +665,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 void_of: None,
                 facade: None,
                 sides: 0,
+                sky: false,
             });
             next += 1;
         }
@@ -601,6 +722,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 void_of: None,
                 facade: None,
                 sides: 0,
+                sky: false,
             });
             next += 1;
         }
@@ -683,6 +805,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 void_of: Some(i),
                 facade: None,
                 sides: 0,
+                sky: false,
             });
         }
     }
@@ -697,5 +820,6 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
         out: made.out_mm(),
         zoned_by,
         yard_terrace: None,
+        wing_terraces: Vec::new(),
     })
 }

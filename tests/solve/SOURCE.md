@@ -16,11 +16,13 @@ Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with th
 - `house-a.model.results.json`: the file a program draws the results from (`export.all`, PR
   4.6), an example for whoever writes such a program; its schema is
   `schema/model-results.schema.json`. Written and compared by `solve-golden` as well.
-- `houses.tsv`: twenty-one houses taken the whole way, from the words of the client to what their
+- `houses.tsv`: twenty-six houses taken the whole way, from the words of the client to what their
   piles carry, by `cargo xtask chain` (PR 4.6; since PR 5.7 `b09` under a gable, `b11` under a
   hip roof and `b12` under a hip with two slopes, and the three once more in the fourth snow
   region; since PR 4.9 `house-a`, `house-b` and `b09` once more with walls of panels, stone wool
-  and facing bricks, two on pile caps and one on a raft): the run, the first of the SHA-256 of the file for a drawing program, the weight, the
+  and facing bricks, two on pile caps and one on a raft; `b08`, shaped like an L, as it is and with
+  solar panels on its walls; `b32` and `b33`, shaped like a U with terraces on the roofs of their
+  wings, the first in the fourth snow region as it is and with walls of layers): the run, the first of the SHA-256 of the file for a drawing program, the weight, the
   piles, the settlement and the sags beside their limits,
   what the columns and the groups of piles carry for one ton counted by the lever, and how far
   the numbers go on a mesh twice as fine; then the bars of the house (PR 5.2): the steel, and of

@@ -2593,6 +2593,11 @@ impl<'a> Drawing<'a> {
         if self.d.kind == JointKind::PostFoot && self.askew().is_some() {
             under = format!("{under}\n{}", w.cut("askew", &[]));
         }
+        // Wood on concrete, told where a joint shows both.
+        let on = self.d.things.iter().any(|t| t.what == What::Concrete);
+        if kind == PartKind::Plate && on {
+            under = format!("{under}\n{}", w.cut("damp", &[]));
+        }
         let over = format!("{} {}", w.part(kind, self.frame.material), m.mark);
         Some([over, under])
     }

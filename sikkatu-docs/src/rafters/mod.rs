@@ -8,6 +8,9 @@
 //! before it is poured; the plan of the rafters; two sections, over a house that is no rectangle
 //! more of them; every kind of joint in two or three views with its sizes; the members as they are cut. The words are those of
 //! `data/texts_*.json`, object `rafters`.
+//!
+//! The terraces on the roofs of a house have sheets of their own at the end ([`terrace`]); where the
+//! house has no such frame these are all there are ([`of_terraces`]).
 
 use sikkatu_model::rafters::{JointKind, RoofFrame};
 use sikkatu_model::Project;
@@ -23,6 +26,8 @@ mod notes;
 mod parts;
 mod plan;
 mod table;
+mod terrace;
+mod terrace_joint;
 mod valley;
 mod whole;
 mod words;
@@ -470,22 +475,53 @@ pub fn papers(p: &Project, f: &RoofFrame) -> Result<Vec<(String, Vec<u8>)>, Stri
     let before = pages.len();
     pages.extend(parts::pages(&h)?);
     let told = names.len();
+    let decks = terrace::decks(p);
     // Many sheets have no room under the notes: they are told in the other column.
     let mut used = 0.0;
     let (list, on_first) = loop {
         let [on_first, rest] = lists(&h, &refs.numbers, used);
         let more = schedule(&h, rest)?;
+        let roofs = terraces(&decks, last, 1 + pages.len() + more.len())?;
         names.truncate(told);
-        let own = pages[before..].iter().chain(&more).enumerate();
+        let own = pages[before..]
+            .iter()
+            .chain(&more)
+            .chain(&roofs)
+            .enumerate();
         names.extend(own.map(|(i, p)| (number(before + i + 2), p.title.clone())));
         let list = sheet_list(&names);
         if used > 0.0 || under_notes(&h, &list)? {
             pages.extend(more);
+            pages.extend(roofs);
             break (list, on_first);
         }
         used = list.high() + TABLES_APART;
     };
     pages.insert(0, first(&h, &list, used > 0.0, &on_first)?);
+    framed(p, pages)
+}
+
+/// The sheets of the terraces after so many others, their joints with the numbers after `last`: the
+/// plan, then the joints.
+fn terraces(decks: &[terrace::Deck], last: usize, before: usize) -> Result<Vec<Page>, String> {
+    if decks.is_empty() {
+        return Ok(Vec::new());
+    }
+    let joints = terrace_joint::numbered(decks, last, before + 2);
+    let mut out = vec![terrace::plan(decks, &joints)?];
+    out.extend(terrace_joint::pages(decks, &joints)?);
+    Ok(out)
+}
+
+/// The sheets of the terraces on the roofs of a house whose own roof has no frame, with the names
+/// of their files; none where there are no terraces with a slab.
+pub fn of_terraces(p: &Project) -> Result<Vec<(String, Vec<u8>)>, String> {
+    framed(p, terraces(&terrace::decks(p), 0, 0)?)
+}
+
+/// The pages with their frames and numbers, as files.
+fn framed(p: &Project, pages: Vec<Page>) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let w = words();
     let count = pages.len();
     let date = date(p);
     let mut out = Vec::new();
@@ -573,6 +609,39 @@ mod tests {
         (p, f)
     }
 
+    /// The two houses with terraces on the roofs of their wings: under snow, with the frame of its
+    /// roof, and where there is no winter, without one.
+    fn terraced() -> [(Project, Option<RoofFrame>); 2] {
+        let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/rafters");
+        let read = |file: &str| std::fs::read_to_string(tests.join(file)).unwrap();
+        let house = |name: &str| {
+            sikkatu_model::from_json_str(&read(&format!("{name}.project.json"))).unwrap()
+        };
+        let frame = serde_json::from_str(&read("b32-snow.json")).unwrap();
+        [(house("b32-snow"), Some(frame)), (house("b33"), None)]
+    }
+
+    fn papers_of(material: &str) -> Vec<(String, Vec<u8>)> {
+        let (p, f) = sample(material);
+        papers(&p, &f).unwrap()
+    }
+
+    /// The sheets of a house: of the frame of its roof with those of its terraces, or these alone.
+    fn all_of((p, f): &(Project, Option<RoofFrame>)) -> Vec<(String, Vec<u8>)> {
+        let all = match f {
+            Some(f) => papers(p, f),
+            None => of_terraces(p),
+        };
+        all.unwrap()
+    }
+
+    /// Those of its terraces.
+    fn decks_of(all: &[(String, Vec<u8>)]) -> Vec<&(String, Vec<u8>)> {
+        all.iter()
+            .filter(|(name, _)| name.contains("_terrace"))
+            .collect()
+    }
+
     /// The circle of a joint tells programs which sheet it is on (PR 5.4), and so does the list of
     /// the sheets on the first of them: the text with the name of the sheet has `sheet:<name>` in
     /// its XDATA of `SKT`, that text alone, and there is a sheet with that name.
@@ -637,6 +706,96 @@ mod tests {
                 });
                 let count = scales.sum::<usize>();
                 assert_eq!(count, f.details.len(), "{material}: {}", lang.tag());
+            }
+        }
+    }
+
+    /// The sheets of terraces: a plan of them and four joints, a parapet, a door, a way of the water
+    /// and an overflow, each called for on the plan; in every language no text stands on another.
+    #[test]
+    fn the_sheets_of_terraces_can_be_read_in_every_language() {
+        for house in terraced() {
+            for lang in Lang::ALL {
+                let all = with(lang, || all_of(&house));
+                let own = decks_of(&all);
+                let what = format!("{} {}", house.0.meta.title, lang.tag());
+                assert!(own.len() >= 3, "{what}: {}", own.len());
+                for (name, dxf) in &own {
+                    assert_eq!(faults(dxf), Vec::<String>::new(), "{what} {name}");
+                    let open = texts(dxf).into_iter().find(|t| t.contains(['{', '}']));
+                    assert_eq!(open, None, "{what} {name}");
+                }
+                let plan = texts(&own[0].1);
+                for (name, _) in &own[1..] {
+                    let number = name.split('_').next().unwrap().to_string();
+                    assert!(plan.contains(&number), "{what}: {name}");
+                }
+                let joints = own[1..].iter().flat_map(|(_, dxf)| {
+                    let all = texts(dxf);
+                    // Each has its scale under its name, and the sheet has one in its corner.
+                    let scales = all.iter().filter(|t| t.as_str() == "1:10").count();
+                    std::iter::once(scales - 1).collect::<Vec<_>>()
+                });
+                assert_eq!(joints.sum::<usize>(), 4, "{what}");
+                if house.1.is_some() {
+                    let first = texts(&all[0].1);
+                    for (i, (name, _)) in all.iter().enumerate() {
+                        assert!(first.contains(&number(i + 1)), "{what}: {name}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The levels on the plan of the terraces by hand: over the slab lie the vapour barrier and the
+    /// foam, where there is a winter, the screed and two layers of waterproofing; an overflow begins
+    /// 50 mm higher; from the drains the screed rises by 2 %.
+    #[test]
+    fn the_levels_of_a_terrace_by_hand() {
+        for house in terraced() {
+            let all = with(Lang::En, || all_of(&house));
+            let plan = texts(&decks_of(&all)[0].1);
+            let p = &house.0;
+            let told = |mm: i64| format!("+{}.{:03}", mm / 1000, mm % 1000);
+            for s in p.arch.spaces.iter() {
+                let Some(sky) = &s.open_sky else { continue };
+                let level = p.levels.iter().find(|l| l.id == s.level).unwrap();
+                let slab = p.structure.slabs.iter().find(|q| {
+                    let mut own = q.contour.iter().map(|v| (v.0 .0, v.1 .0));
+                    q.drop_mm.0 > 0 && own.any(|q| q == (s.contour[0].0 .0, s.contour[0].1 .0))
+                });
+                let slab = level.elevation_mm.0 - slab.unwrap().drop_mm.0;
+                // On foam a screed is thicker than on concrete.
+                let cold = sky.insulation_mm.0 > 0;
+                let (under, thin) = if cold { (4 + 150, 40) } else { (0, 30) };
+                let wet = slab + under + thin + 8;
+                let gullies =
+                    |q: &&sikkatu_model::Drain| q.kind != sikkatu_model::DrainKind::Overflow;
+                let count = sky.drains.iter().filter(gullies).count();
+                assert!(
+                    plan.iter().filter(|t| **t == told(wet)).count() >= count,
+                    "{wet}"
+                );
+                assert!(plan.contains(&told(wet + 50)), "{plan:?}");
+                let far = s.contour.iter().map(|c| {
+                    let own = sky.drains.iter().filter(gullies);
+                    let way = |d: &sikkatu_model::Drain| {
+                        (c.0 .0 - d.at.0 .0).abs().max((c.1 .0 - d.at.1 .0).abs())
+                    };
+                    own.map(way).min().unwrap()
+                });
+                let rise = (far.max().unwrap() as f64 * 0.02).round() as i64;
+                let screed = format!("{thin}\u{2026}{}", thin + rise);
+                assert!(
+                    plan.iter().any(|t| t.starts_with(&screed)),
+                    "{screed}: {plan:?}"
+                );
+                // The mark of the highest place is within half a metre of the farthest corner.
+                let high = (0..=10).map(|less| told(wet + rise - less));
+                assert!(
+                    high.into_iter().any(|t| plan.contains(&t)),
+                    "{rise}: {plan:?}"
+                );
             }
         }
     }
@@ -754,10 +913,11 @@ mod tests {
     /// A dimension is as long as what it measures.
     #[test]
     fn the_dimensions_are_true() {
-        for material in ["steel", "timber"] {
-            let (p, f) = sample(material);
+        let frames = ["steel", "timber"].map(|m| (m, papers_of(m), 60));
+        let decks = terraced().map(|h| ("terraces", all_of(&h), 30));
+        for (material, all, least) in frames.into_iter().chain(decks) {
             let mut count = 0;
-            for (name, dxf) in papers(&p, &f).unwrap() {
+            for (name, dxf) in all {
                 let text = String::from_utf8(dxf).unwrap();
                 for d in shown(&text).iter().filter(|e| e.kind == "DIMENSION") {
                     let [x, y] = [0, 10].map(|c| d.number(14 + c) - d.number(13 + c));
@@ -777,7 +937,7 @@ mod tests {
                     count += 1;
                 }
             }
-            assert!(count > 60, "{material}: {count}");
+            assert!(count > least, "{material}: {count}");
         }
     }
 }

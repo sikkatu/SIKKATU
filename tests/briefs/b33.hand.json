@@ -1,0 +1,129 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "บ้านสองชั้น"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "N",
+        "source": {
+          "kind": "user",
+          "quote": "ทางเข้าอยู่ทิศเหนือ"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 28,
+          "depth_m": 32
+        },
+        "source": {
+          "kind": "user",
+          "quote": "ที่ดินกว้าง 28 เมตร ลึก 32 เมตร"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 220,
+        "source": {
+          "kind": "user",
+          "quote": "พื้นที่ใช้สอยประมาณ 220 ตารางเมตร"
+        }
+      }
+    ],
+    "footprint": [
+      {
+        "value": {
+          "shape": "U"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "รูปตัวยู"
+        }
+      }
+    ],
+    "roof": [
+      {
+        "value": {
+          "type": "hip"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "หลังคาทรงปั้นหยา"
+        }
+      },
+      {
+        "value": {
+          "type": "any",
+          "more": [
+            {
+              "what": "terrace_tiles_on_mortar"
+            }
+          ]
+        },
+        "source": {
+          "kind": "user",
+          "quote": "ปูกระเบื้องบนปูนทราย"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องนั่งเล่น"
+        }
+      },
+      {
+        "kind": "dining",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องอาหาร"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องครัว"
+        }
+      },
+      {
+        "kind": "utility",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องซักรีด"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 4,
+        "source": {
+          "kind": "user",
+          "quote": "4 ห้องนอน"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "3 ห้องน้ำ"
+        }
+      }
+    ]
+  }
+]

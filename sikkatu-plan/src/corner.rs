@@ -18,11 +18,30 @@ use crate::footprint::Footprint;
 use crate::weights::{Corner, Weights};
 use crate::zoning::Program;
 
-/// The outline of an L, counterclockwise: the rectangle `r` without `notch` at one of its
-/// corners.
+/// The outline of an L or of a U, counterclockwise: the rectangle `r` without `notch` at one of
+/// its corners or in the middle of a side.
 pub fn ring_of(r: &Rect, notch: &Rect) -> Vec<(i64, i64)> {
     let (sw, se, ne, nw) = ((r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1));
     let n = notch;
+    if let Some(open) = crate::wings::open_to(r, n) {
+        let (a, b) = match open {
+            Side::S => ([(n.x0, n.y0), (n.x0, n.y1)], [(n.x1, n.y1), (n.x1, n.y0)]),
+            Side::E => ([(n.x1, n.y0), (n.x0, n.y0)], [(n.x0, n.y1), (n.x1, n.y1)]),
+            Side::N => ([(n.x1, n.y1), (n.x1, n.y0)], [(n.x0, n.y0), (n.x0, n.y1)]),
+            Side::W => ([(n.x0, n.y1), (n.x1, n.y1)], [(n.x1, n.y0), (n.x0, n.y0)]),
+        };
+        let cut = [a, b].concat();
+        // The yard stands between the two ends of the side it is cut out of.
+        let after = match open {
+            Side::S => 0,
+            Side::E => 1,
+            Side::N => 2,
+            Side::W => 3,
+        };
+        let mut out = vec![sw, se, ne, nw];
+        out.splice(after + 1..after + 1, cut);
+        return out;
+    }
     match (n.x0 == r.x0, n.y0 == r.y0) {
         (true, true) => vec![(n.x1, r.y0), se, ne, nw, (r.x0, n.y1), (n.x1, n.y1)],
         (false, true) => vec![sw, (n.x0, r.y0), (n.x0, n.y1), (r.x1, n.y1), ne, nw],
@@ -81,7 +100,7 @@ pub struct Land<'a> {
 }
 
 /// The latitude of the plot, degrees, when the project has a place on the map.
-fn latitude(p: &Project) -> Option<f64> {
+pub fn latitude(p: &Project) -> Option<f64> {
     let o = &p.site.utm_origin.as_ref()?.value;
     let (e, n) = (o.east_mm as f64 / 1000.0, o.north_mm as f64 / 1000.0);
     let south = o.hemisphere == sikkatu_model::Hemisphere::S;
@@ -107,6 +126,28 @@ fn looks(c: &Corner, p: &Project, land: &Land, west: bool, low: bool) -> f64 {
         if west { -half } else { half },
         if low { -half } else { half },
     );
+    let road = match land.side {
+        Side::S => low,
+        Side::N => !low,
+        Side::W => west,
+        Side::E => !west,
+    };
+    looks_at(c, p, land, v, road)
+}
+
+/// What it costs that the yard of a U is open to the side `open` of the outline.
+pub fn looks_to(p: &Project, w: &Weights, land: &Land, open: Side) -> f64 {
+    let v = match open {
+        Side::S => (0.0, -1.0),
+        Side::N => (0.0, 1.0),
+        Side::W => (-1.0, 0.0),
+        Side::E => (1.0, 0.0),
+    };
+    looks_at(&w.corner, p, land, v, open == land.side)
+}
+
+/// What it costs that the yard looks along `v`, at the road or not.
+fn looks_at(c: &Corner, p: &Project, land: &Land, v: (f64, f64), road: bool) -> f64 {
     let t = land.north / 180.0 * core::f64::consts::PI;
     let (sin, cos) = (libm::sin(t), libm::cos(t));
     // The sun is in the south north of the equator, in the north south of it.
@@ -117,12 +158,6 @@ fn looks(c: &Corner, p: &Project, land: &Land, west: bool, low: bool) -> f64 {
         1.0
     };
     let sun = (v.0 * sin - v.1 * cos) * turned;
-    let road = match land.side {
-        Side::S => low,
-        Side::N => !low,
-        Side::W => west,
-        Side::E => !west,
-    };
     let at_road = if road { c.road } else { 0.0 };
     match wish(p, lat) {
         YardWish::Sun => (1.0 - sun) / 2.0 * c.look + at_road,
@@ -139,6 +174,13 @@ fn looks(c: &Corner, p: &Project, land: &Land, west: bool, low: bool) -> f64 {
 
 /// The way from the middle of the house `fp` to its yard `notch`.
 pub fn way_out(fp: &Rect, notch: &Rect) -> (f64, f64) {
+    match crate::wings::open_to(fp, notch) {
+        Some(Side::S) => return (0.0, -1.0),
+        Some(Side::N) => return (0.0, 1.0),
+        Some(Side::W) => return (-1.0, 0.0),
+        Some(Side::E) => return (1.0, 0.0),
+        None => {}
+    }
     let to = |low: bool| if low { -1.0 } else { 1.0 };
     (to(notch.x0 == fp.x0), to(notch.y0 == fp.y0))
 }
@@ -259,14 +301,14 @@ pub fn corners(p: &Project, target: f64, w: &Weights, land: &Land) -> Vec<Footpr
 }
 
 /// The best `most` outlines, each weighed again by how like it is to those taken before.
-fn apart(mut found: Vec<Footprint>, c: &Corner, most: usize) -> Vec<Footprint> {
-    /// The sizes of an outline and which corner of it is cut out.
-    fn of(f: &Footprint) -> Option<([i64; 4], bool, bool)> {
+pub(crate) fn apart(mut found: Vec<Footprint>, c: &Corner, most: usize) -> Vec<Footprint> {
+    /// The sizes of an outline and which corner of it, or which side, is cut out.
+    fn of(f: &Footprint) -> Option<([i64; 4], [bool; 2], Option<Side>)> {
         let n = f.notch?;
         Some((
             [f.r.width(), f.r.height(), n.width(), n.height()],
-            n.x0 == f.r.x0,
-            n.y0 == f.r.y0,
+            [n.x0 == f.r.x0, n.y0 == f.r.y0],
+            crate::wings::open_to(&f.r, &n),
         ))
     }
     let mut out: Vec<Footprint> = Vec::new();

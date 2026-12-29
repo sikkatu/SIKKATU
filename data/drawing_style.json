@@ -6,5 +6,5 @@
   "weights": {"frame": 70, "cut": 60, "seen": 35, "thin": 13},
   "axis_mm": [8, -1.5, 0, -1.5],
   "dashed_mm": [3, -1.5],
-  "hatch_mm": {"concrete": 3.0, "steel": 1.0, "wood": 1.4}
+  "hatch_mm": {"concrete": 3.0, "steel": 1.0, "wood": 1.4, "brick": 2.2, "foam": 2.4, "mortar": 1.5}
 }

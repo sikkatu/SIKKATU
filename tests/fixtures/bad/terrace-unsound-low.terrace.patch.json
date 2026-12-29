@@ -1,0 +1,3 @@
+[
+  {"op": "replace", "path": "/struct/slabs/7/thickness_mm", "value": 650}
+]

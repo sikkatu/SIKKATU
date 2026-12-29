@@ -28,6 +28,8 @@ use crate::build::level_holds;
 use crate::wet;
 use crate::zoning::Room;
 
+mod wings;
+
 /// What the storeys placed already want of this one.
 #[derive(Clone, Debug, Default)]
 pub struct Near {
@@ -50,8 +52,9 @@ struct Share {
 struct Half {
     state: State,
     alone: f64,
-    /// Where the rooms one passes through come to the line between the parts: room, from, to.
-    doors: Vec<(usize, i64, i64)>,
+    /// Where the rooms one passes through come to the line between it and each of the others:
+    /// room, from, to.
+    doors: Vec<Vec<(usize, i64, i64)>>,
 }
 
 fn hall(k: RoomKind) -> bool {
@@ -84,16 +87,17 @@ impl LevelCtx<'_> {
 
     /// What a finished storey costs beyond its rooms.
     pub(super) fn worth(&self, rooms: &[(usize, Rect)]) -> f64 {
-        self.past_halls(rooms, None)
+        self.past_halls(rooms, &[])
             + self.halls_beside(rooms)
             + self.yard_missed(rooms)
+            + self.no_way_out(rooms)
             + self.pipes(rooms)
             + self.twins(rooms)
     }
 
     /// What a part cut alone costs beyond its rooms, by what the other may still bring.
     pub(super) fn alone(&self, rooms: &[(usize, Rect)]) -> f64 {
-        self.past_halls(rooms, self.other.as_ref()) + self.pipes(rooms) + self.twins(rooms)
+        self.past_halls(rooms, &self.others) + self.pipes(rooms) + self.twins(rooms)
     }
 
     /// Bedrooms the brief does not tell apart are to be of one size.
@@ -109,12 +113,13 @@ impl LevelCtx<'_> {
     }
 
     /// The bedrooms and the bathrooms no hall leads to: none of their own part, and none
-    /// that may stand across the line in the `other`. Upstairs the stair is a hall too.
-    fn past_halls(&self, rooms: &[(usize, Rect)], other: Option<&Leaf>) -> f64 {
+    /// that may stand across the line in the `others`. Upstairs the stair is a hall too.
+    fn past_halls(&self, rooms: &[(usize, Rect)], others: &[Leaf]) -> f64 {
         let rs = &self.prog.rooms;
         let leads =
             |i: usize| hall(rs[i].kind) || (rs[i].kind == RoomKind::Stair && self.level > 0);
-        let there = other.filter(|o| o.rooms.iter().any(|&j| leads(j)));
+        let there = others.iter().filter(|o| o.rooms.iter().any(|&j| leads(j)));
+        let there: Vec<&Leaf> = there.collect();
         let p = &self.w.parts;
         let mut out = 0.0;
         for &(i, r) in rooms {
@@ -126,7 +131,7 @@ impl LevelCtx<'_> {
             let own = rooms
                 .iter()
                 .any(|&(j, q)| leads(j) && shared(&r, &q) >= self.way(i, j));
-            let across = there.is_some_and(|o| shared(&r, &o.r) >= self.way(i, i));
+            let across = there.iter().any(|o| shared(&r, &o.r) >= self.way(i, i));
             if !own && !across {
                 out += worth;
             }
@@ -180,7 +185,8 @@ impl LevelCtx<'_> {
             .iter()
             .map(|&(i, r)| (self.prog.rooms[i].kind, r))
             .collect();
-        let d = wet::drains(&self.w.wet, &kinds);
+        let over = self.bar.map(|b| [b]);
+        let d = wet::drains(&self.w.wet, &kinds, over.as_ref().map(|b| &b[..]));
         let aside = |p: &(i64, i64)| {
             let far = |q: &(i64, i64)| (p.0 - q.0).abs() + (p.1 - q.1).abs();
             self.near.risers.iter().map(far).min().unwrap_or(0) as f64 / 1000.0
@@ -533,12 +539,19 @@ impl LevelCtx<'_> {
     /// Whether the rooms of one part can all be entered: from a room one passes through of
     /// their own part or across the line between the two.
     pub(super) fn part_holds(&self, rooms: &[(usize, Rect)]) -> bool {
-        let Some(o) = &self.other else { return true };
+        if self.others.is_empty() {
+            return true;
+        }
         let rs = &self.prog.rooms;
         let clear = 2 * sikkatu_model::catalog::opening_rules().node_clear_mm;
         let hub = |i: usize| self.rules.is_transit(rs[i].kind) && !rs[i].open;
-        let there = o.rooms.iter().any(|&j| hub(j));
-        let past = |i: usize, r: &Rect| there && shared(r, &o.r) >= self.door_width(i, i) + clear;
+        let led = self.others.iter();
+        let led: Vec<&Leaf> = led.filter(|o| o.rooms.iter().any(|&j| hub(j))).collect();
+        let there = !led.is_empty();
+        let past = |i: usize, r: &Rect| {
+            let long = self.door_width(i, i) + clear;
+            led.iter().any(|o| shared(r, &o.r) >= long)
+        };
         // The hubs reached from the other part, or from the first of them.
         let hubs: Vec<&(usize, Rect)> = rooms.iter().filter(|(i, _)| hub(*i)).collect();
         let mut seen: Vec<bool> = hubs.iter().map(|(i, r)| past(*i, r)).collect();
@@ -606,11 +619,11 @@ impl LevelCtx<'_> {
         let per = (budget.0 / (2 * self.w.parts.shares.max(1) as u64)).max(1);
         let mut done: Vec<State> = Vec::new();
         for s in &shares {
-            let a = self.half(&s.first, &s.second, budget, per);
+            let a = self.half(&s.first, std::slice::from_ref(&s.second), budget, per);
             if a.is_empty() {
                 continue;
             }
-            let b = self.half(&s.second, &s.first, budget, per);
+            let b = self.half(&s.second, std::slice::from_ref(&s.first), budget, per);
             if !b.is_empty() {
                 self.join(s, &a, &b, &mut done);
             }
@@ -621,10 +634,10 @@ impl LevelCtx<'_> {
         done
     }
 
-    /// The best cuts of the part `own` while `other` is not cut yet: strips along its halls
-    /// with half of the budget `per`, then every way.
-    fn half(&mut self, own: &Leaf, other: &Leaf, budget: &mut Budget, per: u64) -> Vec<Half> {
-        self.other = Some(other.clone());
+    /// The best cuts of the part `own` while the `others` that touch it are not cut yet: strips
+    /// along its halls with half of the budget `per`, then every way.
+    fn half(&mut self, own: &Leaf, others: &[Leaf], budget: &mut Budget, per: u64) -> Vec<Half> {
+        self.others = others.to_vec();
         let rs = &self.prog.rooms;
         let mut strips: Vec<State> = Vec::new();
         for &h in own.rooms.iter().filter(|&&i| hall(rs[i].kind)) {
@@ -659,20 +672,19 @@ impl LevelCtx<'_> {
                     let r = &rs[l.rooms[0]];
                     self.rules.is_transit(r.kind) && !r.open
                 };
-                let at_line = |l: &Leaf| touch(&l.r, &other.r).map(|t| (l.rooms[0], t.2, t.3));
+                let doors_to = |o: &Leaf| {
+                    let at_line = |l: &Leaf| touch(&l.r, &o.r).map(|t| (l.rooms[0], t.2, t.3));
+                    let on = state.leaves.iter().filter(through);
+                    on.filter_map(at_line).collect()
+                };
                 Half {
                     alone: self.alone(&rooms_of(&state.leaves)),
-                    doors: state
-                        .leaves
-                        .iter()
-                        .filter(through)
-                        .filter_map(at_line)
-                        .collect(),
+                    doors: others.iter().map(doors_to).collect(),
                     state,
                 }
             })
             .collect();
-        self.other = None;
+        self.others.clear();
         halves
     }
 
@@ -686,13 +698,7 @@ impl LevelCtx<'_> {
         };
         let through = |l: &Leaf| l.rooms.iter().any(|&i| self.rules.is_transit(rs[i].kind));
         let both = through(&s.first) && through(&s.second);
-        let meet = |x: &Half, y: &Half| {
-            !both
-                || x.doors.iter().any(|d| {
-                    let long = |e: &(usize, i64, i64)| d.2.min(e.2) - d.1.max(e.1);
-                    y.doors.iter().any(|e| long(e) >= self.way(d.0, e.0))
-                })
-        };
+        let meet = |x: &Half, y: &Half| !both || self.doors_meet(&x.doors[0], &y.doors[0]);
         let mut pairs: Vec<(f64, usize, usize, f64)> = Vec::new();
         for (i, x) in a.iter().enumerate() {
             for (j, y) in b.iter().enumerate() {
@@ -743,6 +749,15 @@ impl LevelCtx<'_> {
                 rest: 0.0,
             });
         }
+    }
+
+    /// Whether a door may stand between a room one passes through on one side of a line and one
+    /// on the other.
+    fn doors_meet(&self, a: &[(usize, i64, i64)], b: &[(usize, i64, i64)]) -> bool {
+        a.iter().any(|d| {
+            let long = |e: &(usize, i64, i64)| d.2.min(e.2) - d.1.max(e.1);
+            b.iter().any(|e| long(e) >= self.way(d.0, e.0))
+        })
     }
 
     /// The two parts the outline falls into, every way: an L along either of the walls that

@@ -639,12 +639,13 @@ fn the_members_of_a_roof_are_in_the_file() {
 
 /// The bodies of the walls of the plans of reference: no two of one storey cover each
 /// other, every corner where a wall along X meets one along Y is filled, and the free
-/// floor of each room has the net area of the model (PR 3.16).
+/// floor of each room has the net area of the model (PR 3.16); so it is with the parapets of the
+/// terraces of a U (PR 5.7).
 #[test]
 fn walls_fill_each_corner_once_and_rooms_have_their_net_area() {
     use sikkatu_geom::ortho::Rect;
     for name in [
-        "b01", "b02", "b03", "b04", "b05", "b06", "b09", "b11", "b12",
+        "b01", "b02", "b03", "b04", "b05", "b06", "b09", "b11", "b12", "b32", "b33",
     ] {
         for k in 0..3 {
             let p = variant(name, k);
@@ -653,16 +654,27 @@ fn walls_fill_each_corner_once_and_rooms_have_their_net_area() {
                 // Thicknesses and places are even: every face lies on a whole millimetre.
                 let body = |w: &sikkatu_model::Wall| -> Rect {
                     let t = p.lib.wall_types.iter().find(|t| t.id == w.wall_type);
-                    let h = t.unwrap().thickness_mm.0 / 2;
+                    // On the left of its axis the face in the rooms: a parapet stands over the
+                    // outer side of its beam (PR 5.7).
+                    let [left, right] = t.unwrap().faces().map(|f| f as i64);
                     let v = sikkatu_model::extent::wall_pieces(&p, w);
                     let (from, to) = (v[0].from_mm as i64, v[v.len() - 1].to_mm as i64);
                     let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
                     let s = (b.0 - a.0 + b.1 - a.1).signum();
                     let (u, v) = (s * from, s * to);
+                    let on = |up: bool| {
+                        if (s > 0) == up {
+                            [left, right]
+                        } else {
+                            [right, left]
+                        }
+                    };
                     if a.1 == b.1 {
-                        Rect::new(a.0 + u.min(v), a.1 - h, a.0 + u.max(v), a.1 + h)
+                        let [over, under] = on(true);
+                        Rect::new(a.0 + u.min(v), a.1 - under, a.0 + u.max(v), a.1 + over)
                     } else {
-                        Rect::new(a.0 - h, a.1 + u.min(v), a.0 + h, a.1 + u.max(v))
+                        let [over, under] = on(false);
+                        Rect::new(a.0 - under, a.1 + u.min(v), a.0 + over, a.1 + u.max(v))
                     }
                 };
                 let bodies: Vec<Rect> = walls.iter().map(|w| body(w)).collect();
@@ -679,10 +691,9 @@ fn walls_fill_each_corner_once_and_rooms_have_their_net_area() {
                         let (true, Some(at)) = (across, at) else {
                             continue;
                         };
-                        let half = |b: &Rect| (b.width().min(b.height())) / 2;
-                        let (hx, hy) = (half(&body(v)), half(&body(w)));
                         let (x, y) = (at.0 .0, at.1 .0);
-                        let core = Rect::new(x - hx, y - hy, x + hx, y + hy);
+                        let (bv, bw) = (body(v), body(w));
+                        let core = Rect::new(bv.x0, bw.y0, bv.x1, bw.y1);
                         let filled: i128 = bodies.iter().map(|b| b.overlap(&core)).sum();
                         assert_eq!(filled, core.area(), "{name} c{}: {x}, {y}", k + 1);
                     }

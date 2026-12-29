@@ -126,6 +126,9 @@ fn roof_wish(
     let edges = edges.iter().any(|p| parts.contains_key(p));
     agree &= !(edges && parts.contains_key(&OneSlope));
     agree &= !(parts.contains_key(&ShortEaves) && parts.contains_key(&LongEaves));
+    let mut pavings = parts.keys().filter_map(|p| p.paving());
+    let paving = pavings.next();
+    agree &= pavings.next().is_none();
     if !agree {
         one("roof", said)?;
     }
@@ -158,6 +161,9 @@ fn roof_wish(
     if let Some(m) = n(TopM) {
         w.top_mm = Some(Mm(mm(m)));
     }
+    if let Some(v) = paving {
+        w.paving = Some(v);
+    }
     if w.kind == RoofWishKind::Flat {
         w.edge = None;
         w.slope_deg = slope.map(Deg);
@@ -176,6 +182,25 @@ fn roof_wish(
         }
     }
     Ok(Some(Fact::new(w, user(op, &words.join("; ")))))
+}
+
+/// A house in the shape of a U is told part by part (PR 5.7): "the bar has two storeys under a hip
+/// roof, the wings one under a flat one". The storeys of the house are those of its bar, and the
+/// roof is the one over it: the flat roofs of the wings are terraces.
+fn wings_by_their_words(f: &mut BriefFacts, p: &Project) {
+    let said = f.footprint.iter().find_map(|s| s.value.shape);
+    let was = p.brief.footprint.as_ref().map(|f| f.value.shape);
+    if said.or(was) != Some(FootprintShape::U) {
+        return;
+    }
+    if let Some(most) = f.levels_count.iter().map(|s| s.value).max() {
+        f.levels_count.retain(|s| s.value == most);
+    }
+    let pitched =
+        |s: &Said<RoofSaid>| !matches!(s.value.kind, RoofWishKind::Flat | RoofWishKind::Any);
+    if f.roof.iter().any(pitched) {
+        f.roof.retain(|s| s.value.kind != RoofWishKind::Flat);
+    }
 }
 
 /// The outline of the house after the statements of one reply about it: its limits, its shape
@@ -296,6 +321,7 @@ fn is_default_bathroom(r: &ProgramRoom) -> bool {
         }))
 }
 
+const RULE_WINGS: &str = "brief.wings_two_storeys";
 const RULE_SETBACK: &str = "brief.setback_mm";
 const RULE_BATHROOMS: &str = "brief.bedrooms_per_bathroom";
 
@@ -357,6 +383,7 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
             g.name = Some(crate::fallback::name_in(n, lang));
         }
     }
+    wings_by_their_words(&mut named, p);
     let f = &named;
     let levels = one("levels_count", &f.levels_count)?;
     let entry = one("entry_side", &f.entry_side)?;
@@ -390,6 +417,11 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
         b.total_area_m2 = Some(Fact::new(Real(s.value), user(op, &s.source.quote)));
     }
     if let Some(wish) = footprint {
+        // The middle part of a U has two storeys: nobody is asked how many.
+        if wish.value.shape == FootprintShape::U && b.levels_count.is_none() {
+            let rule = RULE_WINGS.to_string();
+            b.levels_count = Some(Fact::new(2, Source::Default { rule }));
+        }
         b.footprint = Some(wish);
     }
     if let Some(wish) = roof {
@@ -1642,6 +1674,50 @@ mod tests {
         assert_eq!(c.field, "footprint");
     }
 
+    /// A U is told part by part (PR 5.7): the storeys are those of its bar, the flat roofs of the
+    /// wings are terraces and no wish for its roof, and nobody is asked how many storeys it has.
+    #[test]
+    fn a_house_with_two_wings_is_told_in_parts() {
+        let shape = |s| FootprintSaid {
+            max_area_m2: None,
+            max_side_m: None,
+            shape: Some(s),
+            yard: None,
+        };
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        f.footprint.push(Said::new(shape(FootprintShape::U), "a U"));
+        f.levels_count.push(Said::new(2, "the bar has two storeys"));
+        f.levels_count.push(Said::new(1, "the wings one"));
+        let hip = RoofSaid::of(RoofWishKind::Hip);
+        let flat = RoofSaid::of(RoofWishKind::Flat);
+        f.roof.push(Said::new(hip, "under a hip roof"));
+        f.roof.push(Said::new(flat, "a flat roof to walk on"));
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        assert_eq!(p.brief.levels_count.as_ref().unwrap().value, 2);
+        assert_eq!(p.brief.roof.as_ref().unwrap().value.kind, RoofWishKind::Hip);
+        // Its terraces are paved as he says next, and the roof stays.
+        let mut f = BriefFacts::default();
+        let boards = RoofSaid::of(RoofWishKind::Any).and(RoofPart::TerraceDecking, None);
+        f.roof.push(Said::new(boards, "boards on the terraces"));
+        apply(&mut p, &f, 2, Lang::En).unwrap();
+        let roof = &p.brief.roof.as_ref().unwrap().value;
+        assert_eq!(roof.kind, RoofWishKind::Hip);
+        assert_eq!(roof.paving, Some(sikkatu_model::Paving::Decking));
+        // The shape alone is a house of two storeys.
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        f.footprint.push(Said::new(shape(FootprintShape::U), "a U"));
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        assert_eq!(p.brief.levels_count.as_ref().unwrap().value, 2);
+        // Another shape is told as before: two numbers of storeys are the user's to settle.
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        f.levels_count.push(Said::new(2, "two storeys"));
+        f.levels_count.push(Said::new(1, "one storey"));
+        assert!(apply(&mut p, &f, 1, Lang::En).is_err());
+    }
+
     /// The shape of the house is asked for where an L is worth it, before the roof over it
     /// (PR 5.7).
     #[test]
@@ -1683,6 +1759,12 @@ mod tests {
         assert!(has(asked(1, 160.0, None)));
         assert!(!has(asked(1, 100.0, None)));
         assert!(!has(asked(2, 160.0, None)));
+        // One of two storeys where wings are worth it, and then what their terraces are of.
+        assert!(has(asked(2, 200.0, None)));
+        assert!(!has(asked(3, 300.0, None)));
+        let paved = |v: Vec<String>| v.iter().any(|x| x == "paving");
+        assert!(!paved(asked(2, 200.0, None)));
+        assert!(paved(asked(2, 200.0, Some(FootprintShape::U))));
         assert!(!has(asked(1, 160.0, Some(FootprintShape::L))));
         assert!(!has(asked(1, 160.0, Some(FootprintShape::Any))));
     }

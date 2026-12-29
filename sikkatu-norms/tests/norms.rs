@@ -12,7 +12,7 @@ use sikkatu_norms::pile::{allowed, Limit, PileSpec};
 use sikkatu_norms::report::{capacity, tips, PileShape};
 use sikkatu_norms::seismic::{national, points_of, SiteClass, G};
 use sikkatu_norms::sp_ru::sp_ru;
-use sikkatu_norms::{package, Combination, Concrete, Rebar};
+use sikkatu_norms::{package, Beside, Combination, Concrete, Rebar};
 
 fn text(path: &str) -> String {
     let p = format!("{}/../tests/{path}", env!("CARGO_MANIFEST_DIR"));
@@ -81,6 +81,34 @@ fn snow_hand_case() {
     assert!((p.snow_at_wall(1.5, 3000) - 5.886).abs() < 1e-9);
     assert_eq!(p.snow_at_wall(1.5, 500), 1.5);
     assert_eq!(p.snow_at_wall(1.5, 4000), 6.0);
+    // A terrace 6 m deep under a hip roof of 25 degrees over 8.4 m, its eaves 3.3 m higher:
+    // m2 = 0.5 (6 / 21)^0.5 = 0.267, 1 + (0.3 * 8.4 + 0.267 * 6) / 3.3 = 2.25 over 2 h.
+    let mut x = Beside {
+        ground_kpa: 1.5,
+        step_mm: 3300.0,
+        upper_mm: 8400.0,
+        lower_mm: 6000.0,
+        upper_deg: 25.0,
+    };
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-3, "{a} against {b}");
+    let d = p.snow_drift(&x).unwrap();
+    near(d.at, 2.2496);
+    near(d.beyond, 0.4655);
+    near(d.wide_mm, 6600.0);
+    near(d.times(3300.0), (2.2496 + 0.4655) / 2.0);
+    // Under 4 kPa it is as high as the eaves at 2 h / S0 = 1.65, and lies farther out.
+    x.ground_kpa = 4.0;
+    let d = p.snow_drift(&x).unwrap();
+    near(d.at, 1.65);
+    near(d.wide_mm / 1000.0, 9.9407);
+    x.step_mm = 1900.0;
+    assert_eq!(p.snow_drift(&x), None);
+    // At a parapet of 1.2 m: 2 h / S0, no more than 3, over 2 h.
+    let d = p.snow_at_parapet(1.5, 1200.0).unwrap();
+    near(d.at, 1.6);
+    near(d.wide_mm, 2400.0);
+    near(p.snow_at_parapet(0.5, 1200.0).unwrap().at, 3.0);
+    assert_eq!(p.snow_at_parapet(2.5, 1200.0), None);
     let mut cases = p.load_cases().to_vec();
     cases[4] = p.snow_case().clone();
     let all = p.combinations(&cases);

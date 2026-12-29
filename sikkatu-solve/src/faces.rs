@@ -96,7 +96,7 @@ impl Met {
             let others: Vec<&Run> = others.filter(|o| o.id != run.id).collect();
             let [before, after] = match run.kind {
                 RunKind::Beam { along_x, .. } => [in_beam(&others, along_x, end); 2],
-                RunKind::Column => in_column(&others),
+                RunKind::Column => in_column(&others, run.over),
             };
             if before + after > 0.0 {
                 out.push([from, at - before]);
@@ -202,11 +202,15 @@ fn in_beam(others: &[&Run], along_x: bool, end: bool) -> f64 {
 }
 
 /// How far a column goes into the beams of a joint, down and up from it: into the shallower of
-/// those that cross there. A floor has its joint at the top, grade beams at their axis.
-fn in_column(others: &[&Run]) -> [f64; 2] {
+/// those that cross there. A floor has its joint at the top, grade beams at their axis. Beams under
+/// the slab of a terrace lie lower in the house than here, and so may the top of the column, by
+/// `over` (PR 5.7).
+fn in_column(others: &[&Run], over: f64) -> [f64; 2] {
     let deep = |way: bool| {
         let of = others.iter().filter_map(|o| match o.kind {
-            RunKind::Beam { along_x, grade } if along_x == way => Some((o.size[1], grade)),
+            RunKind::Beam { along_x, grade } if along_x == way => {
+                Some((o.size[1] + (o.low - over).max(0.0), grade))
+            }
             _ => None,
         });
         of.max_by(|a, b| a.0.total_cmp(&b.0))

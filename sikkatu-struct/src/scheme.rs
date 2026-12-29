@@ -23,6 +23,11 @@
 //! the wings of a house, the columns end with their storey and its beams are all there are: the
 //! posts of the roof stand on those (`roof.run`), and concrete farther up would be in the way
 //! of its ridge or of its valley. Rafters lie on these beams; they are not part of the frame.
+//!
+//! Under a terrace on the roof of the lower storey the slab lies lower than the floor of the rooms
+//! beside it, and so do the beams and the columns that hold nothing but that slab. The beam between
+//! the two has its top at the floor and is deep enough for the lower slab to end in its side: no
+//! shallower than the step with that slab.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -58,7 +63,7 @@ impl Deck {
                 .map(|c| k < n && m.rooms[k][c].is_some())
                 .collect(),
             air: cells.clone().map(|c| k < n && m.air[k][c]).collect(),
-            roof: cells.map(|c| m.covers(k - 1, c) && !over(c)).collect(),
+            roof: cells.map(|c| m.covered(k - 1, c) && !over(c)).collect(),
         }
     }
 
@@ -79,11 +84,24 @@ pub struct BeamLine {
     pub top_z: i64,
     /// Its top is above the storey, on columns that go on up to a pitched roof.
     pub raised: bool,
+    /// How much lower than the floor its top is, under the slab of a terrace on a roof.
+    pub low: i64,
+    /// Of a beam between a floor and such a slab: how much lower that lies.
+    pub step: i64,
     /// It hangs from the column at one end; a beam goes on beyond that column.
     pub hangs: bool,
     pub b_mm: i64,
     pub h_mm: i64,
 }
+
+/// A beam where the floor steps down goes on so far under the lower slab, and so far under its top
+/// at the least, mm (PR 5.7).
+const STEP_UNDER_MM: i64 = 50;
+const STEP_LEG_MM: i64 = 200;
+
+/// A beam at the floor in one line with a lower one beyond a column is so much deeper than the step
+/// between them: the top bars of the lower one go straight into it over its own lower bars.
+const STEP_BARS_MM: i64 = 150;
 
 impl BeamLine {
     /// The line of its deck it is of.
@@ -91,6 +109,7 @@ impl BeamLine {
         LineOf {
             deck: self.deck,
             raised: self.raised,
+            low: self.low > 0,
             along_x: self.seg.along_x,
             pos: self.seg.pos,
         }
@@ -120,6 +139,8 @@ pub(crate) struct Field {
     pub contour: Vec<Pt>,
     pub two_way: bool,
     pub thickness_mm: i64,
+    /// How much lower than its storey it lies.
+    pub drop: i64,
     /// The stairs whose openings are in it, by their index in the model.
     pub wells: Vec<usize>,
 }
@@ -640,9 +661,9 @@ impl Scheme {
                 .collect();
             let storey = (0..n)
                 .rev()
-                .find(|&l| around.iter().any(|&c| m.covers(l, c)))
+                .find(|&l| around.iter().any(|&c| m.covered(l, c)))
                 .unwrap_or(0);
-            let top = m.top(storey);
+            let top = m.top(storey) - m.low(storey + 1, &around);
             // The lowest point of the roof over the head of the column.
             let head = |sides: [i64; 2]| {
                 let half = sides.map(|s| s / 2);
@@ -712,6 +733,12 @@ impl Scheme {
                     }
                     _ => false,
                 };
+                // Lower only where nothing at the height of the floor lies on it: no room on
+                // either side, all along it.
+                let sides: Vec<usize> = steps.iter().flat_map(|x| [x.low, x.high]).collect();
+                let low = if of_floor { m.low(deck.k, &sides) } else { 0 };
+                let lowest = sides.iter().map(|c| m.low(deck.k, &[*c])).max();
+                let step = lowest.filter(|_| of_floor).unwrap_or(0) - low;
                 let line = |top_z: i64, raised: bool| BeamLine {
                     seg: *s,
                     deck: deck.k,
@@ -719,6 +746,8 @@ impl Scheme {
                     roof: !of_floor,
                     top_z,
                     raised,
+                    low,
+                    step,
                     hangs: lines.hung.contains(s),
                     b_mm: 0,
                     h_mm: 0,
@@ -737,7 +766,7 @@ impl Scheme {
                     top - low > r.column.free_height_sides * r.column.side_min_mm
                 });
                 if !raised || of_floor || walls || free {
-                    beams.push(line(deck.z, false));
+                    beams.push(line(deck.z - low, false));
                 }
                 if let (true, [Some((top, _)), _]) = (raised && !of_floor, ends) {
                     beams.push(line(top, true));
@@ -751,8 +780,18 @@ impl Scheme {
             beams,
             fields: Vec::new(),
         };
-        s.size_beams(m, want)?;
+        s.size_beams(m, want, 0)?;
         s.lay_slabs(m, want);
+        // Between a floor and a lower slab a beam is as deep as the step with that slab: known when
+        // the slabs are.
+        let slab = |s: &Scheme, b: &BeamLine| {
+            let of = s.fields.iter().filter(|f| f.deck == b.deck && f.drop > 0);
+            of.map(|f| f.thickness_mm).max().unwrap_or(0)
+        };
+        let thick = s.beams.iter().filter(|b| b.step > 0).map(|b| slab(&s, b));
+        if let Some(thick) = thick.max() {
+            s.size_beams(m, want, thick)?;
+        }
         Ok(s)
     }
 
@@ -768,9 +807,11 @@ impl Scheme {
     /// The beams another beam of the deck ends on, by their place in `beams`: the end at
     /// `q` of a beam along `along_x` with its top at `top_z`.
     pub fn carrier(&self, deck: usize, along_x: bool, top_z: i64, q: (i64, i64)) -> Option<usize> {
-        self.beams.iter().position(|b| {
-            b.deck == deck && b.seg.along_x != along_x && b.top_z == top_z && b.holds(q)
-        })
+        // A lower beam ends in the side of one at the floor.
+        let level = |b: &BeamLine| b.top_z == top_z || !b.raised && b.top_z > top_z && b.step > 0;
+        self.beams
+            .iter()
+            .position(|b| b.deck == deck && b.seg.along_x != along_x && level(b) && b.holds(q))
     }
 
     /// The openings of the storey below under the beam `b` leave it so much room, mm; None of a
@@ -781,7 +822,7 @@ impl Scheme {
         }
         let below = b.deck - 1;
         let over = |&&(lo, hi, _): &&(i64, i64, i64)| lo < b.seg.hi && b.seg.lo < hi;
-        let room = |&(_, _, head): &(i64, i64, i64)| m.levels[below].height_mm.0 - head;
+        let room = |&(_, _, head): &(i64, i64, i64)| m.levels[below].height_mm.0 - b.low - head;
         m.walls_on(below, &b.seg)
             .flat_map(|w| w.heads.iter().filter(over).map(room))
             .min()
@@ -795,7 +836,9 @@ impl Scheme {
     /// that leaves less room, and on a beam that is less deep and may not be deeper. The others
     /// follow: a beam under a deeper one grows, one that lies on a fixed one is no deeper
     /// than it.
-    fn size_beams(&mut self, m: &Map, want: &Wanted) -> Result<(), Box<NoRoom>> {
+    ///
+    /// `thick`: of the slab that ends in the side of a beam between two heights.
+    fn size_beams(&mut self, m: &Map, want: &Wanted, thick: i64) -> Result<(), Box<NoRoom>> {
         let r = &struct_rules().beam;
         let said: Vec<Option<(String, [i64; 2])>> = self
             .beams
@@ -823,7 +866,7 @@ impl Scheme {
                     *h
                 }
                 None => {
-                    let under = m.levels[b.deck - 1].height_mm.0 - r.head_mm;
+                    let under = m.levels[b.deck - 1].height_mm.0 - b.low - r.head_mm;
                     let head = if b.raised {
                         i64::MAX
                     } else {
@@ -853,10 +896,12 @@ impl Scheme {
                 on.map(|j| (i, j)).collect::<Vec<_>>()
             })
             .collect();
+        // By how much the underside of a beam as deep as the other is farther down.
+        let under = |i: usize, j: usize| self.beams[i].low - self.beams[j].low;
         loop {
             let mut changed = false;
             for &(i, j) in &lies {
-                if most[j] >= most[i] {
+                if most[j] >= most[i] + under(i, j) {
                     continue;
                 }
                 if let Some((of, [_, h])) = &said[i] {
@@ -881,7 +926,7 @@ impl Scheme {
                         },
                     }));
                 }
-                let less = most[j];
+                let less = most[j] - under(i, j);
                 mates[i].iter().for_each(|k| most[*k] = less);
                 changed = true;
             }
@@ -902,6 +947,21 @@ impl Scheme {
                 let grown = want.grown.sizes.get(&Part::Beam(b.line()));
                 let grown = grown.and_then(|s| s.sides()).unwrap_or([0, 0]);
                 let h = up(span.div_euclid(r.span_share), r.step_mm).max(r.h_min_mm);
+                // Between a floor and the lower slab of a terrace: so much under that slab that its
+                // lower bars pass over those of the beam, and its upper ones have room to go down.
+                let under = (thick + STEP_UNDER_MM).max(STEP_LEG_MM);
+                let step = if b.step > 0 { b.step + under } else { 0 };
+                let next = |o: &&BeamLine| {
+                    let line = (o.deck, o.seg.along_x, o.seg.pos);
+                    let meets = o.seg.hi == b.seg.lo || o.seg.lo == b.seg.hi;
+                    line == (b.deck, b.seg.along_x, b.seg.pos)
+                        && !b.raised
+                        && o.low > b.low
+                        && meets
+                };
+                let lower = self.beams.iter().filter(next).map(|o| o.low - b.low);
+                let ahead = lower.max().map_or(0, |mm| mm + STEP_BARS_MM);
+                let h = h.max(up(step.max(ahead), r.step_mm));
                 let h = h.max(grown[1]).min(most[i]);
                 let on = |l: usize| m.walls_on(l, &b.seg).map(|w| w.thickness_mm).max();
                 let wall = [b.deck, b.deck - 1]
@@ -931,7 +991,7 @@ impl Scheme {
         loop {
             let mut changed = false;
             for &(i, j) in &lies {
-                let deep = sizes[i].1;
+                let deep = sizes[i].1 + self.beams[i].low - self.beams[j].low;
                 if sizes[j].1 < deep {
                     mates[j].iter().for_each(|k| sizes[*k].1 = deep);
                     changed = true;
@@ -954,13 +1014,28 @@ impl Scheme {
         let mut fields = Vec::new();
         for deck in &self.decks {
             let pieces = Pieces::new(m, &self.lines_of(deck.k));
-            let solid: Mask = (0..deck.floor.len()).map(|c| deck.bears(c)).collect();
             let mut thickness = struct_rules().slab.min_mm;
             let first = fields.len();
-            for (on, roof) in [(&deck.floor, false), (&deck.roof, true)] {
+            // The floor at its height, and the slabs of terraces that lie lower, each by itself: a
+            // slab does not go on over a step.
+            let low = |c: usize| m.low(deck.k, &[c]);
+            let mut drops: Vec<i64> = (0..deck.floor.len()).map(low).collect();
+            drops.push(0);
+            drops.sort_unstable();
+            drops.dedup();
+            let mut all: Vec<(Mask, bool, i64)> = Vec::new();
+            for d in drops {
+                let on = (0..deck.floor.len()).map(|c| deck.floor[c] && low(c) == d);
+                all.push((on.collect(), false, d));
+            }
+            all.push((deck.roof.clone(), true, 0));
+            for (on, roof, drop) in &all {
+                let (roof, drop) = (*roof, *drop);
                 if roof && !flat {
                     continue;
                 }
+                let solid = (0..deck.floor.len()).map(|c| deck.bears(c) && low(c) == drop);
+                let solid: Mask = solid.collect();
                 let parts = pieces.pieces(on);
                 let edges = match roof {
                     true => eaves(m, deck, &parts),
@@ -994,6 +1069,7 @@ impl Scheme {
                             contour,
                             two_way,
                             thickness_mm: 0,
+                            drop,
                             wells: Vec::clone(&wells),
                         });
                     }

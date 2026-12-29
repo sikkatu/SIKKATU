@@ -124,10 +124,11 @@ struct Texts {
     /// How far its eaves go and how high its top is, beside its name.
     roof_eaves: String,
     roof_top: String,
-    /// The outline of the plan is another than the one asked for: no rectangle, no L; where
+    /// The outline of the plan is another than the one asked for: no rectangle, no L, no U; where
     /// its yard is open to (PR 5.7).
     shape_rect: String,
     shape_l: String,
+    shape_u: String,
     yard: String,
     footprint: String,
     refused: String,
@@ -260,6 +261,34 @@ fn yard_of(p: &Project, closed: bool) -> Option<(f64, f64)> {
     let (cx, cy) = ((x0 + x1) as f64 / 2.0, (y0 + y1) as f64 / 2.0);
     let k = 1.0 / (whole - have);
     Some(((cx * whole - mx) * k - cx, (cy * whole - my) * k - cy))
+}
+
+/// Whether the lowest storey of `p` is a U: one piece with a yard in the middle of a side of it, two
+/// corners turned inwards one after the other (PR 5.7).
+fn two_wings(p: &Project) -> bool {
+    let order = levels_in_order(p);
+    let ground = order.first().map(|l| &l.id);
+    let rooms = p.arch.spaces.iter();
+    let rooms = rooms.filter(|s| Some(&s.level) == ground && !plan_rules().is_open(s.kind));
+    let rooms: Vec<Poly> = rooms.map(|s| poly(&s.contour)).collect();
+    if !rooms.iter().all(is_orthogonal) {
+        return false;
+    }
+    let ras = Raster::new(&rooms.iter().collect::<Vec<_>>(), &[]);
+    let whole = rooms
+        .iter()
+        .fold(ras.empty(), |all, r| or(&all, &ras.mask(r)));
+    let Some(ring) = ras.outline(&whole) else {
+        return false;
+    };
+    let v = ring.points();
+    let n = v.len();
+    let turn = |k: usize| {
+        let (a, b, c) = (v[(k + n - 1) % n], v[k], v[(k + 1) % n]);
+        (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
+    };
+    let inwards: Vec<usize> = (0..n).filter(|k| turn(*k) < 0).collect();
+    matches!(inwards[..], [i, j] if n == 8 && (j - i == 1 || (i, j) == (0, n - 1)))
 }
 
 /// The centre of the area of `r`.
@@ -1112,9 +1141,13 @@ pub fn wishes(p: &Project) -> Vec<Wish> {
                     let ok = whole || yard.is_none();
                     out.push(judged("shape", q, ok, &t.shape_rect));
                 }
-                FootprintShape::L => {
+                FootprintShape::L | FootprintShape::U => {
                     let yard = yard.or_else(|| yard_of(p, false));
-                    out.push(judged("shape", q, yard.is_some(), &t.shape_l));
+                    let (ok, why) = match f.value.shape {
+                        FootprintShape::U => (two_wings(p), &t.shape_u),
+                        _ => (yard.is_some(), &t.shape_l),
+                    };
+                    out.push(judged("shape", q, ok, why));
                     if let (Some(wish), Some(at)) = (f.value.yard, yard) {
                         let north = p.site.north_angle_deg.as_ref().map_or(0.0, |a| a.value.0);
                         let looks = &crate::plan::plan_texts().corner.looks;

@@ -583,6 +583,11 @@
           "const": "repair"
         },
         {
+          "description": "Rain that stands on a terrace whose drains are stopped (schema 1.19, PR 5.7).",
+          "type": "string",
+          "const": "water"
+        },
+        {
           "description": "A heavy thing of the user (`design_settings.things`, schema 1.10).",
           "type": "string",
           "const": "thing"

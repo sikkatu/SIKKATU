@@ -39,6 +39,7 @@ pub mod results_file;
 pub mod roof;
 pub mod schema;
 pub mod solid;
+pub mod terrace;
 pub mod things;
 pub mod units;
 pub mod validate;

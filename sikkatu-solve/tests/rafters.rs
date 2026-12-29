@@ -280,6 +280,7 @@ fn house_over(ring: &[(i64, i64)], xs: &[i64], ys: &[i64], r: Roof) -> Project {
         contour: ring.iter().map(|q| Xy::new(q.0, q.1)).collect(),
         net_area_m2: Real(1.0),
         open_sides: Default::default(),
+        open_sky: None,
         origin: None,
     });
     for (i, a) in ring.iter().enumerate() {
@@ -1457,4 +1458,45 @@ fn a_roof_it_cannot_hold_is_refused() {
         }
     }
     assert_eq!(no(&aside, &g), Refused::Shape);
+}
+
+/// The wind tears at the ends of a gable and of a shed more than anywhere else, and the outer
+/// rafters there bear the eaves of the gable beside them: where nails 35 mm long are too weak they
+/// have nails 60 mm long, in rafters of two boards or more. Two angles of 105 mm hold 29.4 kN with
+/// them, those of 90 mm 14.9 kN, of that 0.86 x 0.72 in the wind; without them there was no frame
+/// for either of these roofs.
+#[test]
+fn the_ends_of_a_roof_hold_in_a_strong_wind() {
+    let long = |kind: RoofKind, w: i64, d: i64, tan: f64| {
+        let r = roof(kind, w, d, 900, tan, None);
+        let p = house(&[0, w / 2, w], &[0, d / 2, d], r);
+        let f = frame(&p, &p.arch.roofs[0], &as_run(&p, RafterKind::Timber, 0.0)).unwrap();
+        assert_eq!(another_way(&p, &f), Vec::<String>::new());
+        let edge = &of(&f, PartKind::Edge)[0].made;
+        assert!(f64::from(edge.n) * edge.b_mm >= 100.0, "{edge:?}");
+        let with = |j: &&sikkatu_model::rafters::Joint| {
+            let own = |x: &Fix| matches!(x, Fix::Angles { l_mm, .. } if *l_mm == 60.0);
+            j.held.iter().any(own)
+        };
+        let all: Vec<_> = f.joints.iter().filter(with).cloned().collect();
+        assert!(all.iter().all(|j| j.of == Some(PartKind::Edge)));
+        all
+    };
+    let gable = long(RoofKind::Gable, 12_000, 11_000, 0.3640);
+    let foot = gable.iter().find(|j| j.kind == JointKind::Eaves).unwrap();
+    // The uplift alone, and with what slides along the plate.
+    let lift = foot.pull_kn / (29.4 * 0.86 * 0.72);
+    let slide = foot.shear_kn / (19.7 * 0.86 * 0.72);
+    assert!(
+        foot.used >= lift && foot.used <= lift + slide + 0.002,
+        "{foot:?}"
+    );
+    let shed = long(RoofKind::Shed, 10_000, 8000, 0.15);
+    let middle = shed.iter().find(|j| j.kind == JointKind::Middle).unwrap();
+    near(
+        middle.used,
+        middle.pull_kn / (14.9 * 0.86 * 0.72),
+        0.005,
+        "a middle",
+    );
 }

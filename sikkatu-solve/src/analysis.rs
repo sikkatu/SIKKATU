@@ -280,13 +280,27 @@ impl Along {
         };
         let joints = run.at.iter().zip(&run.joints);
         let meets = joints.filter(|(_, j)| met.other(**j));
+        // A column longer here than in the house (`over`): its highest free part is as much
+        // shorter there, and what is above it as much lower.
+        let last = self.free.last().copied().unwrap_or([0.0, 0.0]);
+        let real = |v: f64| -> f64 {
+            let [lo, hi] = last;
+            if run.over == 0.0 || v <= lo {
+                v
+            } else if v >= hi {
+                v - run.over
+            } else {
+                lo + (v - lo) * (hi - run.over - lo) / (hi - lo)
+            }
+        };
+        let real = |v: f64| tenth(real(v));
         BarForces {
             id: run.id.clone(),
-            meets_mm: meets.map(|(at, _)| tenth(*at)).collect(),
-            free_mm: self.free.iter().map(|part| part.map(tenth)).collect(),
-            joints_mm: run.at.iter().map(|v| tenth(*v)).collect(),
+            meets_mm: meets.map(|(at, _)| real(*at)).collect(),
+            free_mm: self.free.iter().map(|part| part.map(real)).collect(),
+            joints_mm: run.at.iter().map(|v| real(*v)).collect(),
             moved: moves.of(&run.joints, rows),
-            at_mm: self.at.iter().map(|v| tenth(*v)).collect(),
+            at_mm: self.at.iter().map(|v| real(*v)).collect(),
             n: part(N),
             vy: part(VY),
             vz: part(VZ),

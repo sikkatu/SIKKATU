@@ -12,14 +12,14 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use sikkatu_model::design::Design;
 use sikkatu_model::mep::{basis, PackRef};
 use sikkatu_model::patch::apply_patch;
 use sikkatu_model::rafters::{RafterKind, RoofFrame, SetKind};
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::{Results, Second};
-use sikkatu_model::{from_json_str, Code, Issue, Project, RafterWish, Sha256Hex};
+use sikkatu_model::{from_json_str, Code, Issue, Project, RafterWish, Severity, Sha256Hex};
 use sikkatu_vendor::issues::of_house;
 use sikkatu_vendor::pack::Pack;
 use sikkatu_vendor::read::Settled;
@@ -110,7 +110,9 @@ fn bad_fixtures() {
         let Some(stem) = name.strip_suffix(".patch.json") else {
             continue;
         };
-        let of_runs = [".results", ".design", ".rebar", ".rafters", ".vendor"];
+        let of_runs = [
+            ".results", ".design", ".rebar", ".rafters", ".vendor", ".terrace",
+        ];
         if of_runs.iter().any(|kind| stem.ends_with(kind)) {
             continue;
         }
@@ -417,6 +419,46 @@ fn bad_vendor_fixtures() {
     assert_eq!(judged(&waits, &as_is, Some(Scope::Mep)).issues.len(), 1);
     let bare = verify_in(&model, Some(Scope::Mep), Beside::default()).unwrap();
     assert_eq!(bare.checks_skipped[0].reason, NO_PACKS);
+}
+
+/// A terrace on a roof with a fault (PR 5.7): `<code>-<fault>.terrace.patch.json` is a JSON Patch to
+/// the project of a house of a U with its frame (`tests/rafters/b33.project.json`). No check finds an
+/// error in it as it is, and nothing but the code with that fault in the spoiled ones.
+#[test]
+fn bad_terrace_fixtures() {
+    let good: Value = serde_json::from_str(&read("rafters/b33.project.json")).unwrap();
+    let errors = |doc: &Value| -> Vec<(Code, Value, String)> {
+        let all = report(&serde_json::to_string(doc).unwrap()).issues;
+        let all = all.into_iter().filter(|i| i.severity == Severity::Error);
+        all.map(|i| {
+            let what = i.data.as_ref().and_then(|d| d.get("what")).cloned();
+            let words = format!("{} {}", i.message, i.hint);
+            (i.code, what.unwrap_or_default(), words)
+        })
+        .collect()
+    };
+    assert_eq!(errors(&good), []);
+    let mut seen = BTreeSet::new();
+    for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().to_string();
+        let Some(stem) = name.strip_suffix(".terrace.patch.json") else {
+            continue;
+        };
+        let code = code_of(stem).unwrap_or_else(|| panic!("{name}: no code"));
+        let fault = stem[code.as_str().len()..].trim_start_matches('-');
+        let patch: Value = serde_json::from_str(&read(&format!("fixtures/bad/{name}"))).unwrap();
+        let mut doc = good.clone();
+        apply_patch(&mut doc, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let found = errors(&doc);
+        assert!(!found.is_empty(), "{name}");
+        for (of, what, words) in found {
+            assert_eq!((of, what), (code, json!(fault)), "{name}");
+            assert!(!words.contains(['{', '}']), "{words}");
+        }
+        seen.insert(fault.to_string());
+    }
+    let all = ["astray", "before", "drains", "eaves", "low", "overflow"];
+    assert_eq!(seen.into_iter().collect::<Vec<_>>(), all);
 }
 
 /// Spoiled rafters: `<code>.rafters.patch.json` is a JSON Patch to the frame of the roof of

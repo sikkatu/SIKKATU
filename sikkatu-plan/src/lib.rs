@@ -39,9 +39,11 @@ pub mod search;
 pub mod skeleton;
 pub mod sketch;
 pub mod stairs;
+pub mod terrace;
 pub mod ways;
 pub mod weights;
 pub mod wet;
+pub mod wings;
 pub mod zoning;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -126,8 +128,8 @@ pub struct Candidate {
     /// The outline by wall axes: x0, y0, x1, y1.
     pub footprint: [i64; 4],
     pub frame: FrameSummary,
-    /// The outline of an L-shaped house by the wall axes, counterclockwise; `footprint` is
-    /// the box round it (PR 5.7).
+    /// The outline of an L-shaped or a U-shaped house by the wall axes, counterclockwise;
+    /// `footprint` is the box round it (PR 5.7).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub outline: Vec<[i64; 2]>,
     /// Where the waste pipes go down through every storey: at the walls round its bathrooms,
@@ -269,8 +271,8 @@ fn round4(x: f64) -> f64 {
 /// when no seed gives a variant so, the variants come without it and say so
 /// (`brief-unmet`). A house of the usual proportions comes before a long narrow one, and
 /// a refusal names the changes that give a house (`o.ways`, PR 3.19). Where the brief
-/// leaves the shape of a large one-storey house open, one variant is an L ([`with_corner`],
-/// PR 5.7).
+/// leaves the shape of a large house open, one variant is an L of one storey or a U of two
+/// ([`with_yard`], PR 5.7).
 ///
 /// The names a variant adds and its explanation are in the language of the project.
 pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
@@ -295,23 +297,29 @@ pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
             .to_string();
             Err(Failure::NoCandidate(n))
         }
-        Ok(g) => Ok(with_corner(p, o, g)),
+        Ok(g) => Ok(with_yard(p, o, g)),
         other => other,
     }
 }
 
-/// The variants `g` with an L among them (PR 5.7): the last place is for the best of them
-/// when the brief names no shape, the house has one storey and `yard_from_m2` or more, and the L
-/// leaves no more wishes undone than the first variant and is not much worse. It says how
-/// much more wall it takes.
-fn with_corner(p: &Project, o: &Options, mut g: Generated) -> Generated {
+/// The variants `g` with a house round a yard among them (PR 5.7): the last place is for the best
+/// of them when the brief names no shape and the house is large enough, an L of one storey
+/// (`yard_from_m2`) or a U of two (`wings_from_m2`), that leaves no more wishes undone than the
+/// first variant. An L is not much worse than it either; a U takes far more wall and is shown so
+/// that one may choose. It says how much more.
+fn with_yard(p: &Project, o: &Options, mut g: Generated) -> Generated {
     let w = Weights::for_seed(g.seed);
-    let one = p.brief.levels_count.as_ref().map_or(1, |l| l.value) == 1;
+    let rules = plan_rules();
+    let (shape, from) = match p.brief.levels_count.as_ref().map_or(1, |l| l.value) {
+        1 => (Shape::Corner, rules.yard_from_m2),
+        // A U has no place for a room two storeys high.
+        2 if !has_second_light(p) => (Shape::Wings, rules.wings_from_m2),
+        _ => return g,
+    };
     if g.shape != Shape::Usual
-        || !one
         || o.variants < 3
         || said_shape(p) != FootprintShape::Any
-        || ways::asked_m2(p, o) < plan_rules().yard_from_m2
+        || ways::asked_m2(p, o) < from
     {
         return g;
     }
@@ -320,7 +328,7 @@ fn with_corner(p: &Project, o: &Options, mut g: Generated) -> Generated {
         seed: g.seed,
         ..o.clone()
     };
-    let Ok(l) = generate_once(p, &at, false, Shape::Corner, u64::MAX, &|| false) else {
+    let Ok(l) = generate_once(p, &at, false, shape, u64::MAX, &|| false) else {
         return g;
     };
     g.tried += l.tried;
@@ -339,13 +347,19 @@ fn with_corner(p: &Project, o: &Options, mut g: Generated) -> Generated {
             .filter(|i| i.code == Code::BriefUnmet)
             .count()
     };
-    let worse = wishes(&c) > wishes(first) || c.score < first.score - w.search.distinct_drop;
-    if worse {
+    let far = shape == Shape::Corner && c.score < first.score - w.search.distinct_drop;
+    if wishes(&c) > wishes(first) || far {
         return g;
     }
+    // The outside walls; the parapets of the terraces are none.
     let walls = |c: &Candidate| -> f64 {
-        let of = c.arch.walls.iter().filter(|w| w.external);
-        of.filter_map(sikkatu_verify::layout::wall_line)
+        let mut of = p.clone();
+        of.arch.spaces.clone_from(&c.arch.spaces);
+        let parapet = |w| sikkatu_model::terrace::parapet_of(&of, w).is_some();
+        let walls = c.arch.walls.iter();
+        walls
+            .filter(|w| w.external && !parapet(w))
+            .filter_map(sikkatu_verify::layout::wall_line)
             .map(|l| l.len() as f64)
             .sum()
     };
@@ -386,6 +400,7 @@ fn tries(p: &Project, more: u64) -> Vec<Try> {
         &[true]
     };
     let shapes: &[Shape] = match said_shape(p) {
+        FootprintShape::U => &[Shape::Wings],
         FootprintShape::L => &[Shape::Corner],
         FootprintShape::Rect => &[Shape::Usual, Shape::Long],
         FootprintShape::Any => &[Shape::Usual, Shape::Corner, Shape::Long],
@@ -400,8 +415,8 @@ fn tries(p: &Project, more: u64) -> Vec<Try> {
                 (_, true) => more.min(1),
                 _ => more,
             };
-            // The rooms of an L are cut without openings over them.
-            if shape == Shape::Corner && light && lights.len() > 1 {
+            // The rooms of an L and of a U are cut without openings over them.
+            if matches!(shape, Shape::Corner | Shape::Wings) && light && lights.len() > 1 {
                 continue;
             }
             out.extend((0..=more).map(|seed| Try { seed, light, shape }));
@@ -531,6 +546,9 @@ struct Job {
     parts: bool,
     prog: Program,
     floor_m2: f64,
+    /// The floor of the upper storey: less than that of the lower one in a U, whose bar it is
+    /// (PR 5.7).
+    upper_m2: f64,
     /// The house may miss the area of the brief: its rooms take no more even at their
     /// largest areas, or no less at their least ones (PR 3.15).
     short: bool,
@@ -557,12 +575,18 @@ fn job(
         // The openings come last among the rooms: no index of a room moves.
         prog.rooms.retain(|r| r.void_of.is_none());
     }
+    if shape == Shape::Wings {
+        prog = prog.with_wings(p, w);
+    }
     // Rooms the brief binds on different storeys can share no wall: said before any
     // search (PR 3.15).
     if let Some(n) = apart(&prog) {
         return Err(Failure::NoCandidate(Box::new(n)));
     }
     let k = w.search.k;
+    if shape == Shape::Wings {
+        return Ok(wings_job(p, w, prog));
+    }
     // A house the brief names larger than its rooms: the rooms that may grow do, storey
     // by storey, until their targets fill the floor (`area_fill`, PR 3.15). An opening
     // over a room two storeys high takes floor of its storey but not area of the house:
@@ -659,9 +683,89 @@ fn job(
         parts,
         prog,
         floor_m2,
+        upper_m2: floor_m2,
         short,
         over,
     })
+}
+
+/// The floors of the two storeys of a U (PR 5.7), and its rooms grown to fill them: together the
+/// area the brief names, else what the rooms want, shared by the wishes of the rooms of each
+/// storey, the lower one larger by the least wings at least.
+fn wings_job(p: &Project, w: &Weights, mut prog: Program) -> Job {
+    let k = w.search.k;
+    let rules = plan_rules();
+    let [bar, least] = wings::least_m2(w);
+    let sum = |prog: &Program, l: usize, f: &dyn Fn(&zoning::Room) -> f64| -> f64 {
+        prog.on_level(l).iter().map(|&i| f(&prog.rooms[i])).sum()
+    };
+    let (n0, n1) = (sum(&prog, 0, &|r| r.target), sum(&prog, 1, &|r| r.target));
+    // Past the inner faces of the outside walls: the bar about twice as long as it is deep, the
+    // wings as deep as they are wide.
+    let half = prog.half[0] as f64 / 1000.0;
+    let bar_axes = |inner: f64| {
+        let side = (inner / 2.0).sqrt();
+        (2.0 * side + 2.0 * half) * (side + 2.0 * half)
+    };
+    let wings_axes = |inner: f64| {
+        let side = (inner / 2.0).sqrt();
+        2.0 * (side + 2.0 * half) * (side + half)
+    };
+    let least_in = least * 0.88;
+    let bar_in = bar * 0.9;
+    let named = p.brief.total_area_m2.as_ref().map(|t| t.value.0);
+    let want = named.unwrap_or((n0 + n1) * k);
+    let all = want.max(2.0 * bar_in + least_in);
+    let most = all / (2.0 + 0.3);
+    let up = (n1 / (n0 + n1) * all)
+        .max(all / (2.0 + w.wings.most))
+        .max(bar_in)
+        .min((all - least_in) / 2.0)
+        .min(most.max(bar_in));
+    let floors = [all - up, up];
+    for (l, floor) in floors.iter().enumerate() {
+        let on = prog.on_level(l);
+        let rooms: Vec<(sikkatu_model::RoomKind, f64, bool)> = on
+            .iter()
+            .map(|&i| {
+                let r = &prog.rooms[i];
+                (r.kind, r.target, r.grow && !r.open)
+            })
+            .collect();
+        let f = rules.area_fill.factors(&rooms, floor / k);
+        for (&i, f) in on.iter().zip(f) {
+            let r = &mut prog.rooms[i];
+            r.target *= f;
+            r.max *= f;
+        }
+    }
+    let band = |l: usize, want: f64| {
+        let (lo, hi) = (sum(&prog, l, &|r| r.min), sum(&prog, l, &|r| r.max));
+        let (lo, hi) = (lo * k * 1.05, hi * k * 0.95);
+        if lo <= hi {
+            want.max(lo).min(hi)
+        } else {
+            lo
+        }
+    };
+    let upper = band(1, bar_axes(up)).max(bar);
+    let lower = band(0, bar_axes(up) + wings_axes(floors[0] - up)).max(upper + least);
+    let (short, over) = (
+        named.is_some_and(|t| upper + lower < 0.98 * t),
+        named.is_some_and(|t| all > t),
+    );
+    let share = rules.hall.corridor_share;
+    for r in prog.rooms.iter_mut().filter(|r| r.corridor) {
+        r.max = r.max.max(share * lower * 1.45);
+    }
+    Job {
+        parts: true,
+        prog,
+        floor_m2: lower,
+        upper_m2: upper,
+        short,
+        over,
+    }
 }
 
 /// What the searches of a [`Job`] found.
@@ -710,13 +814,22 @@ fn look_for(
     };
     // An L does not grow past the area the brief names: a rectangle is the better house then
     // (PR 5.7).
-    let corner: Vec<(f64, u64)> = w.parts.grow.iter().map(|&g| (g, 0)).collect();
-    let tries = if shape == Shape::Corner {
-        &corner
-    } else {
-        tries
+    let grow = match shape {
+        Shape::Wings => &w.wings.grow,
+        _ => &w.parts.grow,
+    };
+    let corner: Vec<(f64, u64)> = grow.iter().map(|&g| (g, 0)).collect();
+    let tries = match shape {
+        Shape::Corner | Shape::Wings => &corner,
+        _ => tries,
     };
     for &(grow, more) in tries {
+        // The floors of a U grow past what its area may only while nothing else holds.
+        let near = |r: &Raw| r.errors.is_empty() && !far_off(r);
+        let past = grow > 1.0 + sikkatu_verify::brief::area_share();
+        if shape == Shape::Wings && past && out.raws.iter().any(near) {
+            break;
+        }
         let a = Attempt {
             p,
             job: j,
@@ -727,7 +840,7 @@ fn look_for(
             seed: o.seed.wrapping_add(more),
             shape,
         };
-        let f = a.run(j.floor_m2 * grow);
+        let f = a.run(grow);
         out.states += f.states;
         out.outlines |= f.outlines;
         out.raws.extend(f.raws);
@@ -758,6 +871,28 @@ fn look_for(
     out
 }
 
+/// The refusal of a house that has no place on its plot, or no outline at all: `why`, after so
+/// many states.
+fn no_place(why: String, states: u64) -> Failure {
+    let key = "plan-outside-buildable";
+    let relax = plan_texts().relax.get(key).cloned();
+    Failure::NoCandidate(Box::new(NoCandidate {
+        tried: 0,
+        violations: BTreeMap::from([(key.to_string(), 1)]),
+        rooms: BTreeMap::new(),
+        relax: vec![relax.unwrap_or_default()],
+        ways: Vec::new(),
+        issue: Issue::new(
+            Code::PlanNoCandidate,
+            Vec::new(),
+            &[("detail", why.clone())],
+        ),
+        why,
+        told: String::new(),
+        states,
+    }))
+}
+
 fn generate_once(
     p: &Project,
     o: &Options,
@@ -766,10 +901,15 @@ fn generate_once(
     limit: u64,
     stop: &(dyn Fn() -> bool + Sync),
 ) -> Result<Generated, Failure> {
+    // The terraces of a U lie on wings of one storey, and one goes out to them from the next.
+    if shape == Shape::Wings && p.brief.levels_count.as_ref().is_none_or(|l| l.value != 2) {
+        return Err(no_place(plan_texts().wings.storeys.clone(), 0));
+    }
     let mut w = Weights::for_seed(o.seed);
     if let Some(b) = o.budget {
         w.search.budget = b;
         w.parts.budget = w.parts.budget.min(b);
+        w.wings.budget = w.wings.budget.min(4 * b);
     }
     if let Some(b) = o.beam {
         w.search.beam = b;
@@ -783,7 +923,7 @@ fn generate_once(
     // plans of both are taken (PR 5.7).
     let lit = second_light && has_second_light(p);
     let ways: &[bool] = match shape {
-        Shape::Corner => &[true],
+        Shape::Corner | Shape::Wings => &[true],
         _ if lit => &[false],
         _ => &[true, false],
     };
@@ -827,27 +967,12 @@ fn generate_once(
         }
     }
     if !any_outline {
-        let issue = Issue::new(
-            Code::PlanNoCandidate,
-            Vec::new(),
-            &[("detail", t.no_footprint.clone())],
-        );
-        let relax = vec![t
-            .relax
-            .get("plan-outside-buildable")
-            .cloned()
-            .unwrap_or_default()];
-        return Err(Failure::NoCandidate(Box::new(NoCandidate {
-            tried: 0,
-            violations: BTreeMap::from([("plan-outside-buildable".to_string(), 1)]),
-            rooms: BTreeMap::new(),
-            relax,
-            ways: Vec::new(),
-            issue,
-            why: t.no_footprint.clone(),
-            told: String::new(),
-            states: used,
-        })));
+        // A U has a least size of its own, more than its rooms alone would take.
+        let why = match shape {
+            Shape::Wings => &t.wings.least,
+            _ => &t.no_footprint,
+        };
+        return Err(no_place(why.clone(), used));
     }
     let tried = raws.len();
     let mut ok: Vec<Raw> = Vec::new();
@@ -865,6 +990,10 @@ fn generate_once(
     // The piles of columns that crowd each other have no room (PR 5.7).
     if ok.iter().any(|r| !r.crowded) {
         ok.retain(|r| !r.crowded);
+    }
+    // A house far from the area the user names is none he asked for (PR 5.7).
+    if ok.iter().any(|r| !far_off(r)) {
+        ok.retain(|r| !far_off(r));
     }
     // A column stands in a room only when no variant does without one.
     if ok.iter().any(|r| r.cand.frame.in_rooms == 0) {
@@ -1010,6 +1139,16 @@ enum Pass {
 
 impl Pass {
     const ALL: [Pass; 4] = [Pass::OtherForm, Pass::OtherSize, Pass::Moved, Pass::Rest];
+}
+
+/// The area of the house is farther from the one the user names than the checks allow.
+fn far_off(r: &Raw) -> bool {
+    let of = |i: &Issue| {
+        let what = i.data.as_ref().and_then(|d| d.get("requirement"));
+        what.and_then(|v| v.as_str()) == Some("area")
+    };
+    let mut unmet = r.cand.issues.iter().filter(|i| i.code == Code::BriefUnmet);
+    unmet.any(of)
 }
 
 /// The wishes of the user a variant leaves undone.
@@ -1230,6 +1369,7 @@ fn near_of(
     w: &weights::Wet,
     levels: &[Option<Vec<(usize, Rect)>>],
     l: usize,
+    bar: Option<Rect>,
 ) -> search::Near {
     let kinds = |k: Option<usize>| -> Vec<(sikkatu_model::RoomKind, Rect)> {
         let rooms = k.and_then(|k| levels.get(k)).and_then(|v| v.as_ref());
@@ -1241,25 +1381,33 @@ fn near_of(
         let of = v.iter().filter(|(k, _)| f(*k));
         of.map(|(_, r)| *r).collect::<Vec<Rect>>()
     };
-    let risers = |v: &[(sikkatu_model::RoomKind, Rect)]| wet::drains(w, v).risers;
+    // Those of the lower storey of a U stand in its bar.
+    let over = bar.map(|b| [b]);
+    let risers = |v: &[(sikkatu_model::RoomKind, Rect)], over: Option<&[Rect]>| {
+        wet::drains(w, v, over).risers
+    };
+    let lowest = over.as_ref().map(|b| &b[..]).filter(|_| l == 1);
     search::Near {
         over: only(&below, wet::lived_in),
         under: only(&above, wet::heavy),
-        risers: [risers(&below), risers(&above)].concat(),
+        risers: [risers(&below, lowest), risers(&above, None)].concat(),
     }
 }
 
 impl Attempt<'_> {
-    /// The plans in outlines of `floor_m2`, each outline searched by itself, as many at once
-    /// as the device has cores ([`race`]).
-    fn run(&self, floor_m2: f64) -> Found {
+    /// The plans in outlines `grow` times as large as the job wants, each outline searched by
+    /// itself, as many at once as the device has cores ([`race`]).
+    fn run(&self, grow: f64) -> Found {
         let (prog, w) = (&self.job.prog, self.w);
         let hx = prog.half[0];
         let min_side = prog.rooms.iter().map(|r| r.min_w).max().unwrap_or(0) + 2 * hx;
-        let fps = footprints(self.p, floor_m2, min_side, w, self.shape);
+        let floors = [self.job.floor_m2 * grow, self.job.upper_m2 * grow];
+        let fps = footprints(self.p, floors[0], floors[1], min_side, w, self.shape);
         let orders = storey_orders(prog);
         let alike = alike(prog);
-        let budget = if self.job.parts {
+        let budget = if self.shape == Shape::Wings {
+            w.wings.budget
+        } else if self.job.parts {
             w.parts.budget
         } else {
             w.search.budget
@@ -1314,18 +1462,24 @@ impl Attempt<'_> {
                 per_fp / 2
             };
             let mut budget = Budget(first_part);
+            // Of a U the upper storey is over its bar, between the terraces on its wings.
+            let u = fp.notch.and_then(|n| wings::parts_of(&fp.r, &n));
             let ctx = |level: usize, near: search::Near| -> LevelCtx {
+                let (r, notch) = match u {
+                    Some((bar, _)) if level > 0 => (bar, None),
+                    _ => (fp.r, fp.notch),
+                };
                 LevelCtx {
                     prog,
                     level,
-                    fp: fp.r,
-                    notch: fp.notch,
+                    fp: r,
+                    notch,
                     w,
                     rules,
                     entry: self.side,
                     shapes,
                     near,
-                    fair: level_fair(prog, level, fp.r, fp.notch),
+                    fair: level_fair(prog, level, r, notch),
                     seed: self.seed,
                     parts,
                     pinned: None,
@@ -1334,7 +1488,9 @@ impl Attempt<'_> {
                     steps,
                     ways: u32::MAX,
                     alike: alike.to_vec(),
-                    other: None,
+                    others: Vec::new(),
+                    bar: u.map(|u| u.0).filter(|_| level == 0),
+                    terraces: u.map_or(Vec::new(), |u| u.1.to_vec()),
                 }
             };
             let c0 = ctx(0, search::Near::default());
@@ -1345,14 +1501,18 @@ impl Attempt<'_> {
                 starts.extend(c.spine_starts());
                 starts
             };
-            let found = if parts {
+            let found = if parts && u.is_some() && first == 0 {
+                cf.in_wings(&mut budget, w.search.finished)
+            } else if parts {
                 cf.in_parts(&mut budget, w.search.finished)
             } else {
                 cf.search(starts_of(&cf, first), &mut budget, w.search.finished)
             };
             let firsts = by_stair(found, prog.stair_on(first));
             used += first_part - budget.0;
-            let keep = if voids {
+            let keep = if u.is_some() {
+                w.wings.keep
+            } else if voids {
                 2 * w.search.ground_keep
             } else {
                 w.search.ground_keep
@@ -1377,7 +1537,7 @@ impl Attempt<'_> {
                         ok = false;
                         break;
                     };
-                    let near = near_of(prog, &w.wet, &levels, l);
+                    let near = near_of(prog, &w.wet, &levels, l, u.map(|u| u.0));
                     let mut cl = ctx(l, near);
                     cl.pinned = Some((stair, srect));
                     cl.ways = ways;
@@ -1413,7 +1573,9 @@ impl Attempt<'_> {
                     }
                     let mut b = Budget(rest_budget / (n_first - k) as u64);
                     let before = b.0;
-                    let found = if parts {
+                    let found = if parts && u.is_some() && l == 0 {
+                        cl.in_wings(&mut b, w.search.finished_next)
+                    } else if parts {
                         cl.in_parts(&mut b, w.search.finished_next)
                     } else {
                         cl.search(starts_of(&cl, l), &mut b, w.search.finished_next)
@@ -1457,7 +1619,7 @@ impl Attempt<'_> {
                     voids,
                     grown: BTreeMap::new(),
                 };
-                let lay = with_terrace(prog, w, lay);
+                let lay = with_terraces(prog, with_terrace(prog, w, lay));
                 // A second light in every shape that fits it (PR 3.16).
                 for (shape, lay) in light::shapes(prog, &lay) {
                     raws.push(Raw {
@@ -1482,6 +1644,20 @@ fn with_terrace(prog: &Program, w: &Weights, mut lay: Layout) -> Layout {
         lay.levels[0].push((t, strip));
         lay.levels[0].sort_by_key(|(i, _)| *i);
         lay.notch = left;
+    }
+    lay
+}
+
+/// The layout of a U with the terraces on the roofs of its wings beside its upper storey: the
+/// larger one first, as the brief names it first.
+fn with_terraces(prog: &Program, mut lay: Layout) -> Layout {
+    let parts = lay.notch.and_then(|n| wings::parts_of(&lay.fp, &n));
+    if let (Some((_, [a, b])), &[t, u]) = (parts, &prog.wing_terraces[..]) {
+        let (large, small) = if a.area() >= b.area() { (a, b) } else { (b, a) };
+        if let Some(upper) = lay.levels.get_mut(1) {
+            upper.extend([(t, large), (u, small)]);
+            upper.sort_by_key(|(i, _)| *i);
+        }
     }
     lay
 }
@@ -1563,7 +1739,10 @@ fn variant(
     q.arch.stairs = stairs;
     q.arch.openings = placed.openings;
     q.lib.opening_types.extend(placed.types.iter().cloned());
+    // The roof of a U is over its bar; the roofs of its wings are terraces (PR 5.7).
+    let bar = lay.notch.and_then(|n| wings::parts_of(&lay.fp, &n));
     let roofed = match &lay.notch {
+        Some(_) if bar.is_some() => bar.and_then(|(bar, _)| roof::place(&q, &bar)),
         Some(n) => {
             let ring = corner::ring_of(&lay.fp, n);
             let ring = ring.iter().map(|q| sikkatu_model::Xy::new(q.0, q.1));
@@ -1577,6 +1756,7 @@ fn variant(
         q.arch.roofs = vec![r.roof];
         roof_said = r.said;
     }
+    terrace::drain(&mut q);
     q.normalize();
     let (issues, _) = plan_issues(&q);
     let frame = derive_frame(&q.levels, &q.grid, &q.arch);
@@ -1758,6 +1938,64 @@ struct Said<'a> {
     shape: Shape,
 }
 
+/// What is told of the terraces on the roofs of a variant `c`, a U: how large they are and what
+/// rooms have a door to them.
+fn terraces_told(c: &Candidate) -> String {
+    let sky = c.arch.spaces.iter().filter(|s| s.open_sky.is_some());
+    let mut m2: Vec<f64> = sky.map(|s| s.net_area_m2.0).collect();
+    m2.sort_by(|a, b| b.total_cmp(a));
+    let area = |k: usize| {
+        let v = m2.get(k).copied().unwrap_or(0.0);
+        sikkatu_model::input::num((v * 10.0).round() / 10.0)
+    };
+    let mut rooms: Vec<String> = Vec::new();
+    for s in &c.arch.spaces {
+        let door = |o: &&sikkatu_model::Opening| {
+            let w = c.arch.walls.iter().find(|w| w.id == o.host);
+            let l = w.and_then(sikkatu_verify::layout::wall_line);
+            let (Some(w), Some(l)) = (w, l) else {
+                return false;
+            };
+            let on: Vec<&sikkatu_model::Space> = c.arch.spaces.iter().collect();
+            let here: Vec<usize> = (0..on.len()).filter(|&i| on[i].level == w.level).collect();
+            let (lo, hi) = l.span_of(o);
+            let at =
+                |high| sikkatu_verify::layout::room_at(&on, &here, l.along_x, l.pos, lo, hi, high);
+            let sides = [at(false), at(true)];
+            let is = |f: &dyn Fn(&sikkatu_model::Space) -> bool| {
+                sides.iter().flatten().any(|&i| f(on[i]))
+            };
+            is(&|x| x.id == s.id) && is(&|x| x.open_sky.is_some())
+        };
+        let doors = c
+            .arch
+            .openings
+            .iter()
+            .filter(|o| o.kind == OpeningKind::Door);
+        if s.open_sky.is_none() && doors.clone().any(|o| door(&o)) {
+            rooms.push(s.name.clone());
+        }
+    }
+    // Rooms of one name once, with how many they are.
+    let mut told: Vec<(String, usize)> = Vec::new();
+    for r in rooms {
+        match told.iter_mut().find(|t| t.0 == r) {
+            Some(t) => t.1 += 1,
+            None => told.push((r, 1)),
+        }
+    }
+    let one = |(name, n): &(String, usize)| match n {
+        1 => name.clone(),
+        _ => format!("{name} \u{d7} {n}"),
+    };
+    let rooms: Vec<String> = told.iter().map(one).collect();
+    let rooms = rooms.join(sikkatu_model::lang::list_sep());
+    fill(
+        &plan_texts().wings.terraces,
+        &[("a", area(0)), ("b", area(1)), ("rooms", rooms)],
+    )
+}
+
 fn explain(c: &Candidate, said: &Said) -> String {
     let (prog, w) = (said.prog, said.w);
     let t = plan_texts();
@@ -1799,7 +2037,16 @@ fn explain(c: &Candidate, said: &Said) -> String {
             ("worst", worst),
         ],
     );
-    if let Some((yard, left)) = said.yard {
+    let wings = said.yard.and_then(|y| wings::parts_of(&whole, &y.0));
+    if let (Some((yard, _)), Some(_)) = (said.yard, wings) {
+        let to = sikkatu_verify::plan::compass(corner::way_out(&whole, &yard), said.north);
+        let to = t.corner.looks.get(to).cloned().unwrap_or_default();
+        let vars = [("w", m(yard.width())), ("d", m(yard.height())), ("to", to)];
+        text.push(' ');
+        text.push_str(&fill(&t.wings.yard, &vars));
+        text.push(' ');
+        text.push_str(&terraces_told(c));
+    } else if let Some((yard, left)) = said.yard {
         let to = sikkatu_verify::plan::compass(corner::way_out(&whole, &yard), said.north);
         let to = t.corner.looks.get(to).cloned().unwrap_or_default();
         let vars = [("w", m(yard.width())), ("d", m(yard.height())), ("to", to)];

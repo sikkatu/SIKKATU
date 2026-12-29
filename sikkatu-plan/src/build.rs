@@ -10,7 +10,8 @@
 //! and none between the room of a stair and a room one passes through (a hall, a
 //! corridor, a living or dining room): the stair opens into it. An outside wall runs
 //! counterclockwise seen from above, so its first layer, on the right of its axis, is
-//! the outer one (`offset_mm` of openings counts from its `a`). The net area of a room
+//! the outer one (`offset_mm` of openings counts from its `a`). The open sides of a terrace on the
+//! roof of the storey below have a parapet, an outside wall of concrete (PR 5.7). The net area of a room
 //! is its rectangle less the strips of the walls around it, counted in cells: the rooms
 //! of a storey and its walls add up to its outline to the mm². The grid is every line
 //! of a wall, of an open room and of the outline.
@@ -289,6 +290,8 @@ pub fn rect_contour(r: &Rect) -> Vec<Xy> {
 pub struct Between<'a> {
     /// A terrace or a carport: no outside walls.
     pub open: &'a dyn Fn(usize) -> bool,
+    /// A terrace on a roof: a parapet where nothing is beside it.
+    pub sky: &'a dyn Fn(usize) -> bool,
     /// Two rooms with no wall between them (a stair and a room one passes through).
     pub merged: &'a dyn Fn(usize, usize) -> bool,
 }
@@ -328,8 +331,8 @@ pub(crate) fn segments_of(level: usize, rooms: &[(usize, Vec<Edge>)], by: &Betwe
                             (false, true) => Some((true, false)),
                             (true, false) => Some((true, true)),
                         },
-                        (Some(a), None) => (!open(a)).then_some((true, false)),
-                        (None, Some(a)) => (!open(a)).then_some((true, true)),
+                        (Some(a), None) => (!open(a) || (by.sky)(a)).then_some((true, false)),
+                        (None, Some(a)) => (!open(a) || (by.sky)(a)).then_some((true, true)),
                         (None, None) => None,
                     };
                     if let Some((external, inside_high)) = kind {
@@ -383,6 +386,7 @@ pub fn level_nets(prog: &Program, level: usize, rooms: &[(usize, Rect)]) -> Vec<
         rooms,
         &Between {
             open: &open,
+            sky: &|_| false,
             merged: &merged,
         },
     );
@@ -458,6 +462,8 @@ pub struct RoomIn {
     /// The opening in the floor over a room two storeys high: walls go round it as round
     /// a room, the model gets no room for it (PR 3.15).
     pub void: bool,
+    /// A terrace on the roof of the storey below, with nothing over it (PR 5.7).
+    pub sky: bool,
 }
 
 /// The blocks of `lay` for the project `p` and its rooms `prog`.
@@ -478,6 +484,7 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout) -> Built {
                     None => rect_contour(&r),
                 },
                 void: false,
+                sky: room.sky,
             });
             index.push(i);
         }
@@ -492,6 +499,7 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout) -> Built {
             level: l,
             contour: contour.clone(),
             void: true,
+            sky: false,
         });
         index.push(i);
     }
@@ -540,12 +548,35 @@ pub fn build_rooms(
     let half = made.inside_mm();
     let (wtp0, mat0) = (next(p, "wtp"), next(p, "mat"));
     let (ext_id, int_id) = (WtpId::new(wtp0), WtpId::new(wtp0 + 1));
-    let (materials, wall_types) = sikkatu_model::walls::types(p, &made, mat0, wtp0);
+    let (mut materials, mut wall_types) = sikkatu_model::walls::types(p, &made, mat0, wtp0);
     let open = |i: usize| rooms[i].open;
+    let sky = |i: usize| rooms[i].sky;
     let by = Between {
         open: &open,
+        sky: &sky,
         merged,
     };
+    // The parapets of terraces on roofs are of the concrete of the frame (PR 5.7).
+    let guard_id = WtpId::new(wtp0 + 2);
+    if rooms.iter().any(|r| r.sky) {
+        let id = sikkatu_model::MatId::new(mat0 + materials.len() as u64);
+        let concrete = sikkatu_struct::frame_concrete(p, id);
+        if let Some(outer) = wall_types.first().cloned() {
+            let of = concrete.id.clone();
+            let ty = sikkatu_model::walls::parapet(&outer, guard_id.clone(), of, None);
+            wall_types.push(ty);
+        }
+        materials.push(concrete);
+    }
+    // Of an outside wall round a terrace on a roof, and how far such a parapet comes in.
+    let parapet = |s: &Seg| {
+        let alone = match s.sides {
+            (Some(a), None) | (None, Some(a)) => Some(a),
+            _ => None,
+        };
+        s.external && alone.is_some_and(sky)
+    };
+    let guard_in = wall_types.get(2).map_or(0.0, |t| t.faces()[0]).ceil() as i64;
     let mut segs: Vec<Seg> = Vec::new();
     for l in 0..n {
         let on: Vec<(usize, Vec<Edge>)> = (0..rooms.len())
@@ -589,12 +620,16 @@ pub fn build_rooms(
                 level: levels[s.level].id.clone(),
                 a,
                 b,
-                wall_type: if s.external {
+                wall_type: if parapet(s) {
+                    guard_id.clone()
+                } else if s.external {
                     ext_id.clone()
                 } else {
                     int_id.clone()
                 },
-                height_mm: if guard(s) {
+                height_mm: if parapet(s) {
+                    Mm(sikkatu_model::terrace::parapet_top_mm())
+                } else if guard(s) {
                     Mm(rules.gallery_guard_mm)
                 } else {
                     levels[s.level].height_mm
@@ -671,7 +706,10 @@ pub fn build_rooms(
         let strips: Vec<Poly> = segs
             .iter()
             .filter(|s| s.level == l)
-            .map(|s| s.strip(half, made.out_mm()))
+            .map(|s| match parapet(s) {
+                true => s.strip([guard_in; 2], made.out_mm()),
+                false => s.strip(half, made.out_mm()),
+            })
             .collect();
         let on: Vec<usize> = (0..rooms.len())
             .filter(|&i| rooms[i].level == l && !rooms[i].void)
@@ -717,6 +755,7 @@ pub fn build_rooms(
                 contour: room.contour.clone(),
                 net_area_m2: Real(net as f64 / 1e6),
                 open_sides,
+                open_sky: room.sky.then(|| crate::terrace::sky(p)),
                 origin: None,
             });
         }
@@ -757,6 +796,7 @@ mod tests {
             &rooms,
             &Between {
                 open: &open,
+                sky: &|_| false,
                 merged: &merged,
             },
         );

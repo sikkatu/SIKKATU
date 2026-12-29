@@ -16,7 +16,8 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::{
-    AdjacencyRule, Facade, FootprintShape, RoofWishKind, RoomKind, Side, WindowOperation, YardWish,
+    AdjacencyRule, Facade, FootprintShape, Paving, RoofWishKind, RoomKind, Side, WindowOperation,
+    YardWish,
 };
 
 /// The words a statement rests on: always the user's.
@@ -82,7 +83,7 @@ pub struct FootprintSaid {
     pub max_side_m: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<FootprintShape>,
-    /// Where the yard of an L looks (PR 5.7).
+    /// Where the yard of an L or of a U looks (PR 5.7).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yard: Option<YardWish>,
 }
@@ -147,6 +148,13 @@ pub enum RoofPart {
     LongEaves,
     /// The highest the top of the roof may be, metres above the floor of the first storey.
     TopM,
+    /// What one walks on over the terraces on the wings of a U: tiles on supports or on mortar,
+    /// boards, concrete, polyurethane.
+    TerraceTilesOnSupports,
+    TerraceTilesOnMortar,
+    TerraceDecking,
+    TerraceConcrete,
+    TerracePolyurethane,
 }
 
 impl RoofPart {
@@ -167,6 +175,34 @@ impl RoofPart {
             RoofPart::ShortEaves => "short_eaves",
             RoofPart::LongEaves => "long_eaves",
             RoofPart::TopM => "top_m",
+            RoofPart::TerraceTilesOnSupports => "terrace_tiles_on_supports",
+            RoofPart::TerraceTilesOnMortar => "terrace_tiles_on_mortar",
+            RoofPart::TerraceDecking => "terrace_decking",
+            RoofPart::TerraceConcrete => "terrace_concrete",
+            RoofPart::TerracePolyurethane => "terrace_polyurethane",
+        }
+    }
+
+    /// The paving of the terraces it names.
+    pub fn paving(self) -> Option<Paving> {
+        Some(match self {
+            RoofPart::TerraceTilesOnSupports => Paving::Pedestals,
+            RoofPart::TerraceTilesOnMortar => Paving::Mortar,
+            RoofPart::TerraceDecking => Paving::Decking,
+            RoofPart::TerraceConcrete => Paving::Concrete,
+            RoofPart::TerracePolyurethane => Paving::Polyurethane,
+            _ => return None,
+        })
+    }
+
+    /// The part that names the paving `p`.
+    pub fn of_paving(p: Paving) -> RoofPart {
+        match p {
+            Paving::Pedestals => RoofPart::TerraceTilesOnSupports,
+            Paving::Mortar => RoofPart::TerraceTilesOnMortar,
+            Paving::Decking => RoofPart::TerraceDecking,
+            Paving::Concrete => RoofPart::TerraceConcrete,
+            Paving::Polyurethane => RoofPart::TerracePolyurethane,
         }
     }
 }

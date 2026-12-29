@@ -270,6 +270,8 @@ proptest! {
         built.raise(&mut walls);
         let slopes = slopes_of(&built.roof);
         prop_assert_eq!(slopes.len(), built.roof.planes.len());
+        // Asked by another way they are what the roof says.
+        prop_assert_eq!(sikkatu_verify::slopes::wrong(&built.roof), vec![]);
         for (s, plane) in slopes.iter().zip(&built.roof.planes) {
             for q in &plane.points {
                 let off = s.z(q.0 .0 as f64, q.1 .0 as f64) - q.2 .0 as f64;
@@ -353,6 +355,16 @@ proptest! {
         prop_assert_eq!(built.roof.kind, kind);
         let slopes = slopes_of(&built.roof);
         prop_assert_eq!(slopes.len(), built.roof.planes.len());
+        // Asked by another way they are what the roof says.
+        prop_assert_eq!(sikkatu_verify::slopes::wrong(&built.roof), vec![]);
+        // And one of them 40 mm higher than the others is found.
+        if built.roof.planes.len() > 1 {
+            let mut off = built.roof.clone();
+            for q in &mut off.planes[0].points {
+                q.2 = Mm(q.2 .0 + 40);
+            }
+            prop_assert!(!sikkatu_verify::slopes::wrong(&off).is_empty());
+        }
         // From above: one piece, once, with no edge inside that two slopes do not share.
         let flat = |f: &sikkatu_model::RoofPlane| {
             Poly::new(f.points.iter().map(|q| Pt::new(q.0 .0, q.1 .0)).collect())

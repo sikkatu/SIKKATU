@@ -7,6 +7,12 @@
   "roof_bare": "{area} m² of the top storey are not under the roof",
   "roof_over_boundary": "{area} m² of the roof go over the boundary of the plot",
   "roof_low": "at the point ({x}, {y}) the underside of the roof is at level {z} mm, below the top of the walls at {top} mm",
+  "roof_twice": "{area} m² of the roof lie under two slopes at once",
+  "roof_hole": "a hole of {area} m² between the slopes",
+  "roof_step": "at the point ({x}, {y}) two slopes do not meet: {one} and {other} mm",
+  "roof_angle": "slope {n} is at {have}°, and the roof says {want}°",
+  "roof_height": "at the point ({x}, {y}) the underside of the roof is at level {z} mm, and the eaves and the slope make it {want} mm",
+  "roof_water": "at the point ({x}, {y}) no water runs off the roof",
   "overlap": "{area} m²",
   "gap_hole": "{area} m² on storey {level}",
   "gap_pieces": "storey {level} fell into {n} pieces",
@@ -106,6 +112,20 @@
       "NW": "north-west"
     }
   },
+  "wings": {
+    "yard": "A U-shaped house: the middle part has two storeys, the wings have one; the {w} × {d} m yard between them is open to the {to}.",
+    "terraces": "The roofs of the wings are terraces of {a} and {b} m² with a parapet 1.2 m high; the doors to them: {rooms}.",
+    "least": "the plot within its setbacks has no place for a U-shaped house: each wing needs at least one room, and the middle part is no shorter than the two wings with the yard between them",
+    "storeys": "a U-shaped house has two storeys: the terraces lie on the roofs of its one-storey wings, and one goes out to them from the upper floor",
+    "unsound": {
+      "drains": "the water has {have} gullies or spouts, at least {least} are needed",
+      "overflow": "no overflow goes through the parapet: when leaves stop the drains, the water rises to the top of it",
+      "astray": "gullies, spouts and overflows out of place: {n}; a gully stands inside the terrace, no nearer than {mm} mm to the parapet and the walls, a spout and an overflow go through the parapet",
+      "before": "spouts and overflows over a door or a window: {n}",
+      "low": "the room under the slab of the terrace is {have} mm high, at least {least} mm are needed",
+      "eaves": "the eaves of the roof beside it cover the middle of the terrace"
+    }
+  },
   "pipes": {
     "far": "Waste pipes: risers — {n}; the farthest from a riser is “{name}”, {m} m.",
     "close": "Waste pipes: risers — {n}; every wet room stands right at a riser.",
@@ -202,6 +222,7 @@
     "any_storey": "“{name}” on any storey",
     "footprint": "without your limit on the footprint",
     "rectangle": "a rectangular house instead of an L-shaped one",
+    "rectangle_u": "a rectangular house instead of a U-shaped one",
     "sides": {
       "N": "on the north",
       "E": "on the east",

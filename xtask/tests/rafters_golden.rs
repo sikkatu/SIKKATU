@@ -10,7 +10,8 @@ use xtask::rafters::{differing, framed, run, MATERIALS};
 #[test]
 fn the_rafters_of_the_sample_match() {
     let root = xtask::workspace_root();
-    assert_eq!(differing(&root), Ok(Vec::new()));
+    // Two of the sample, then two houses with terraces, one of them with its frame.
+    assert_eq!(differing(&root), Ok((Vec::new(), 5)));
     assert_eq!(run(&["--force".to_string()]), 2);
     assert_eq!(run(&[]), 0);
 }

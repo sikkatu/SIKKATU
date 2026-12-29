@@ -265,11 +265,12 @@ fn feasible_briefs_give_variants_the_check_passes() {
     }
 }
 
-/// A house of one storey large enough for a yard comes as an L too (PR 5.7), the last of
-/// three, when the brief leaves its shape open; a rectangle or an L alone when the brief
-/// names it, none for a small house, for one of two storeys and for fewer variants.
+/// A house large enough for a yard comes with one too (PR 5.7), the last of three, when the brief
+/// leaves its shape open: of one storey as an L, of two as a U whose wings are terraces; a
+/// rectangle or that shape alone when the brief names it, none for a small house and for fewer
+/// variants.
 #[test]
-fn a_large_one_storey_house_comes_as_an_l_too() {
+fn a_large_house_comes_with_a_yard_too() {
     let house = |area: f64, storeys: u8, shape: Option<FootprintShape>| {
         let mut p = project("b01");
         let of = |(x, y): (i64, i64)| Xy::new(x * 1000, y * 1000);
@@ -324,7 +325,27 @@ fn a_large_one_storey_house_comes_as_an_l_too() {
         [true, true, true]
     );
     assert_eq!(ls(&house(100.0, 1, None), 3), [false, false, false]);
-    assert_eq!(ls(&house(200.0, 2, None), 3), [false, false, false]);
+    assert_eq!(ls(&house(150.0, 2, None), 3), [false, false, false]);
+    let two = house(200.0, 2, None);
+    assert_eq!(ls(&two, 3), [false, false, true]);
+    assert_eq!(ls(&two, 2), [false, false]);
+    let skies = |p: &Project| -> Vec<usize> {
+        let of = |c: &Candidate| {
+            let over = |s: &&sikkatu_model::Space| s.open_sky.is_some();
+            applied(p, c).arch.spaces.iter().filter(over).count()
+        };
+        of_all(p).iter().map(of).collect()
+    };
+    fn of_all(p: &Project) -> Vec<Candidate> {
+        generate(p, &Options::default()).unwrap().candidates
+    }
+    assert_eq!(skies(&two), [0, 0, 2]);
+    let named = skies(&house(200.0, 2, Some(FootprintShape::U)));
+    assert!(
+        !named.is_empty() && named.iter().all(|n| *n == 2),
+        "{named:?}"
+    );
+    assert_eq!(skies(&house(200.0, 2, Some(FootprintShape::Rect))), [0; 3]);
 }
 
 #[test]

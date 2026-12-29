@@ -1,0 +1,137 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "двухэтажный дом"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "вход с юга"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 30,
+          "depth_m": 32
+        },
+        "source": {
+          "kind": "user",
+          "quote": "участок 30 на 32 метра"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 240,
+        "source": {
+          "kind": "user",
+          "quote": "примерно 240 м²"
+        }
+      }
+    ],
+    "footprint": [
+      {
+        "value": {
+          "shape": "U"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "дом буквой П"
+        }
+      }
+    ],
+    "roof": [
+      {
+        "value": {
+          "type": "hip"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "два этажа под вальмовой крышей"
+        }
+      },
+      {
+        "value": {
+          "type": "any",
+          "more": [
+            {
+              "what": "terrace_tiles_on_supports"
+            }
+          ]
+        },
+        "source": {
+          "kind": "user",
+          "quote": "покрытие там — плитка на регулируемых опорах"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "гостиная"
+        }
+      },
+      {
+        "kind": "dining",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "столовая"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кухня"
+        }
+      },
+      {
+        "kind": "office",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кабинет"
+        }
+      },
+      {
+        "kind": "utility",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "постирочная"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 4,
+        "source": {
+          "kind": "user",
+          "quote": "четыре спальни"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "три санузла"
+        }
+      }
+    ]
+  }
+]

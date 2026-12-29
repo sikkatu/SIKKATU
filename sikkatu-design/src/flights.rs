@@ -228,6 +228,11 @@ fn evenly(long: f64, step: f64) -> Vec<f64> {
     (0..=gaps as u32).map(of).collect()
 }
 
+/// How much deeper than they need the bars of a flight may lie where a bar of a beam crosses the way
+/// of all of them, mm: those of the bottom, which carry the stair, no more than a bar in a thin part
+/// may be off its place; those of the top may go under a bar of the floor.
+pub const DEEPER: [u32; 2] = [5, 20];
+
 /// How the bars of a strip give way to those of the floors, mm: how much more concrete than they
 /// need those along the bottom of its flights and along their top have over them, and how much
 /// lower than they could those of the bottom end in the floor above.
@@ -467,11 +472,9 @@ pub fn lay(yard: &mut Yard, p: &Project, s: &Stair, b: &Bars, floors: &Floors, b
             };
             [&d.bottom, &d.top][k].iter().map(one).collect()
         };
-        // Where a bar of a beam crosses the way of all of them, they lie a little deeper: those of
-        // the bottom, which carry the stair, no more than a bar in a thin part may be off its
-        // place; those of the top may go under a bar of the floor. Where one of the beam is right
-        // before the tips of those of the bottom, they end under it.
-        const DEEPER: [u32; 2] = [5, 20];
+        // Where a bar of a beam crosses the way of all of them, they lie a little deeper
+        // ([`DEEPER`]). Where one of the beam is right before the tips of those of the bottom, they
+        // end under it.
         const LOWER: [f64; 4] = [0.0, 20.0, 40.0, 60.0];
         let mut aside = Aside::default();
         for k in [0, 1] {

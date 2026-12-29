@@ -205,15 +205,25 @@ fn rect(a: sikkatu_model::Xy, b: sikkatu_model::Xy) -> Poly {
     sikkatu_geom::ortho::Rect::new(a.0 .0, a.1 .0, b.0 .0, b.1 .0).poly()
 }
 
-/// The beams whose top is at the height `top`, each with half of its width.
+/// The beams whose top is at the height `top`, each with half of its width; round the slab of a
+/// terrace on a roof also those it ends in the side of, where the floor steps down (PR 5.7).
 fn beams(p: &Project, top: i64) -> Vec<(Axis, f64)> {
     let at = |n: &Node| {
         let of = |id| p.grid.iter().find(|g| &g.id == id).map(|g| g.pos_mm.0);
         Some(Pt::new(of(&n.x)?, of(&n.y)?))
     };
+    let steps = p.structure.slabs.iter().any(|s| {
+        let level = p.levels.iter().find(|l| l.id == s.level);
+        s.drop_mm.0 > 0 && level.is_some_and(|l| s.top(l).0 == top)
+    });
     let all = p.structure.beams.iter().filter(|b| {
         let level = p.levels.iter().find(|l| l.id == b.level);
-        level.is_some_and(|l| b.top(l).0 == top)
+        let Some(at) = level.map(|l| b.top(l).0) else {
+            return false;
+        };
+        let deep = p.lib.sections.iter().find(|s| s.id == b.section);
+        let step = steps && at > top && deep.is_some_and(|s| at - s.h_mm.0 < top);
+        at == top || step
     });
     let of = |b: &sikkatu_model::Beam| {
         let size = p.lib.sections.iter().find(|s| s.id == b.section)?;

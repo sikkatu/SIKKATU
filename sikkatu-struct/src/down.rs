@@ -225,6 +225,12 @@ fn post_at(f: &Frame, q: (i64, i64), top: i64, h: i64) -> Option<usize> {
         .position(|c| c.at == q && c.bottom < top && top - h <= c.top)
 }
 
+/// Whether the beam `o` may hold an end of `b`: of the same height, or one at a floor in whose side
+/// a lower one ends, under the slab of a terrace on a roof (PR 5.7).
+fn level(b: &Bar, o: &Bar) -> bool {
+    o.grade == b.grade && ((o.top - b.top).abs() <= FOOT_MM || b.low && b.meets(o))
+}
+
 /// The beam `i` hangs with its end `q`: a column holds its other end, and a beam no shorter
 /// goes on beyond that column.
 fn hangs(f: &Frame, i: usize, q: (i64, i64)) -> bool {
@@ -254,8 +260,8 @@ fn runs(f: &Frame) -> Vec<Run> {
         let q = b.seg.at(b.seg.hi);
         let held = post_at(f, q, b.top, b.h).is_some()
             || f.bars.iter().enumerate().any(|(j, o)| {
-                let level = o.grade == b.grade && (o.top - b.top).abs() <= FOOT_MM;
-                let across = level && o.seg.along_x != b.seg.along_x && o.seg.hit(q).is_some();
+                let across = level(b, o);
+                let across = across && o.seg.along_x != b.seg.along_x && o.seg.hit(q).is_some();
                 across && (o.seg.passes(q) || hangs(f, j, q))
             });
         let mut on =
@@ -645,14 +651,22 @@ impl<'a> Down<'a> {
 
     /// The runs of the storey of `r` across it that have the point `q`.
     fn across(&self, r: usize, q: (i64, i64)) -> impl Iterator<Item = usize> + '_ {
-        let b = &self.runs[r];
-        let (along_x, top, grade) = (b.seg.along_x, b.top, b.grade);
+        let along_x = self.runs[r].seg.along_x;
+        // The bar of a run at the point, or any of it: they are of one height.
+        let bar = move |o: &Run| {
+            let at = o
+                .parts
+                .iter()
+                .find(|i| self.f.bars[**i].seg.hit(q).is_some());
+            &self.f.bars[*at.unwrap_or(&o.parts[0])]
+        };
+        let own = bar(&self.runs[r]);
         self.runs
             .iter()
             .enumerate()
             .filter(move |(_, o)| {
-                let level = o.grade == grade && (o.top - top).abs() <= FOOT_MM;
-                level && o.seg.along_x != along_x && o.seg.hit(q).is_some()
+                let across = o.seg.along_x != along_x && o.seg.hit(q).is_some();
+                across && level(own, bar(o))
             })
             .map(|(j, _)| j)
     }
@@ -1009,6 +1023,7 @@ fn spans(posts: &[Post], raft: &Plate) -> Vec<Bar> {
                     h: raft.t,
                     kn_mm3: 0.0,
                     grade: false,
+                    low: false,
                     flank: None,
                 });
             }
@@ -1067,6 +1082,7 @@ mod tests {
             h: 400,
             kn_mm3: 0.0,
             grade: false,
+            low: false,
             flank: None,
         }
     }

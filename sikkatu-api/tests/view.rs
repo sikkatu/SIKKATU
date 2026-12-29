@@ -435,8 +435,7 @@ fn view_chooses_deletes_and_brings_back_a_house() {
     for line in ["DELETE /view/house", "DELETE /view/deleted/two"] {
         assert_eq!(page(line).no(), bad(405, "http-method"), "{line}");
     }
-    let log = s.log.lock().unwrap().join("\n");
-    assert!(log.contains(" DELETE /view/house/two - two 200 "), "{log}");
+    s.logged(" DELETE /view/house/two - two 200 ");
 }
 
 /// What a document of a maker says is settled at the page and by nobody else: the page of the

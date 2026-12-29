@@ -836,6 +836,36 @@ impl Joints<'_> {
     ) -> Done {
         let a = &rules().timber.angles;
         let made = if deg == 90 { &a.made } else { &a.open };
+        self.angles_of((made, a.l_mm), (loads, alone), sides, room, deg)
+    }
+
+    /// Those over a member that lies on another, all as [`Joints::angles_or_one`]; where the short
+    /// nails do not hold it, the long ones, as far as the `wood` lets them in: the member is so
+    /// wide and what is under it so deep.
+    fn on_wood(
+        &self,
+        loads: &[Load],
+        alone: &[Load],
+        sides: u32,
+        room: &dyn Fn(&Angle) -> u32,
+        wood: [f64; 2],
+    ) -> Done {
+        let long = &rules().timber.angles.long;
+        let goes = |m: &Angle| if long.go_into(m, wood) { room(m) } else { 0 };
+        self.angles_or_one(loads, alone, sides, room, 90)
+            .or_else(|| self.angles_of((&long.made, long.l_mm), (loads, alone), sides, &goes, 90))
+    }
+
+    /// The least of the angles `made` with nails `l_mm` long that will do.
+    fn angles_of(
+        &self,
+        (made, l_mm): (&[Angle], f64),
+        (loads, alone): (&[Load], &[Load]),
+        sides: u32,
+        room: &dyn Fn(&Angle) -> u32,
+        deg: u32,
+    ) -> Done {
+        let a = &rules().timber.angles;
         let mut options: Vec<(u32, usize)> = Vec::new();
         for (k, m) in made.iter().enumerate() {
             options.extend((1..=room(m)).map(|n| (sides * n, k)));
@@ -861,7 +891,7 @@ impl Joints<'_> {
             t_mm: m.t_mm,
             nails: m.nails,
             d_mm: a.d_mm,
-            l_mm: a.l_mm,
+            l_mm,
         };
         one(fix, used)
     }
@@ -1069,6 +1099,8 @@ impl Joints<'_> {
         let mut on_ridge = None;
         // The least the plates have to be: so thick and so high.
         let (mut t, mut least) = (g.t, 80.0);
+        // How far along the ridge the head of the first post under it leaves room.
+        let mut under = f64::MAX;
         if let Some(p) = on {
             let ends: Vec<(usize, bool)> = all.iter().flat_map(Meet::ridges).collect();
             let long = |r: &usize| s.ridges[*r].hi - s.ridges[*r].lo;
@@ -1108,7 +1140,7 @@ impl Joints<'_> {
             let room = near.fold(f64::MAX, f64::min) - own;
             // Under it there may be the head of a post.
             let posts = ends.iter().map(|e| self.ridge_free(*e, true));
-            let under = posts.fold(f64::MAX, f64::min) - rules().cap() / 2.0 - 5.0;
+            under = posts.fold(under, f64::min) - rules().cap() / 2.0 - 5.0;
             let held = Held {
                 side: p.side,
                 from: [bend.max(2.0); 2],
@@ -1211,6 +1243,14 @@ impl Joints<'_> {
                     return Err(PartKind::Hip);
                 }
                 welded = high.min(p.high / 2.0 + rows);
+            }
+        }
+        // Those on the ridge go as low as those of the hips there: under it only where no post is.
+        if let (Some(p), Some(r), None) = (on, on_ridge, hangs) {
+            let [low, mid] = self.lay.tops(steep_roof, on);
+            let lower = -high / 2.0 * steep < mid - p.high / 2.0 - low - 1.0;
+            if lower && r.long_mm > under {
+                return Err(PartKind::Ridge);
             }
         }
         // Two upright welds on each hip, as high as its plates.
@@ -1701,11 +1741,12 @@ impl Joints<'_> {
         one(fix, used)
     }
 
-    /// A member that lies on another: a pair of angles, or a weld.
-    fn tied(&self, loads: &[Load], sides: u32) -> Done {
+    /// A member `wide` that lies on another: a pair of angles, or a weld.
+    fn tied(&self, loads: &[Load], wide: f64, sides: u32) -> Done {
         if self.timber() {
-            let wide = self.side(PartKind::Purlin);
-            self.angles(loads, sides, &|a| self.lying(a, wide), 90)
+            let on = self.side(PartKind::Purlin);
+            let wood = [wide, self.high(PartKind::Purlin)];
+            self.on_wood(loads, &[], sides, &|a| self.lying(a, on), wood)
         } else {
             self.weld(loads, rules().steel.weld.leg_mm)
         }
@@ -2047,7 +2088,9 @@ impl Joints<'_> {
 
     /// The studs through a plate on the concrete, between the rafters: one in every so many
     /// bays, or two in each.
-    fn anchors(&self, loads: &[Load], thick: f64) -> Done {
+    ///
+    /// Two of them in a bay only where a washer has `room` between the angles of its rafters.
+    fn anchors(&self, loads: &[Load], thick: f64, room: f64) -> Done {
         let t = &rules().timber;
         let a = &rules().steel.studs;
         let most = (t.step_mm / self.spacing + 1e-6).floor().max(1.0) as u32;
@@ -2055,7 +2098,9 @@ impl Joints<'_> {
         let mut options: Vec<(f64, usize)> = Vec::new();
         for (k, _) in a.made.iter().take(2).enumerate() {
             options.extend((1..=most).map(|n| (self.spacing * f64::from(n), k)));
-            options.push((self.spacing / 2.0, k));
+            if room >= a.washer_mm {
+                options.push((self.spacing / 2.0, k));
+            }
         }
         let steel = |o: &(f64, usize)| (a.made[o.1][1] + 60.0) / o.0;
         options.sort_by(|x, y| steel(x).total_cmp(&steel(y)));
@@ -2075,6 +2120,24 @@ impl Joints<'_> {
             washer_mm: a.washer_mm,
         };
         one(fix, used)
+    }
+
+    /// How much is free on the plate between the angles of two rafters, with a little room beside
+    /// them: at the end of a gable the wider ones of its last rafter are in the way too.
+    fn between_feet(&self, joints: &[Joint]) -> f64 {
+        const BESIDE_MM: f64 = 5.0;
+        let half = |of: Option<PartKind>| {
+            let own = |j: &&Joint| j.kind == JointKind::Eaves && j.of == of;
+            let held = &joints.iter().find(own)?.held;
+            let leg = held.iter().find_map(|f| match f {
+                Fix::Angles { leg_mm, .. } => Some(*leg_mm),
+                _ => None,
+            })?;
+            Some(self.side(of.unwrap_or(PartKind::Rafter)) / 2.0 + leg + BESIDE_MM)
+        };
+        let inner = half(None).unwrap_or(0.0);
+        let last = half(Some(PartKind::Edge)).unwrap_or(inner);
+        self.spacing - inner - last.max(inner)
     }
 
     /// Two pieces of a steel member butted, with plates on both sides that reach no farther than
@@ -2660,7 +2723,9 @@ impl Joints<'_> {
                     })
                     .collect();
                 let on = self.side(PartKind::Ridge);
-                let tied = self.angles(&lifted, tied, &|a| u32::from(a.wide_mm <= on - 10.0), 90);
+                let room = |a: &Angle| u32::from(a.wide_mm <= on - 10.0);
+                let wood = [wide, self.high(PartKind::Ridge)];
+                let tied = self.on_wood(&lifted, &[], tied, &room, wood);
                 both(self.at_ridge(&level, wide), tied)
             } else {
                 let rubbed: Vec<Load> = loads.iter().map(|l| l.rubbed()).collect();
@@ -2794,9 +2859,10 @@ impl Joints<'_> {
                 own.copied().collect()
             };
             let near = self.all(near.len(), |i, of| of.foot(near[i].0, near[i].1));
-            let tied = |loads: &[Load], _: f64, sides: u32| {
+            let tied = |loads: &[Load], wide: f64, sides: u32| {
                 let near = if sides > 1 { &near[..] } else { &[] };
-                self.angles_or_one(loads, near, sides, &|a| self.lying(a, plate), 90)
+                let wood = [wide, self.lay.plate];
+                self.on_wood(loads, near, sides, &|a| self.lying(a, plate), wood)
             };
             for (of, (loads, n, done)) in alike(&feet, &|of, x| of.foot(x.0, x.1), &tied, 0.0) {
                 put(&mut out, kind, of, &loads, n, done)?;
@@ -2810,7 +2876,7 @@ impl Joints<'_> {
                     .collect();
                 let mut loads = loads;
                 loads.extend(self.all(on.len(), |i, of| of.foot(on[i].0, on[i].1)));
-                let done = self.anchors(&loads, self.lay.plate);
+                let done = self.anchors(&loads, self.lay.plate, self.between_feet(&out));
                 let count = match done.as_ref().and_then(|d| d.0.first()) {
                     Some(Fix::Studs { step_mm, .. }) => {
                         (self.walls() / *step_mm as f64).ceil() as usize
@@ -2822,7 +2888,7 @@ impl Joints<'_> {
         }
         let over = crossing(Stop::Purlin);
         if !over.is_empty() {
-            let tied = |loads: &[Load], _: f64, sides: u32| self.tied(loads, sides);
+            let tied = |loads: &[Load], wide: f64, sides: u32| self.tied(loads, wide, sides);
             for (of, (loads, n, done)) in alike(&over, &|of, x| of.over(x.0, x.1), &tied, 0.0) {
                 put(&mut out, JointKind::Middle, of, &loads, n, done)?;
             }

@@ -23,7 +23,8 @@ use crate::weights::Weights;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Footprint {
     pub r: Rect,
-    /// The corner cut out of an L-shaped house: the yard between its wings.
+    /// What is cut out of an L-shaped house at a corner, or out of a U-shaped one in the middle of a
+    /// side: the yard between its wings.
     pub notch: Option<Rect>,
     pub guess: f64,
 }
@@ -38,6 +39,8 @@ pub enum Shape {
     Long,
     /// Two wings round a yard: an L.
     Corner,
+    /// Two storeys with a wing one storey high at each end, a yard between them: a U.
+    Wings,
 }
 
 impl Shape {
@@ -46,7 +49,7 @@ impl Shape {
         match self {
             Shape::Usual => ratio <= s.footprint_aspect_max,
             Shape::Long => ratio > s.footprint_aspect_max && ratio <= s.footprint_aspect_narrow,
-            Shape::Corner => false,
+            Shape::Corner | Shape::Wings => false,
         }
     }
 }
@@ -227,10 +230,11 @@ pub fn east_west(r: &Rect, north_deg: f64) -> f64 {
 
 /// Up to `count` outlines of the proportions `shape` for a floor of `area_m2` by wall
 /// axes, best first; empty when nothing fits. `min_side` is the least side an outline may
-/// have.
+/// have, `upper_m2` the floor of the upper storey: that of the bar of a U.
 pub fn footprints(
     p: &Project,
     area_m2: f64,
+    upper_m2: f64,
     min_side: i64,
     w: &Weights,
     shape: Shape,
@@ -264,7 +268,7 @@ pub fn footprints(
         return Vec::new();
     }
     let target = area_m2 * 1e6;
-    if shape == Shape::Corner {
+    if matches!(shape, Shape::Corner | Shape::Wings) {
         let land = corner::Land {
             region: &region,
             bounds: (bx0, by0, bx1, by1),
@@ -273,6 +277,10 @@ pub fn footprints(
             side,
             north,
         };
+        if shape == Shape::Wings {
+            let bar = upper_m2 * 1e6;
+            return crate::wings::outlines(p, bar, target - bar, w, &land);
+        }
         return corner::corners(p, target, w, &land);
     }
     let band = s.footprint_area_band;

@@ -380,8 +380,10 @@ impl Bench {
             let x = (from + seat[0]) / 2.0;
             p.dim(on([x, z1 - deep]), on([x, z1]), [0.0, 1.0], on([x, 0.0]));
         }
-        // Over each level cut: how long and how deep it is, clear of the upper end and of the
-        // upright cut where the tail of a hip begins.
+        // Over each level cut: how long and how deep it is, clear of the upper end, of the upright
+        // cut where the tail of a hip begins and of the numbers there; over each other where two
+        // cuts are near.
+        let mut there = p.numbers(&points, [1.0, 0.0], low, false);
         let tan = libm::tan(self.shape.slope * PI / 180.0);
         for (i, [s, long, deep]) in self.shape.seats.iter().enumerate() {
             let text = format!("{}\u{d7}{}", long.round(), deep.round());
@@ -390,13 +392,20 @@ impl Bench {
             if i == 0 && self.shape.tail.is_some() {
                 x = x.max(s + (deep + 3.0 * k) * tan + half + 0.5 * k);
             }
-            p.text(
-                &text,
-                on([x, z0 + deep + 1.0 * k]),
-                2.0,
-                Stand::Middle,
-                "TEXT",
-            );
+            let up = |n: i32| z0 + deep + (1.0 + 0.5 * f64::from(n)) * k;
+            let own = |n: i32| {
+                let (a, b) = (on([x - half, up(n)]), on([x + half, up(n) + 2.0 * k]));
+                [a[0], a[1], b[0], b[1]]
+            };
+            let apart = |n: &i32| {
+                let b = own(*n);
+                let off =
+                    |t: &[f64; 4]| t[2] <= b[0] || b[2] <= t[0] || t[3] <= b[1] || b[3] <= t[1];
+                there.iter().all(off)
+            };
+            let n = (0..30).find(apart).unwrap_or(0);
+            there.push(own(n));
+            p.text(&text, on([x, up(n)]), 2.0, Stand::Middle, "TEXT");
         }
         // The angles of the ends, and how deep the cuts are.
         let deg = |v: f64| format!("{}\u{b0}", num(v));

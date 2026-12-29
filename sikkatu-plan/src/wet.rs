@@ -9,7 +9,9 @@
 //! rooms: no waste pipe runs below the ceiling, in the walls or in the floor of a room one
 //! lives in, nor below the ceiling of a kitchen. A riser from upstairs goes on down through
 //! every storey below: it stands over a wall of the one under it, so that its casing is in a
-//! corner or at a wall and not in the middle of a room.
+//! corner or at a wall and not in the middle of a room. And it goes on up, for the air, through
+//! the roof of the house: under the terraces on the wings of a U there is none, and people sit
+//! there, so the wet rooms of a wing have their risers in the bar.
 
 use sikkatu_geom::ortho::Rect;
 use sikkatu_model::program::plan_rules;
@@ -264,16 +266,40 @@ fn way(p: (i64, i64), below: &[Floor]) -> (Way, i64) {
     (w, 0)
 }
 
+/// The places that go on up through the storey above, whose closed rooms are `over`, and its roof:
+/// inside or at the walls of those rooms. Where none of them does, the nearest there to the wet
+/// rooms are taken.
+fn through(
+    at: Vec<(u8, (i64, i64))>,
+    wet: &[(RoomKind, Rect)],
+    over: Option<&[Rect]>,
+) -> Vec<(u8, (i64, i64))> {
+    let Some(over) = over.filter(|o| !o.is_empty()) else {
+        return at;
+    };
+    let within = |p: &(i64, i64)| {
+        let of = |r: &Rect| r.x0 <= p.0 && p.0 <= r.x1 && r.y0 <= p.1 && p.1 <= r.y1;
+        over.iter().any(of)
+    };
+    let some: Vec<(u8, (i64, i64))> = at.into_iter().filter(|(_, p)| within(p)).collect();
+    if !some.is_empty() {
+        return some;
+    }
+    (wet.iter())
+        .flat_map(|(_, r)| over.iter().map(move |o| (1u8, nearest(o, r))))
+        .collect()
+}
+
 /// The best risers for the rooms of a storey: one, or two where that saves more pipe than
-/// the second costs. The dry rooms do not count.
-pub fn drains(w: &Wet, rooms: &[(RoomKind, Rect)]) -> Drains {
+/// the second costs. The dry rooms do not count. `over`: the closed rooms of the storey above,
+/// where some of it is a terrace ([`through`]).
+pub fn drains(w: &Wet, rooms: &[(RoomKind, Rect)], over: Option<&[Rect]>) -> Drains {
     let wet: Vec<(RoomKind, Rect)> = (rooms.iter())
         .filter(|(k, _)| weight(w, *k).is_some())
         .copied()
         .collect();
-    let at: Vec<((i64, i64), i64)> = (places(&wet, rooms).into_iter())
-        .map(|(_, p)| (p, 0))
-        .collect();
+    let at = through(places(&wet, rooms), &wet, over);
+    let at: Vec<((i64, i64), i64)> = at.into_iter().map(|(_, p)| (p, 0)).collect();
     least(w, &wet, &at)
 }
 
@@ -281,8 +307,15 @@ pub fn drains(w: &Wet, rooms: &[(RoomKind, Rect)]) -> Drains {
 /// on the storeys `below`, the lowest first. Its risers may also stand anywhere along the
 /// walls of its bathrooms and toilets: over a riser or a wall of the storey below, and in no
 /// door or window on the way down. One that comes down in a room costs so much a metre from
-/// its walls; of places as good the first is one over a riser, then one inside the house.
-fn drains_over(w: &Wet, rooms: &[(RoomKind, Rect)], gaps: &[Rect], below: &[Floor]) -> Drains {
+/// its walls; of places as good the first is one over a riser, then one inside the house. `over`
+/// as of [`drains`].
+fn drains_over(
+    w: &Wet,
+    rooms: &[(RoomKind, Rect)],
+    gaps: &[Rect],
+    below: &[Floor],
+    over: Option<&[Rect]>,
+) -> Drains {
     let wet: Vec<(RoomKind, Rect)> = (rooms.iter())
         .filter(|(k, _)| weight(w, *k).is_some())
         .copied()
@@ -302,6 +335,7 @@ fn drains_over(w: &Wet, rooms: &[(RoomKind, Rect)], gaps: &[Rect], below: &[Floo
             }));
         }
     }
+    let at = through(at, &wet, over);
     let mut at: Vec<Place> = (at.into_iter())
         .map(|(class, p)| {
             let (mut way, off) = way(p, below);
@@ -380,9 +414,15 @@ fn least(w: &Wet, wet: &[(RoomKind, Rect)], at: &[((i64, i64), i64)]) -> Drains 
 }
 
 /// The metres of pipe of a storey with what stands `below` it: its risers go on into a wet
-/// room below, and a wet room over a room one lives in counts `over_metres` more.
-pub fn metres(w: &Wet, rooms: &[(RoomKind, Rect)], below: Option<&[(RoomKind, Rect)]>) -> f64 {
-    let d = drains(w, rooms);
+/// room below, and a wet room over a room one lives in counts `over_metres` more. `over` as of
+/// [`drains`].
+pub fn metres(
+    w: &Wet,
+    rooms: &[(RoomKind, Rect)],
+    below: Option<&[(RoomKind, Rect)]>,
+    over: Option<&[Rect]>,
+) -> f64 {
+    let d = drains(w, rooms, over);
     let Some(below) = below else { return d.metres };
     let mut out = d.metres;
     for p in &d.risers {
@@ -433,11 +473,12 @@ const SAME_MM: i64 = 1000;
 /// the wet rooms of the storey want besides.
 fn risers(w: &Wet, storeys: &[Storey]) -> Vec<Vec<(i64, i64)>> {
     let mut floors: Vec<Floor> = Vec::new();
-    for s in storeys {
+    for (l, s) in storeys.iter().enumerate() {
         let rooms: Vec<(RoomKind, Rect)> = s.rooms.iter().map(|&(_, k, r)| (k, r)).collect();
         let gaps: Vec<Rect> = s.openings.iter().map(kept).collect();
+        let over = storeys.get(l + 1).and_then(roofed);
         floors.push(Floor {
-            risers: drains_over(w, &rooms, &gaps, &floors).risers,
+            risers: drains_over(w, &rooms, &gaps, &floors, over.as_deref()).risers,
             walls: walls(&rooms, &gaps),
             gaps,
         });
@@ -469,6 +510,14 @@ fn risers(w: &Wet, storeys: &[Storey]) -> Vec<Vec<(i64, i64)>> {
         *v = all;
     }
     at
+}
+
+/// The closed rooms of a storey some of which is a terrace.
+fn roofed(s: &Storey) -> Option<Vec<Rect>> {
+    let rules = plan_rules();
+    let open = |x: &&(usize, RoomKind, Rect)| rules.is_open(x.1);
+    let any = s.rooms.iter().any(|x| open(&x));
+    any.then(|| s.rooms.iter().filter(|x| !open(x)).map(|x| x.2).collect())
 }
 
 /// What there is to tell of the pipes of the storeys, the lowest first.
@@ -528,10 +577,34 @@ mod tests {
             room(RoomKind::Toilet, 2100, 0, 3000, 2400),
             room(RoomKind::Bedroom, 3000, 0, 7000, 4000),
         ];
-        let d = drains(wet(), &rooms);
+        let d = drains(wet(), &rooms, None);
         assert_eq!(d.risers, [(2100, 1200)]);
         assert_eq!(d.metres, 0.0);
         assert!(!parted(&rooms));
+    }
+
+    /// A bathroom in the wing of a U has its riser in the bar: over the wing there is a terrace
+    /// (PR 5.7).
+    #[test]
+    fn no_riser_comes_out_on_a_terrace() {
+        let ground = storey(&[
+            room(RoomKind::Bathroom, 1500, 0, 3600, 2400),
+            room(RoomKind::Bedroom, 3600, 0, 5000, 2400),
+            room(RoomKind::Living, 0, 5000, 5000, 11_000),
+        ]);
+        let up = |k: RoomKind| {
+            storey(&[
+                room(k, 0, 0, 5000, 5000),
+                room(RoomKind::Bedroom, 0, 5000, 5000, 11_000),
+            ])
+        };
+        let t = told(wet(), &[ground.clone(), up(RoomKind::Terrace)]);
+        // At the wall of the bar that is the nearest to it, 2.6 m away.
+        assert_eq!(t.at[0], [(2550, 5000)]);
+        assert_eq!(t.farthest, Some((0, 2600)));
+        // Under a room it stands where it stood.
+        let t = told(wet(), &[ground, up(RoomKind::Office)]);
+        assert_eq!(t.farthest, Some((0, 0)));
     }
 
     #[test]
@@ -541,14 +614,14 @@ mod tests {
             room(RoomKind::Bathroom, 0, 0, 2100, 2400),
             room(RoomKind::Toilet, 5000, 0, 5900, 2400),
         ];
-        let d = drains(wet(), &near);
+        let d = drains(wet(), &near, None);
         assert_eq!((d.risers.len(), d.metres), (1, 2.9 + 3.0));
         assert!(parted(&near));
         let far_off = [
             room(RoomKind::Bathroom, 0, 0, 2100, 2400),
             room(RoomKind::Toilet, 30_000, 0, 30_900, 2400),
         ];
-        let d = drains(wet(), &far_off);
+        let d = drains(wet(), &far_off, None);
         assert_eq!(d.risers.len(), 2);
         assert!(d.metres > 15.0);
     }
@@ -560,7 +633,7 @@ mod tests {
             room(RoomKind::Bathroom, 2100, 0, 4200, 2400),
             room(RoomKind::Bathroom, 12_000, 0, 14_100, 2400),
         ];
-        let d = drains(wet(), &rooms);
+        let d = drains(wet(), &rooms, None);
         assert_eq!(d.risers.len(), 2);
         assert!(d.metres < 6.0, "{}", d.metres);
         assert!(!parted(&rooms));
@@ -611,7 +684,7 @@ mod tests {
         // their riser is where the two cross.
         let [below, up] = two_storeys();
         let bare: Vec<(RoomKind, Rect)> = up.rooms.iter().map(|x| (x.1, x.2)).collect();
-        assert_eq!(drains(wet(), &bare).risers, [(3000, 4000)]);
+        assert_eq!(drains(wet(), &bare, None).risers, [(3000, 4000)]);
         let at = risers(wet(), &[below.clone(), up.clone()]);
         assert_eq!(at, [vec![(3000, 5000)], vec![(3000, 5000)]]);
         // Over a riser it goes on into it, and one that goes through is told where it does.
@@ -680,7 +753,7 @@ mod tests {
                 room(k, 0, 0, 6000, 4000),
                 room(RoomKind::Toilet, 0, 4000, 900, 6000),
             ];
-            metres(wet(), &up, Some(&below))
+            metres(wet(), &up, Some(&below), None)
         };
         assert_eq!(over(RoomKind::Hall), over(RoomKind::Storage));
         assert_eq!(over(RoomKind::Living), over(RoomKind::Hall) + 3.0);

@@ -887,14 +887,27 @@ impl Details<'_> {
         self.moves(at, d, way, ends).unwrap_or(0.0)
     }
 
-    /// The same, from `ends[0]` to `ends[1]` and the nearest place first.
+    /// The same, from `ends[0]` to `ends[1]` and the nearest place first; the bars of columns as far
+    /// as that may be.
     fn moves(&self, at: &[P3], d: f64, way: P3, ends: [i64; 2]) -> Option<f64> {
+        self.moves_past(at, d, way, ends, &[Some(true), Some(false), None])
+    }
+
+    /// The same past those of the `columns`, the first of these that may be: all that a column may
+    /// have, those in its corners, or none.
+    fn moves_past(
+        &self,
+        at: &[P3],
+        d: f64,
+        way: P3,
+        ends: [i64; 2],
+        columns: &[Option<bool>],
+    ) -> Option<f64> {
         let far = ends[0].abs().max(ends[1].abs());
         let tried = || {
             let all = (0..=far).flat_map(|v| [v, -v]);
             all.filter(|v| (ends[0]..=ends[1]).contains(v))
         };
-        // Past the bars of the columns too, as far as that may be.
         let past = |p: P3, columns: Option<bool>| {
             let column = |middle: bool| {
                 let own = |c: &&Stood| (p[2] - c.top).abs() < 61.0;
@@ -903,7 +916,7 @@ impl Details<'_> {
             };
             self.past_corners(p, d) && columns.is_none_or(column)
         };
-        let found = [Some(true), Some(false), None].iter().find_map(|columns| {
+        let found = columns.iter().find_map(|columns| {
             let to = |v: i64| at.iter().map(move |p| add(*p, scale(way, v as f64)));
             tried().find(|v| to(*v).all(|p| past(p, *columns)))
         });
@@ -913,8 +926,10 @@ impl Details<'_> {
     /// Where the studs of the plates stand, and how high each plate is: in the bays between the
     /// rafters.
     fn plate_studs(&self) -> Vec<(P3, f64)> {
-        /// A little to one side or to the other, out of the way of the bars of the concrete.
+        /// A little to one side or to the other, out of the way of the bars of the concrete; and
+        /// as far as that at the most.
         const ASIDE_MM: i64 = 35;
+        const FAR_MM: f64 = 200.0;
         let studs = self.place.held(JointKind::Anchor, None).iter();
         let studs = studs.filter_map(|f| match f {
             Fix::Studs {
@@ -981,10 +996,21 @@ impl Details<'_> {
             on.dedup_by(|a, b| (a.0 - b.0).abs() < 1.0);
             let high = c.made.h_mm;
             let way = [w.along[0], w.along[1], 0.0];
-            let mut put = |s: f64| {
+            // At a place of the plate, or beside it: from where to where its washer has room.
+            let mut put = |s: f64, [lo, hi]: [f64; 2]| -> f64 {
                 let p = w.at(s, 0.0, 0.0);
-                let by = self.moved(&[p], d_mm, way, [-ASIDE_MM, ASIDE_MM]);
+                let near = [-ASIDE_MM, ASIDE_MM];
+                let room = [(lo - s).ceil(), (hi - s).floor()].map(|v| v.clamp(-FAR_MM, FAR_MM));
+                let room = room.map(|v| v as i64);
+                let ends = [near[0].max(room[0]), near[1].min(room[1])];
+                let bars = [Some(true), Some(false)];
+                let past = |ends: [i64; 2]| self.moves_past(&[p], d_mm, way, ends, &bars);
+                // Farther aside only where a column leaves no place nearer.
+                let by = past(ends).or_else(|| past(room));
+                let by = by.or_else(|| self.moves(&[p], d_mm, way, ends));
+                let by = by.unwrap_or_else(|| self.moved(&[p], d_mm, way, near));
                 out.push((add(p, scale(way, by)), high));
+                s + by
             };
             // The bays, and where in each a stud stands clear of the angles with its washer.
             let clear = washer / 2.0 + 5.0;
@@ -1002,7 +1028,7 @@ impl Details<'_> {
             let Some(bay) = bays.first().map(|b| b[1] - b[0]) else {
                 let one = on.first();
                 let one = one.map(|(at, room)| beside_one(w.long, *at, [room - leg, leg]).0);
-                put(one.unwrap_or(w.long / 2.0));
+                put(one.unwrap_or(w.long / 2.0), [f64::MIN, f64::MAX]);
                 continue;
             };
             let middle = |[a, b, lo, hi]: [f64; 4]| {
@@ -1018,7 +1044,7 @@ impl Details<'_> {
                 const APART_MM: f64 = 80.0;
                 for b in &bays {
                     if b[3] - b[2] < APART_MM {
-                        put(middle(*b));
+                        put(middle(*b), [b[2], b[3]]);
                         continue;
                     }
                     let third = (b[1] - b[0]) / 3.0;
@@ -1028,8 +1054,8 @@ impl Details<'_> {
                     } else {
                         (s, e)
                     };
-                    put(s);
-                    put(e);
+                    let s = put(s, [b[2], e - APART_MM]);
+                    put(e, [s + APART_MM, b[3]]);
                 }
                 continue;
             }
@@ -1046,7 +1072,7 @@ impl Details<'_> {
             for (k, i) in all.iter().copied().enumerate() {
                 let due = last.is_none_or(|l| i - l >= every);
                 if due || k + 1 == all.len() {
-                    put(middle(bays[i]));
+                    put(middle(bays[i]), [bays[i][2], bays[i][3]]);
                     last = Some(i);
                 }
             }

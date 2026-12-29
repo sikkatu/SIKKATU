@@ -46,6 +46,12 @@ pub struct Site<'s, 'a> {
 }
 
 impl<'a> Site<'_, 'a> {
+    /// Whether the slab `id` is that of a terrace on a roof, lower than its floor (PR 5.7).
+    fn lower(&self, id: &str) -> bool {
+        let slabs = &self.house.p.structure.slabs;
+        slabs.iter().any(|s| s.id.as_str() == id && s.drop_mm.0 > 0)
+    }
+
     /// How high the bars along the bottom of the foundation under the column `i` are.
     fn floor(&self, i: usize) -> f64 {
         let ribs = practice().spacer_mm.ribs;
@@ -227,6 +233,7 @@ impl<'a> Site<'_, 'a> {
                 tied,
                 ready: line.ready(),
                 net: house.over_net(n, self.slabs, &chosen.nets),
+                behind: house.behind(n),
             });
         }
         courses.sort_by_key(|c| !c.frame.along_x);
@@ -263,7 +270,12 @@ impl<'a> Site<'_, 'a> {
         }
         posts::edges(&mut yard, self.slabs, chosen, self.landings);
         for (plate, net) in self.slabs.plates.iter().zip(&chosen.nets.plates) {
-            let here = |r: &&Rib| !plate.raft && r.z[1] == plate.top;
+            // Those at its height, and those whose side the slab of a terrace ends in (PR 5.7).
+            let steps = plate.slabs.iter().any(|s| self.lower(s.id));
+            let here = |r: &&Rib| {
+                let step = steps && r.z[1] > plate.top && r.z[0] < plate.top;
+                !plate.raft && (r.z[1] == plate.top || step)
+            };
             let beams = ribs.iter().filter(here).copied().collect();
             let mat = Mat {
                 part: plate.slabs[0].id.to_string(),

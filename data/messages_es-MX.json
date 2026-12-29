@@ -242,7 +242,11 @@
     },
     "roof-misplaced": {
       "message": "El techo {id} está fuera de lugar: {detail}.",
-      "hint": "Un techo cubre todo el último nivel, no se apoya más abajo de la parte alta de sus muros y no sale del límite del terreno."
+      "hint": "Un techo cubre todo el último nivel, no se apoya más abajo de la parte alta de sus muros y no sale del límite del terreno. arch.fit_roof traza de nuevo sus faldones."
+    },
+    "terrace-unsound": {
+      "message": "La terraza {id} sobre el techo está mal: {detail}.",
+      "hint": "Una terraza sobre un techo necesita pretil de 1.2 m en cada lado abierto, dos bajadas de agua y un rebosadero, un cuarto de al menos 2.5 m de alto debajo y nada encima."
     },
     "door-to-void": {
       "message": "La puerta {id} del nivel {level} da al vacío: detrás no hay cuarto ni terraza abierta.",

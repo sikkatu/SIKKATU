@@ -38,10 +38,12 @@ pub mod rules;
 pub mod run;
 pub mod schema;
 mod slabs;
+pub mod slopes;
 mod strays;
 pub mod structure;
 pub mod suite;
 pub mod sun;
+mod terrace;
 pub mod walk;
 pub mod whole;
 

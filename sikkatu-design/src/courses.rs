@@ -67,6 +67,9 @@ pub struct Course<'c, 'a> {
     pub ready: Vec<Ready<'a>>,
     /// How far under its top the bars of the lower nets of the slabs begin that cross it.
     pub net: f64,
+    /// Beyond its first and its last support a higher beam goes on in its line, as deep as its
+    /// top bars and deeper: under a terrace on a roof, where the floor steps down (PR 5.7).
+    pub behind: [bool; 2],
 }
 
 /// An end of a bar.
@@ -262,7 +265,9 @@ impl<'a> Course<'_, 'a> {
         rib.passes(v, z, practice().spacer_mm.ribs * d as f64)
     }
 
-    /// Where a top bar turns down in the last support, and how far down it goes there.
+    /// Where a top bar turns down in the last support, and how far down it goes there. Where a
+    /// higher beam goes on behind that support it goes straight into the body of it, as far past
+    /// the face of the support as it is held by: down, it would meet the lower bars of that beam.
     fn down(&self, judge: &Judge, end: usize, d: i64) -> Tip {
         let own = &practice().bars;
         let l = self.line;
@@ -272,6 +277,11 @@ impl<'a> Course<'_, 'a> {
         };
         let (support, s) = (&l.supports[j], &l.spans[i]);
         let d = d as f64;
+        let sign = if end == 0 { 1.0 } else { -1.0 };
+        if self.behind[end] {
+            let long = (judge.whole_length(d, s.concrete) / 10.0).ceil() * 10.0;
+            return Tip::straight(self.far(end) + sign * (support.width - long), 0.0);
+        }
         // From the face of the support; a line with nothing under its end turns its bars down
         // before that.
         let ahead = match support.width > 0.0 {
@@ -281,7 +291,6 @@ impl<'a> Course<'_, 'a> {
         let least = (own.leg_bars * d).max(own.leg_mm);
         let needs = judge.whole_length(d, s.concrete) - ahead + judge.bent(d);
         let most = judge.down_room(l, s.h, d).max(least);
-        let sign = if end == 0 { 1.0 } else { -1.0 };
         Tip {
             u: self.far(end) + sign * (support.width - ahead),
             down: Some([needs.clamp(least, most), most]),
@@ -1097,6 +1106,7 @@ mod tests {
             tied: &tied,
             ready: Vec::new(),
             net: 100.0,
+            behind: [false; 2],
         };
         let yard = Yard::new(&tie, norms.details(), 0);
         let all = course.strands(&yard, &judge);
@@ -1132,6 +1142,25 @@ mod tests {
         assert_eq!(
             [ends[0][1], ends[1][0]],
             [800.0 - gap / 2.0, 800.0 + gap / 2.0]
+        );
+        // The bars along the top turn down in the last supports; where a higher beam goes on behind
+        // one they go straight into it, as far past the face of the support as they are held by
+        // (PR 5.7).
+        let of = |all: &[Strand]| all.iter().find(|s| s.role == Role::Top).unwrap().tips;
+        assert!(of(&all).iter().all(|t| t.down.is_some()));
+        let course = Course {
+            behind: [true, false],
+            ids: course.ids.clone(),
+            axes: course.axes.clone(),
+            ready: Vec::new(),
+            ..course
+        };
+        let [on, down] = of(&course.strands(&yard, &judge));
+        let held = judge.whole_length(12.0, "B25");
+        assert!(on.down.is_none() && down.down.is_some());
+        assert!(
+            (150.0 - on.u) >= held && 150.0 - on.u < held + 10.0,
+            "{on:?} {held}"
         );
     }
 

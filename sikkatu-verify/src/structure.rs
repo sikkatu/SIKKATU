@@ -38,8 +38,8 @@ use sikkatu_model::catalog::STAIR_WALL_LEAST_MM;
 use sikkatu_model::landing::{self, Edge};
 use sikkatu_model::lang::{list_sep, object, ByLang, TextFile};
 use sikkatu_model::{
-    content_hash, lib_loads_hash, site_loads_hash, Beam, Code, Column, Footing, FootingKind, Issue,
-    Node, Project, Sha256Hex, Slab, Space, Xy,
+    content_hash, lib_loads_hash, site_loads_hash, Beam, BeamKind, Code, Column, Footing,
+    FootingKind, Issue, Node, Project, Sha256Hex, Slab, Space, Xy,
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -127,9 +127,17 @@ struct Line {
     lo: i64,
     hi: i64,
     top: i64,
+    /// Its underside.
+    low: i64,
 }
 
 impl Line {
+    /// Whether what lies with its top at `top` lies on this beam: at its height, or, under a
+    /// terrace on a roof, where the floor steps down, in the side of it (PR 5.7).
+    fn bears(&self, top: i64) -> bool {
+        (self.top - top).abs() <= TOL_MM || self.top > top && self.low < top
+    }
+
     fn ends(&self) -> [(i64, i64); 2] {
         [self.lo, self.hi].map(|t| {
             if self.along_x {
@@ -180,6 +188,8 @@ impl<'a> View<'a> {
             .filter_map(|b| {
                 let (a, z, l) = (at(&b.a)?, at(&b.b)?, level(b.level.as_str())?);
                 let top = b.top(l).0;
+                let deep = p.lib.sections.iter().find(|s| s.id == b.section);
+                let low = top - deep.map_or(0, |s| s.h_mm.0);
                 let line = match (a.0 == z.0, a.1 == z.1) {
                     (false, true) => Line {
                         along_x: true,
@@ -187,6 +197,7 @@ impl<'a> View<'a> {
                         lo: a.0.min(z.0),
                         hi: a.0.max(z.0),
                         top,
+                        low,
                     },
                     (true, false) => Line {
                         along_x: false,
@@ -194,6 +205,7 @@ impl<'a> View<'a> {
                         lo: a.1.min(z.1),
                         hi: a.1.max(z.1),
                         top,
+                        low,
                     },
                     _ => return None,
                 };
@@ -237,10 +249,12 @@ impl<'a> View<'a> {
             return Some(On::Column(c));
         }
         let level = |o: &Line| (o.top - l.top).abs() <= TOL_MM;
+        let lower = self.beams[b].0.kind == BeamKind::Floor && self.beams[b].0.top_z_mm.is_some();
+        let bears = |o: &Line| level(o) || lower && o.bears(l.top);
         let across = |f: &dyn Fn(&Line) -> bool| {
             self.beams
                 .iter()
-                .position(|(_, o)| o.along_x != l.along_x && level(o) && o.holds(q) && f(o))
+                .position(|(_, o)| o.along_x != l.along_x && bears(o) && o.holds(q) && f(o))
         };
         if let Some(i) = across(&|o| !o.ends().contains(&q)) {
             return Some(On::Beam(i));
@@ -312,7 +326,7 @@ impl<'a> View<'a> {
         let mut lines: BTreeSet<(bool, i64)> = BTreeSet::new();
         let mut on = Vec::new();
         for (i, (_, b)) in self.beams.iter().enumerate() {
-            if (b.top - top).abs() > TOL_MM {
+            if !(b.top == top || s.drop_mm.0 > 0 && b.bears(top)) && (b.top - top).abs() > TOL_MM {
                 continue;
             }
             let (across, along) = if b.along_x {
@@ -577,15 +591,25 @@ fn continuity_issues(p: &Project) -> Vec<Issue> {
         let l = p.levels.iter().find(|l| l.id == s.level)?;
         Some(l.elevation_mm.0 + l.height_mm.0)
     };
+    // Under the slab of a terrace on a roof alone a column ends as much lower as the slab is.
+    let ends = |z: i64, q: (i64, i64)| -> i64 {
+        let over = p.structure.slabs.iter().filter(|s| {
+            let l = p.levels.iter().find(|l| l.id == s.level);
+            l.is_some_and(|l| l.elevation_mm.0 == z) && covers(&s.contour, q)
+        });
+        z - over.map(|s| s.drop_mm.0).min().unwrap_or(0)
+    };
     let mut out = Vec::new();
     for (q, columns) in at {
         let storey = p
             .arch
             .spaces
             .iter()
-            .filter(|s| covers(&s.contour, q))
+            // A terrace on the roof of the storey below has nothing over it (PR 5.7).
+            .filter(|s| s.open_sky.is_none() && covers(&s.contour, q))
             .filter_map(top_of)
-            .max();
+            .max()
+            .map(|z| ends(z, q));
         let beam = v
             .beams
             .iter()

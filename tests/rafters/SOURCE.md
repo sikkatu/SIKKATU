@@ -14,6 +14,12 @@ numbers of `data/rafters.json` (SP 64.13330.2017 with its amendment 1, SP 16.133
   plate, what comes down to the concrete and what has to stand in it. What each number is:
   `sikkatu-model/src/rafters.rs`. Written by `cargo xtask rafters-golden --update` and compared byte
   for byte by the test `rafters_golden` of `xtask`.
+- `b32-snow.project.json`, `b33.project.json`: two houses shaped like a U with terraces on the roofs
+  of their wings, with their frame: the brief b32 in the fourth snow region and b33 in Thailand, the
+  first variant of each (`tests/plans/`), as `struct.derive` leaves them. The tests of the sheets,
+  the loads and the checks of terraces take them, and `tests/fixtures/bad/*.terrace.patch.json`
+  spoil the second. `b32-snow.json` is the frame of the roof over the bar of the first. Written and
+  compared as the files above.
 
 ## How they are checked
 
@@ -35,7 +41,8 @@ numbers of `data/rafters.json` (SP 64.13330.2017 with its amendment 1, SP 16.133
   columns anywhere, and 64 more over houses shaped like an L: the weight comes down whole, every
   member lies in its slope, none is asked for more than it can carry, all members with a mark are
   cut alike, and the check finds nothing in them. Nine more are houses that had something wrong
-  with them once.
+  with them once. At the ends of a gable and of a shed in a strong wind it holds the angles with
+  long nails against the numbers of their maker.
 - A thousand houses shaped like an L: `cargo test --release -p sikkatu-solve --test rafters --
   --ignored`, half an hour. The check has to find nothing in those that get a frame; the others are
   told that timber or its joints are too weak there.
@@ -44,7 +51,7 @@ numbers of `data/rafters.json` (SP 64.13330.2017 with its amendment 1, SP 16.133
   sheets of five more are read there the way a CAD reads them (`sikkatu-docs/src/legible.rs`).
 - The scheme of bars is solved by the code that solves the house; that one is held against other
   programs (`tests/solve/SOURCE.md`).
-- Nineteen of the twenty-three houses of `cargo xtask chain` have slopes, `b08` and `b08-solar`
+- Twenty-two of the twenty-six houses of `cargo xtask chain` have slopes, `b08` and `b08-solar`
   over two wings, and get their rafters there, on x86_64 and on ARM64; `tests/solve/houses.tsv` has
   the weight of their frames, how much of its strength the member or the joint most used needs, and
   the hash of the sheets that show them.

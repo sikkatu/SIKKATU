@@ -84,14 +84,19 @@ impl Built {
     }
 }
 
-/// The kind of roof for the brief of `p`.
+/// The kind of roof for the brief of `p`; over the bar of a U, between the terraces on its wings, a
+/// hip where the brief asks for none (PR 5.7).
 pub fn kind_for(p: &Project) -> RoofKind {
     match p.brief.roof.as_ref().map(|w| w.value.kind) {
         Some(RoofWishKind::Flat) => RoofKind::Flat,
         Some(RoofWishKind::Shed) => RoofKind::Shed,
         Some(RoofWishKind::Gable) => RoofKind::Gable,
         Some(RoofWishKind::Hip) => RoofKind::Hip,
-        Some(RoofWishKind::Any) | None => roof_rules().default_kind,
+        Some(RoofWishKind::Any) | None => {
+            let r = roof_rules();
+            let terraces = sikkatu_model::terrace::terraces(p).next().is_some();
+            [r.default_kind, r.outline_kind][usize::from(terraces)]
+        }
     }
 }
 
@@ -992,11 +997,12 @@ pub fn refit(p: &Project, old: &Roof) -> Option<Built> {
     let top = order.last()?;
     // With the opening over a room two storeys high below it (PR 3.15).
     let voids: Vec<Vec<sikkatu_model::Xy>> = crate::build::void_contours(p, &top.id);
+    // A terrace on the roof of the storey below has no roof (PR 5.7).
     let rooms: Vec<&[sikkatu_model::Xy]> = p
         .arch
         .spaces
         .iter()
-        .filter(|s| s.level == top.id)
+        .filter(|s| s.level == top.id && s.open_sky.is_none())
         .map(|s| s.contour.as_slice())
         .chain(voids.iter().map(Vec::as_slice))
         .collect();
@@ -1030,6 +1036,8 @@ fn over_walls(p: &Project, want: &Want, w: &Worked, id: RofId) -> Option<Built> 
     let shape = &w.shape;
     let outside = p.arch.walls.iter();
     let outside = outside.filter(|w| w.level == top.id && w.external && wall_line(w).is_some());
+    // The parapets of terraces on roofs stand beside this roof, not under it (PR 5.7).
+    let outside = outside.filter(|w| sikkatu_model::terrace::parapet_of(p, w).is_none());
     let raised = outside.filter_map(|w| {
         let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
         let (ha, hb) = (height + shape.rise(a), height + shape.rise(b));

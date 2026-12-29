@@ -7,7 +7,9 @@ use sikkatu_geom::{intersection, without, Poly, Pt};
 use sikkatu_model::extent::Ring;
 use sikkatu_model::facade::flank_rect;
 use sikkatu_model::units::poly;
-use sikkatu_model::{FootingKind, Level, MatId, Node, Project, SecId, SlabKind, Stair, Xy};
+use sikkatu_model::{
+    BeamKind, FootingKind, Level, MatId, Node, Project, SecId, SlabKind, Stair, Xy,
+};
 
 use crate::map::{Seg, G};
 
@@ -50,7 +52,16 @@ pub struct Bar {
     pub h: i64,
     pub kn_mm3: f64,
     pub grade: bool,
+    /// Lower than its floor, under the slab of a terrace on a roof (PR 5.7).
+    pub low: bool,
     pub flank: Option<Beside>,
+}
+
+impl Bar {
+    /// Whether a beam at a floor, `o`, is there at the height of this one.
+    pub fn meets(&self, o: &Bar) -> bool {
+        !o.grade && o.top > self.top && o.top - o.h < self.top
+    }
 }
 
 /// The flank of a grade beam a facing stands on, as deep as the beam (PR 4.9).
@@ -159,6 +170,7 @@ impl<'a> Frame<'a> {
                 h,
                 kn_mm3: weight(&b.material),
                 grade: false,
+                low: b.kind == BeamKind::Floor && b.top_z_mm.is_some(),
                 flank: None,
             });
         }
@@ -185,6 +197,7 @@ impl<'a> Frame<'a> {
                         h,
                         kn_mm3: weight(&f.material),
                         grade: true,
+                        low: false,
                         flank,
                     });
                 }
@@ -250,11 +263,11 @@ impl<'a> Frame<'a> {
             if let Some(c) = post {
                 return if b.seg.along_x { c.sides.0 } else { c.sides.1 } / 2;
             }
-            // Another beam it lies on.
+            // Another beam it lies on: of its height, or a higher one whose side it ends in.
             let on = self.bars.iter().enumerate().find(|(j, o)| {
                 *j != i
                     && o.seg.along_x != b.seg.along_x
-                    && o.top == b.top
+                    && (o.top == b.top || b.low && b.meets(o))
                     && o.seg.hit(q).is_some()
             });
             on.map_or(0, |(_, o)| o.b / 2)

@@ -27,13 +27,15 @@ use serde_json::json;
 use sikkatu_geom::ortho::{minus, or, Raster};
 use sikkatu_geom::Poly;
 use sikkatu_model::facade::body;
-use sikkatu_model::lang::num2;
+use sikkatu_model::lang::{num, num2};
 use sikkatu_model::program::plan_rules;
+use sikkatu_model::terrace;
 use sikkatu_model::units::poly;
 use sikkatu_model::{Code, Issue, LvlId, OpeningKind, Project, Roof, Space};
 
 use crate::layout::{holds_point, room_at, room_sides, wall_line};
 use crate::plan::{double_height, fill, levels_in_order, plan_texts};
+use crate::slopes;
 
 /// The net area of each room of storey `level` in mm², as the generator and the edits
 /// work it out: the contour less the strips of the walls of the storey, counted in
@@ -203,7 +205,10 @@ fn walls_missing(p: &Project, broken: &BTreeSet<LvlId>, out: &mut Vec<Issue>) {
                             _ => true,
                         }
                     }
-                    (Some(x), None) | (None, Some(x)) => !open(rooms[x]),
+                    // Round a terrace on a roof a parapet (PR 5.7).
+                    (Some(x), None) | (None, Some(x)) => {
+                        !open(rooms[x]) || rooms[x].open_sky.is_some()
+                    }
                     (None, None) => false,
                 };
                 if !needs {
@@ -361,9 +366,13 @@ fn wall_heights(p: &Project, out: &mut Vec<Issue>) {
         let Some(level) = p.levels.iter().find(|l| l.id == w.level) else {
             continue;
         };
-        let guard = guards_opening(p, w, &high);
-        // The guard of a gallery reaches at least `railing_mm`.
-        let h = if guard {
+        let parapet = terrace::parapet_of(p, w).is_some();
+        let guard = parapet || guards_opening(p, w, &high);
+        // The guard of a gallery reaches at least `railing_mm`, the parapet of a terrace on a
+        // roof `parapet_top_mm`.
+        let h = if parapet {
+            terrace::parapet_top_mm().min(level.height_mm.0)
+        } else if guard {
             railing.min(level.height_mm.0)
         } else {
             level.height_mm.0
@@ -445,6 +454,40 @@ fn room_areas(p: &Project, broken: &BTreeSet<LvlId>, out: &mut Vec<Issue>) {
     }
 }
 
+/// What is wrong with the slopes of a roof, in words.
+fn told_of(w: &slopes::Wrong) -> String {
+    use slopes::Wrong;
+    let t = plan_texts();
+    let area = |tpl: &str, mm2: i128| fill(tpl, &[("area", num2(mm2 as f64 / 1e6))]);
+    let at = |tpl: &str, [x, y]: [i64; 2], more: [(&str, String); 2]| {
+        let [a, b] = more;
+        fill(tpl, &[("x", x.to_string()), ("y", y.to_string()), a, b])
+    };
+    match w {
+        Wrong::Twice { mm2 } => area(&t.roof_twice, *mm2),
+        Wrong::Hole { mm2 } => area(&t.roof_hole, *mm2),
+        Wrong::Step { at: q, z: [a, b] } => {
+            let z = [("one", a.to_string()), ("other", b.to_string())];
+            at(&t.roof_step, *q, z)
+        }
+        Wrong::Angle { n, have, want } => fill(
+            &t.roof_angle,
+            &[
+                ("n", n.to_string()),
+                ("have", num(*have)),
+                ("want", num(*want)),
+            ],
+        ),
+        Wrong::High { at: q, z, want } => {
+            let z = [("z", z.to_string()), ("want", want.to_string())];
+            at(&t.roof_height, *q, z)
+        }
+        Wrong::Water { at: [x, y] } => {
+            fill(&t.roof_water, &[("x", x.to_string()), ("y", y.to_string())])
+        }
+    }
+}
+
 fn roofs(p: &Project, out: &mut Vec<Issue>) {
     let t = plan_texts();
     let rules = plan_rules();
@@ -488,6 +531,17 @@ fn roofs(p: &Project, out: &mut Vec<Issue>) {
             )
         })
         .collect();
+    // The slopes of each are what the roof says they are.
+    for r in &p.arch.roofs {
+        let all: Vec<String> = slopes::wrong(r).iter().map(told_of).collect();
+        if !all.is_empty() {
+            out.push(Issue::new(
+                Code::RoofMisplaced,
+                vec![r.id.to_string()],
+                &[("id", r.id.to_string()), ("detail", all.join("; "))],
+            ));
+        }
+    }
     let mut problem = |detail: String| {
         out.push(Issue::new(
             Code::RoofMisplaced,
@@ -742,6 +796,7 @@ mod tests {
             .to_vec(),
         };
         p.arch.roofs[0].kind = sikkatu_model::RoofKind::Gable;
+        p.arch.roofs[0].slope_deg = sikkatu_model::Deg(29.055);
         p.arch.roofs[0].planes = vec![ring([3400, 7600]), ring([7600, 11_800])];
         for w in p
             .arch
@@ -827,6 +882,7 @@ mod tests {
         let (e, f) = (at(6600, 7600, 8000), at(9000, 7600, 8000));
         let plane = |points: Vec<sikkatu_model::Xyz>| sikkatu_model::RoofPlane { points };
         p.arch.roofs[0].kind = sikkatu_model::RoofKind::Hip;
+        p.arch.roofs[0].slope_deg = sikkatu_model::Deg(26.565);
         p.arch.roofs[0].planes = vec![
             plane(vec![sw, se, f, e]),
             plane(vec![se, ne, f]),

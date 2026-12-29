@@ -39,6 +39,7 @@
     "roof_top": "la parte alta a {m} m sobre el piso del primer nivel",
     "shape_rect": "la casa del plano no es rectangular",
     "shape_l": "la casa del plano es rectangular, sin patio",
+    "shape_u": "la casa del plano no tiene forma de U: le faltan las dos alas con un patio en medio",
     "yard": "el patio está abierto al {have}",
     "footprint": "el desplante de la casa es mayor que el indicado",
     "refused": "el plano tiene un cuarto de este tipo",
@@ -99,6 +100,7 @@
       "footprint": "desplante máximo",
       "roof": "tipo de techo",
       "shape": "forma de la casa",
+      "paving": "acabado de las terrazas",
       "budget": "presupuesto"
     },
     "questions": {
@@ -231,6 +233,50 @@
           {
             "label": "en L, el patio lejos de la calle",
             "value": "L-away"
+          }
+        ],
+        "default": 0
+      },
+      "shape_two": {
+        "text": "¿Qué forma quiere para la casa? En una casa en U la parte central tiene dos pisos y las alas a los lados uno: sobre sus techos hay terrazas a las que se sale desde las recámaras y los baños del piso de arriba. Lleva más muros exteriores, cimentación y techo aislado que una casa rectangular de la misma superficie. Si aún no decide, verá las dos.",
+        "options": [
+          {
+            "label": "rectangular",
+            "value": "rect"
+          },
+          {
+            "label": "en U, el patio al sol",
+            "value": "U-sun"
+          },
+          {
+            "label": "en U, el patio a la sombra",
+            "value": "U-shade"
+          },
+          {
+            "label": "en U, el patio lejos de la calle",
+            "value": "U-away"
+          }
+        ],
+        "default": 0
+      },
+      "paving": {
+        "text": "¿Con qué se cubren las terrazas de las alas? Bajo cualquier acabado hay impermeabilización y pendiente hacia las coladeras. Las losetas sobre soportes y el deck se levantan para llegar a una fuga; lo demás hay que romperlo. También hay un recubrimiento de poliuretano sin losetas: dígalo si lo prefiere.",
+        "options": [
+          {
+            "label": "losetas sobre soportes regulables",
+            "value": "pedestals"
+          },
+          {
+            "label": "losetas sobre mortero",
+            "value": "mortar"
+          },
+          {
+            "label": "deck sobre largueros",
+            "value": "decking"
+          },
+          {
+            "label": "piso de concreto sobre capa drenante",
+            "value": "concrete"
           }
         ],
         "default": 0
@@ -473,6 +519,8 @@
       "lc-5": "Trabajos en el techo"
     },
     "snow_case": "Nieve en el techo",
+    "water_case": "Agua en las terrazas",
+    "water": "agua hasta el rebosadero y {head} mm sobre su borde inferior, {mm} mm en la coladera",
     "snow_even_case": "Nieve pareja en todo el techo",
     "snow_more_case": {
       "N": "Nieve, más en el lado norte del techo",
@@ -487,6 +535,13 @@
       "waterproofing": "impermeabilizante",
       "gypsum": "tablaroca",
       "ceiling_frame": "estructura del plafón",
+      "barrier": "barrera de vapor",
+      "drainage": "geodrén",
+      "pedestals": "losetas sobre soportes regulables",
+      "mortar": "loseta pegada con mortero",
+      "decking": "duela para exterior sobre bastidor",
+      "concrete": "concreto con malla",
+      "polyurethane": "recubrimiento de poliuretano",
       "lamps": "lámparas y cableado",
       "opening": "ventanas y puertas",
       "membrane": "membrana de azotea",
@@ -547,7 +602,7 @@
     }
   },
   "masonry": {"aac": "Block de concreto celular", "hollow_block": "Block hueco", "brick": "Tabique rojo macizo", "rc_panel": "Paneles de concreto reforzado"},
-  "wall_parts": {"outer": "Muro exterior {t}", "inner": "Muro divisorio {t}", "unsaid": "Mampostería", "stone_wool": "Lana de roca", "glass_wool": "Lana de vidrio", "eps": "Poliestireno expandido (EPS)", "xps": "Poliestireno extruido (XPS)", "pir": "Placas de PIR", "other": "Aislante", "air": "Cámara de aire", "facing_brick": "Tabique aparente macizo", "facing_hollow_brick": "Tabique aparente hueco", "facing_stone": "Piedra natural", "facing_render": "Aplanado", "facing_panels": "Placas sobre bastidor", "facing_solar_panels": "Paneles solares", "facing_siding": "Siding", "facing_wood": "Tablas de madera", "frame_aluminium": "Bastidor de aluminio", "frame_steel": "Bastidor de acero galvanizado", "frame_stainless": "Bastidor de acero inoxidable", "frame_wood": "Bastidor de madera"},
+  "wall_parts": {"outer": "Muro exterior {t}", "inner": "Muro divisorio {t}", "parapet": "Pretil de la terraza {t}", "unsaid": "Mampostería", "stone_wool": "Lana de roca", "glass_wool": "Lana de vidrio", "eps": "Poliestireno expandido (EPS)", "xps": "Poliestireno extruido (XPS)", "pir": "Placas de PIR", "other": "Aislante", "air": "Cámara de aire", "facing_brick": "Tabique aparente macizo", "facing_hollow_brick": "Tabique aparente hueco", "facing_stone": "Piedra natural", "facing_render": "Aplanado", "facing_panels": "Placas sobre bastidor", "facing_solar_panels": "Paneles solares", "facing_siding": "Siding", "facing_wood": "Tablas de madera", "frame_aluminium": "Bastidor de aluminio", "frame_steel": "Bastidor de acero galvanizado", "frame_stainless": "Bastidor de acero inoxidable", "frame_wood": "Bastidor de madera"},
   "struct_check": {
     "column": "columna {id}",
     "beam": "trabe {id}",
@@ -750,6 +805,7 @@
       "steel_two": "dos {name} en cajón",
       "steel_pair": "dos tubos {name} lado a lado",
       "askew": "girado 45° respecto a la viga",
+      "damp": "sobre 2 capas de impermeabilizante",
       "notch": "rebaje {long}×{deep}",
       "over": "esquina superior cortada {long}×{deep}",
       "tip": "esquina aguda cortada {n}×{n}",
@@ -1011,6 +1067,159 @@
     "studs_near": "dos espárragos quedan en el concreto a {got} mm uno del otro, y se necesitan {want}",
     "beyond": "en la unión «{joint}» una placa de acero sobresale de aquello a lo que va soldada o sobre lo que descansa",
     "build_hint": "Llame de nuevo a roof.run; si el aviso sigue, el programa se equivoca aquí: no construya con esta unión."
+  },
+  "terrace": {
+    "heads": {
+      "plan": "Planta de las terrazas",
+      "joints": "Detalles de las terrazas",
+      "one": "Terraza {n}, {area} m²",
+      "layers": "Capas",
+      "water": "Desagüe",
+      "sill": "Sardinel de la puerta",
+      "parapet": "Pretil",
+      "gully": "Coladera",
+      "spout": "Gárgola a través del pretil",
+      "overflow": "Rebosadero a través del pretil",
+      "hole": "Visto desde la terraza"
+    },
+    "columns": {
+      "layer": "Capa, de arriba abajo",
+      "mm": "Espesor, mm",
+      "mark": "Marca",
+      "what": "Qué se coloca",
+      "count": "Pzas."
+    },
+    "marks": {
+      "gully": "CO",
+      "spout": "GA",
+      "overflow": "RE"
+    },
+    "water": {
+      "gully": "Coladera DN{bore} con brida, extensión y canastilla para hojas",
+      "spout": "Gárgola DN{bore} con brida, afuera embudo y bajada",
+      "overflow": "Rebosadero, claro libre {w}×{h} mm, camisa con brida"
+    },
+    "layers": {
+      "pedestals": "Loseta de {mm} mm sobre soportes regulables",
+      "mortar": "Loseta sobre mortero",
+      "decking": "Duela sobre largueros y calzas",
+      "concrete": "Concreto reforzado, juntas a cada {m} m",
+      "polyurethane": "Recubrimiento de poliuretano",
+      "drainage": "Lámina de drenaje con filtro",
+      "membrane": "Impermeabilizante en dos capas",
+      "falls": "Relleno con pendiente de {pct} %",
+      "insulation": "Poliestireno extruido",
+      "barrier": "Barrera de vapor",
+      "slab": "Losa de concreto colado en sitio"
+    },
+    "notes": {
+      "levels": "Niveles en metros desde la losa de la planta baja; en la planta, el del impermeabilizante y entre paréntesis el del piso terminado.",
+      "gully": "El relleno sube {pct} % desde las coladeras. A {r} mm alrededor de una coladera el impermeabilizante queda {low} mm más bajo.",
+      "spout": "El relleno sube {pct} % desde las gárgolas.",
+      "upstand": "Subir el impermeabilizante por muros y pretil {mm} mm sobre el piso, sujetar el borde con una solera y sellarlo.",
+      "sill": "El sardinel queda al menos {mm} mm sobre el piso en lugar de los 150 usuales; por eso frente a la puerta va una canaleta con rejilla de {grate} mm.",
+      "joints": "Dividir el relleno en tableros de no más de {m} × {m} m; junto a muros y pretil dejar una junta de {gap} mm.",
+      "test": "Antes del piso, tapar coladeras y gárgolas, llenar de agua hasta el rebosadero y dejarla un día: no debe haber filtraciones."
+    },
+    "told": {
+      "frame": [
+        "Marco de la puerta",
+        "sobre aislante y calza"
+      ],
+      "flashing": [
+        "Vierteaguas sobre el impermeabilizante",
+        "con goterón"
+      ],
+      "grate": [
+        "Canaleta con rejilla de {mm} mm",
+        "del ancho de la puerta"
+      ],
+      "under_sill": [
+        "Meter el impermeabilizante",
+        "bajo el sardinel"
+      ],
+      "edge_wool": [
+        "Aislante de {mm} mm",
+        "en el costado de la trabe"
+      ],
+      "parapet_wool": [
+        "Aislante de {mm} mm",
+        "en el pretil, bajo la impermeabilización"
+      ],
+      "step": [
+        "Trabe en el desnivel",
+        ""
+      ],
+      "floor": [
+        "Piso del cuarto {mm} mm",
+        ""
+      ],
+      "cap": [
+        "Tapa de lámina galvanizada",
+        "pendiente {pct} % hacia adentro"
+      ],
+      "bar": [
+        "Solera de sujeción y sellador",
+        "encima un botaguas"
+      ],
+      "parapet": [
+        "Pretil de concreto",
+        "colado junto con la losa"
+      ],
+      "cant": [
+        "Chaflán {mm}×{mm} mm",
+        ""
+      ],
+      "edge": [
+        "Junta de {mm} mm",
+        "a lo largo del pretil"
+      ],
+      "facing": [
+        "Acabado del muro",
+        "sube hasta la tapa"
+      ],
+      "gully": [
+        "Coladera DN{bore} con extensión",
+        "sujetar el impermeabilizante en la brida"
+      ],
+      "lid": [
+        "Loseta suelta",
+        "debajo, la canastilla"
+      ],
+      "pipe": [
+        "Bajada DN{bore}",
+        "dentro de la casa"
+      ],
+      "extra": [
+        "Otra capa de impermeabilizante",
+        "{mm} mm alrededor"
+      ],
+      "sleeve": [
+        "Camisa DN{bore} con brida",
+        "pendiente hacia afuera"
+      ],
+      "hopper": [
+        "Embudo",
+        "y bajada DN{bore}"
+      ],
+      "hole": [
+        "Hueco {w}×{h} mm",
+        "camisa con brida"
+      ],
+      "foot": [
+        "Fondo sobre el impermeabilizante",
+        "en el desagüe: {mm} mm"
+      ],
+      "water": [
+        "Agua si todo se tapa",
+        "{mm} mm sobre el fondo del rebosadero"
+      ],
+      "beam": [
+        "Trabe bajo el pretil",
+        ""
+      ]
+    },
+    "fall": "{pct} %"
   },
   "mep_check": {"stale": "después de diseñarlas cambió: {list}", "parts": {"arch": "la planta de la casa", "struct": "la estructura y la cimentación", "lib": "los materiales, los tipos de muros y ventanas", "packs": "los datos de los fabricantes", "inputs": "los datos de entrada"}},
   "mep": {

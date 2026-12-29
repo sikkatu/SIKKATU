@@ -24,6 +24,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sikkatu_model::program::plan_rules;
+use sikkatu_model::terrace::{parapet_of, parapet_top_mm};
 use sikkatu_model::{
     GrdId, GridAxis, GridDir, Jamb, LvlId, Mm, OpeningKind, Project, Real, RoofKind, RoomKind,
     SpcId, Swing, SwingSide, WalId, Wall, WtpId, Xy,
@@ -450,6 +451,16 @@ fn redraw(
             a_low: l.a_low,
         });
     }
+    // The parapets of terraces on roofs are outside walls of a type of their own (PR 5.7).
+    let guards: BTreeSet<WalId> = p
+        .arch
+        .walls
+        .iter()
+        .filter(|w| parapet_of(p, w).is_some())
+        .map(|w| w.id.clone())
+        .collect();
+    let guard_type = p.arch.walls.iter().find(|w| guards.contains(&w.id));
+    let guard_type = guard_type.map(|w| w.wall_type.clone());
     // The type of an outside wall and of a partition: one the storey uses, else one the
     // plan uses, else one of the library of the thickness of the rules.
     let mut types: BTreeMap<(bool, LvlId), WtpId> = BTreeMap::new();
@@ -460,6 +471,7 @@ fn redraw(
                     .walls
                     .iter()
                     .filter(|w| w.external == external && (!on_level || &w.level == level))
+                    .filter(|w| !guards.contains(&w.id))
                     .map(|w| w.wall_type.clone())
                     .min()
             };
@@ -489,7 +501,7 @@ fn redraw(
         .filter(|w| !levels.contains(&w.level))
         .cloned()
         .collect();
-    let mut fresh: Vec<(LvlId, crate::build::Seg, Mm)> = Vec::new();
+    let mut fresh: Vec<(LvlId, crate::build::Seg, Mm, bool)> = Vec::new();
     for level in levels {
         let storey_height = p
             .levels
@@ -528,8 +540,18 @@ fn redraw(
             }
             _ => false,
         };
+        let sky = |i: usize| i < n && rooms[i].open_sky.is_some();
+        let parapet = |sg: &crate::build::Seg| {
+            let alone = match sg.sides {
+                (Some(a), None) | (None, Some(a)) => Some(a),
+                _ => None,
+            };
+            sg.external && alone.is_some_and(sky)
+        };
         let height_of = |sg: &crate::build::Seg| {
-            if guard(sg) {
+            if parapet(sg) {
+                Mm(parapet_top_mm())
+            } else if guard(sg) {
                 Mm(rules.gallery_guard_mm)
             } else {
                 storey_height
@@ -540,6 +562,7 @@ fn redraw(
             &edges,
             &Between {
                 open: &open,
+                sky: &sky,
                 merged: &merged,
             },
         );
@@ -592,10 +615,18 @@ fn redraw(
                         wall_line(w).is_none_or(|x| x.a_low)
                     };
                     (nw.a, nw.b) = if forward { (lo, hi) } else { (hi, lo) };
-                    let same = l.lo == sg.lo && l.hi == sg.hi && w.external == sg.external;
-                    if w.external != sg.external {
+                    let was = guards.contains(&w.id);
+                    let same = l.lo == sg.lo
+                        && l.hi == sg.hi
+                        && w.external == sg.external
+                        && was == parapet(sg);
+                    if w.external != sg.external || was != parapet(sg) {
                         nw.external = sg.external;
-                        if let Some(t) = type_of(sg.external, level) {
+                        let t = match &guard_type {
+                            Some(t) if parapet(sg) => Some(t.clone()),
+                            _ => type_of(sg.external, level),
+                        };
+                        if let Some(t) = t {
                             nw.wall_type = t;
                         }
                     }
@@ -608,13 +639,15 @@ fn redraw(
                     }
                     walls.push(nw);
                 }
-                None => fresh.push((level.clone(), sg.clone(), height_of(sg))),
+                None => fresh.push((level.clone(), sg.clone(), height_of(sg), parapet(sg))),
             }
         }
     }
     // The walls no old wall gives an id to: new ones, numbered in the order of the lines.
-    for (level, sg, height_mm) in fresh {
-        let wall_type = type_of(sg.external, &level).ok_or_else(|| err(path, "ref-unknown"))?;
+    for (level, sg, height_mm, parapet) in fresh {
+        let own = guard_type.clone().filter(|_| parapet);
+        let wall_type = own.or_else(|| type_of(sg.external, &level));
+        let wall_type = wall_type.ok_or_else(|| err(path, "ref-unknown"))?;
         let (lo, hi) = if sg.along_x {
             (Xy::new(sg.lo, sg.pos), Xy::new(sg.hi, sg.pos))
         } else {
@@ -758,6 +791,7 @@ fn redraw(
     for level in levels {
         refresh(p, level);
     }
+    crate::terrace::drain(p);
     Ok(done)
 }
 
@@ -774,11 +808,18 @@ pub(crate) fn roof_over(p: &mut Project) -> (Done, String) {
     let Some(built) = crate::roof::refit(p, &old) else {
         return (done, String::new());
     };
+    let guards: BTreeSet<WalId> = p
+        .arch
+        .walls
+        .iter()
+        .filter(|w| parapet_of(p, w).is_some())
+        .map(|w| w.id.clone())
+        .collect();
     for w in p
         .arch
         .walls
         .iter_mut()
-        .filter(|w| w.level == top && w.external)
+        .filter(|w| w.level == top && w.external && !guards.contains(&w.id))
     {
         w.height_mm = height;
         w.height_b_mm = None;
@@ -1079,6 +1120,8 @@ pub fn swap_rooms(p: &mut Project, a: &SpcId, b: &SpcId) -> Result<Done, EditErr
         o.opening_type = tid;
         p.arch.openings.push(o);
     }
+    // The drains of a terrace on a roof stand away from the windows below (PR 5.7).
+    crate::terrace::drain(p);
     p.normalize();
     Ok(done)
 }

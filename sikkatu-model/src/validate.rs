@@ -24,6 +24,9 @@ use crate::model::*;
 use crate::units::{poly, Deg, Mm, Xy, NOT_FINITE};
 use crate::Fact;
 
+/// The slab of a terrace on a roof lies less than so much lower than its floor (PR 5.7).
+const LOWER_MM: i64 = 1000;
+
 /// Tolerances of the checks themselves (`data/tolerances.json`): practice, not a norm.
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 pub struct Tolerances {
@@ -1169,12 +1172,47 @@ fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
         let Some(top) = b.top_z_mm else { continue };
         let storey = p.levels.iter().find(|l| l.id == b.level);
         let above = storey.is_none_or(|l| top.0 > l.elevation_mm.0.saturating_add(l.height_mm.0));
-        if b.kind != BeamKind::Roof || !above {
+        // Under the slab of a terrace on a roof, which lies lower than its floor (PR 5.7).
+        let lower = storey.is_some_and(|l| {
+            (l.elevation_mm.0.saturating_sub(LOWER_MM)..l.elevation_mm.0).contains(&top.0)
+        });
+        let right = match b.kind {
+            BeamKind::Roof => above,
+            BeamKind::Floor => lower,
+            BeamKind::Lintel => false,
+        };
+        if !right {
             let at = format!("/struct/beams/{i}/top_z_mm");
             out.push(schema(
                 &[b.id.as_str()],
                 &at,
-                "only a roof beam above the top of its storey has top_z_mm",
+                "top_z_mm is for a roof beam above the top of its storey and for a floor beam under a terrace, less than 1 m lower than the floor",
+            ));
+        }
+    }
+    for (i, s) in p.structure.slabs.iter().enumerate() {
+        let floor = s.kind == SlabKind::Floor;
+        if s.drop_mm.0 != 0 && !(floor && (1..LOWER_MM).contains(&s.drop_mm.0)) {
+            let at = format!("/struct/slabs/{i}/drop_mm");
+            out.push(schema(
+                &[s.id.as_str()],
+                &at,
+                "a slab lies lower than its floor, by less than 1 m",
+            ));
+        }
+    }
+    let lowest = p.levels.iter().map(|l| l.elevation_mm.0).min();
+    for (i, s) in p.arch.spaces.iter().enumerate() {
+        let Some(sky) = &s.open_sky else { continue };
+        let own = p.levels.iter().find(|l| l.id == s.level);
+        let up = own.is_some_and(|l| Some(l.elevation_mm.0) > lowest);
+        let warm = (0..=500).contains(&sky.insulation_mm.0);
+        if s.kind != RoomKind::Terrace || !up || !warm {
+            let at = format!("/arch/spaces/{i}/open_sky");
+            out.push(schema(
+                &[s.id.as_str()],
+                &at,
+                "open_sky is for a terrace over another storey, with 0 to 500 mm of insulation",
             ));
         }
     }

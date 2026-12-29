@@ -81,11 +81,11 @@
   "setback_words": ["отступ", "setback", "retiro", "restricción", "restriccion", "退线", "退界", "ระยะร่น"],
   "roof_words": ["крыш", "кровл", "roof", "techo", "cubierta", "azotea", "屋顶", "屋面", "หลังคา"],
   "shapes": [
-    ["г-образн", "L"], ["буквой г", "L"], ["буквы г", "L"], ["буква г", "L"], ["l-образн", "L"], ["прямоугольн", "rect"], ["квадратный дом", "rect"],
-    ["l-shape", "L"], ["l shape", "L"], ["l shaped", "L"], ["rectangular", "rect"], ["rectangle", "rect"], ["square house", "rect"],
-    ["en l", "L"], ["de l", "L"], ["casa cuadrada", "rect"], ["rectángul", "rect"],
-    ["l 形", "L"], ["l 型", "L"], ["l 字", "L"], ["长方形", "rect"], ["矩形", "rect"],
-    ["ตัวแอล", "L"], ["รูปตัวแอล", "L"], ["ทรงตัวแอล", "L"], ["รูปตัว l", "L"], ["ทรงตัว l", "L"], ["สี่เหลี่ยมผืนผ้า", "rect"], ["สี่เหลี่ยม", "rect"]
+    ["г-образн", "L"], ["буквой г", "L"], ["буквы г", "L"], ["буква г", "L"], ["l-образн", "L"], ["п-образн", "U"], ["буквой п", "U"], ["буквы п", "U"], ["буква п", "U"], ["u-образн", "U"], ["прямоугольн", "rect"], ["квадратный дом", "rect"],
+    ["l-shape", "L"], ["l shape", "L"], ["l shaped", "L"], ["u-shape", "U"], ["u shape", "U"], ["u shaped", "U"], ["rectangular", "rect"], ["rectangle", "rect"], ["square house", "rect"],
+    ["en l", "L"], ["de l", "L"], ["en u", "U"], ["de u", "U"], ["casa cuadrada", "rect"], ["rectángul", "rect"],
+    ["l 形", "L"], ["l 型", "L"], ["l 字", "L"], ["u 形", "U"], ["u 型", "U"], ["u 字", "U"], ["凹字形", "U"], ["长方形", "rect"], ["矩形", "rect"],
+    ["ตัวแอล", "L"], ["รูปตัวแอล", "L"], ["ทรงตัวแอล", "L"], ["รูปตัว l", "L"], ["ทรงตัว l", "L"], ["ตัวยู", "U"], ["รูปตัวยู", "U"], ["ทรงตัวยู", "U"], ["รูปตัว u", "U"], ["ทรงตัว u", "U"], ["สี่เหลี่ยมผืนผ้า", "rect"], ["สี่เหลี่ยม", "rect"]
   ],
   "shape_parts": ["รูปตัว", "ทรงตัว"],
   "yard_words": ["двор", "yard", "courtyard", "patio", "院子", "庭院", "院", "ลานบ้าน", "ลาน", "คอร์ต"],
@@ -105,6 +105,13 @@
   "edge_words": ["края", "краев", "краям", "краях", "краю", "край", "edge", "orilla", "borde", "边缘", "边上", "ริม", "ขอบ"],
   "gentle_words": ["полож", "полог", "gentle", "shallow", "flatter", "suave", "tendid", "平缓", "缓", "ลาดน้อย"],
   "no_higher": ["не выше", "no higher than", "not higher than", "no más alto que", "no mas alto que", "no más de", "不超过", "不高于", "ไม่เกิน", "ไม่สูงกว่า"],
+  "pavings": [
+    ["регулируем* опор*", "pedestals"], ["плитк* на опор*", "pedestals"], ["плитк* на раствор*", "mortar"], ["плитк* на кле*", "mortar"], ["террасн* доск*", "decking"], ["декинг*", "decking"], ["бетонн* пол* с дренаж*", "concrete"], ["полиуретан*", "polyurethane"],
+    ["adjustable support*", "pedestals"], ["adjustable pedestal*", "pedestals"], ["on pedestal*", "pedestals"], ["tiles on mortar", "mortar"], ["tiles in mortar", "mortar"], ["decking", "decking"], ["deck board*", "decking"], ["concrete floor over a drain*", "concrete"], ["concrete topping", "concrete"], ["polyurethane", "polyurethane"],
+    ["soportes regulables", "pedestals"], ["sobre mortero", "mortar"], ["deck", "decking"], ["duela* de exterior", "decking"], ["piso de concreto sobre capa*", "concrete"], ["poliuretano", "polyurethane"],
+    ["可调支架", "pedestals"], ["可调支座", "pedestals"], ["砂浆", "mortar"], ["户外木地板", "decking"], ["塑木", "decking"], ["混凝土面层", "concrete"], ["聚氨酯", "polyurethane"],
+    ["ขาปรับระดับ", "pedestals"], ["ปูนทราย", "mortar"], ["ไม้พื้นระเบียง", "decking"], ["พื้นคอนกรีตบนชั้นระบายน้ำ", "concrete"], ["โพลียูรีเทน", "polyurethane"]
+  ],
   "slope_words": ["уклон", "наклон", "угол", "углом", "slope", "pitch", "angle", "pendiente", "inclinaci", "坡度", "ความลาด", "ความชัน"],
   "degree_words": ["градус", "degree", "grado", "度", "องศา"],
   "features": [

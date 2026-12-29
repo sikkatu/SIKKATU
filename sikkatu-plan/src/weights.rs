@@ -193,6 +193,51 @@ pub struct Corner {
     pub yard_left_mm: i64,
 }
 
+/// A U-shaped house of two storeys ([`crate::wings`], PR 5.7): what is not here is as for an L.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Wings {
+    /// The least and the most a wing is wide and goes out from the bar, and the bar is deep.
+    pub wing_mm: [i64; 2],
+    pub deep_mm: [i64; 2],
+    pub bar_mm: [i64; 2],
+    /// The least width of the yard, and the step of the widths of the wings.
+    pub yard_mm: i64,
+    pub step_mm: i64,
+    /// The most the wings take of the area of the bar.
+    pub most: f64,
+    pub area_off: f64,
+    /// A bar as deep as a row of rooms with a corridor and as two rows, and what a metre off
+    /// them costs.
+    pub one_row_m: [f64; 2],
+    pub two_rows_m: [f64; 2],
+    pub wide: f64,
+    /// The yard is to be so many times as wide as it is deep, and what a metre less costs.
+    pub yard_wide: f64,
+    pub shade: f64,
+    /// How many times its depth the bar may be long, from where on that costs, and how much.
+    pub aspect: f64,
+    pub aspect_good: f64,
+    pub long: f64,
+    /// Wings long for their width, and wings of unlike widths.
+    pub slender: f64,
+    pub uneven: f64,
+    pub looked: usize,
+    /// The states the search may build, as `budget` of the parts.
+    pub budget: u64,
+    /// How many ways to share the rooms between the three parts are tried, and how many cuts of
+    /// a wing are put to each cut of the bar.
+    pub shares: usize,
+    pub each: usize,
+    /// How many layouts of the storey cut first go on to the other.
+    pub keep: usize,
+    /// How much of its area the house may take over the area the brief names.
+    pub grow: Vec<f64>,
+    /// What it costs that no room one may go out of stands by a terrace, and that a bathroom, a
+    /// toilet or a laundry stands under one, far from the risers of the bar.
+    pub no_way_out: f64,
+    pub wet_wing: f64,
+}
+
 /// The whole file.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Weights {
@@ -201,6 +246,7 @@ pub struct Weights {
     pub wet: Wet,
     pub parts: Parts,
     pub corner: Corner,
+    pub wings: Wings,
     /// The search for what to change after a refusal (PR 3.19).
     pub ways: crate::ways::Limits,
     pub penalties: Penalties,
