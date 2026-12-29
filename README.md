@@ -30,7 +30,7 @@ Every person should be able to get a safe, well-engineered home, and the cost of
 
 **Our main goal is to give every person on Earth a free, high-quality design of their future home.** Today that design is paid work: architects, structural engineers and the other designers around the construction business spend weeks or months on it, and it costs thousands of dollars. It also carries a big and frequent risk: you run into unqualified people with diplomas who produce faulty designs, and then the house cracks or even collapses. SIKKATU is built to do that work itself, so that a private house no longer needs a paid design team: the time drops by orders of magnitude and the cost to almost nothing. What stays with a human is what the law requires in many countries: the permit to build and the signature under the design.
 
-> **Status.** The detailed technical specification is complete and kept private. Implementation is in progress. There is nothing to install yet and no release. Watch or star the repository to follow along. Development progress is reported on the [project status page](docs/PROJECT_STATUS.md).
+> **Status.** The detailed technical specification is complete and kept private. Implementation is in progress and there is no release yet; the newest build can be tried on an Android tablet, as [a plugin for Operit](docs/operit.md). Watch or star the repository to follow along. Development progress is reported on the [project status page](docs/PROJECT_STATUS.md).
 
 ## Free for everyone, no hidden agenda
 
