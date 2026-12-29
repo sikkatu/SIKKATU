@@ -1,13 +1,13 @@
 # operit on main: success
 
-- commit: `6f1ab98f3e3d50a61954f3bdafb26aeff09abf88` Project status: PR 5.6 completed, every bar in the model of the building
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52569886811 (attempt 1, event push)
-- written: 2026-12-29T17:25:23Z
+- commit: `d3ac0fc6691d3a7f66b2f315e7623a89cf297bbe` Project status: PR 6.4 completed, the drawings of a house
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52621199712 (attempt 1, event push)
+- written: 2026-12-29T22:14:56Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| package | success | 23.9 |  |
-| release | success | 0.3 |  |
+| package | success | 24 |  |
+| release | success | 0.6 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
