@@ -1,12 +1,12 @@
 # operit on main: success
 
-- commit: `9b227f3968ba374fbf80513d78f8efd43a51001d` Project status: PR 5.5 and PR 5.7 completed
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52465707012 (attempt 1, event push)
-- written: 2026-12-29T06:59:16Z
+- commit: `4b188b50e630b6cb83f10cccbd19c9a682d80c16` PR 8.3 fix: every pack opens, and only what is in doubt is asked
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52472419037 (attempt 1, event push)
+- written: 2026-12-29T07:47:07Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| package | success | 22.1 |  |
+| package | success | 22.2 |  |
 | release | success | 0.5 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
