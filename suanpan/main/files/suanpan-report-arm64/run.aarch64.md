@@ -40,15 +40,15 @@ suanPan is an open source FEM framework.
 - ldd of the bare binary: 1 not found
 
 ```
-	linux-vdso.so.1 (0x0000ffb9d3b4c000)
+	linux-vdso.so.1 (0x0000ff9fe074e000)
 	libtbb.so.12 => not found
-	libgomp.so.1 => /lib/aarch64-linux-gnu/libgomp.so.1 (0x0000ffb9d0fc0000)
-	libgfortran.so.5 => /lib/aarch64-linux-gnu/libgfortran.so.5 (0x0000ffb9d0e10000)
-	libstdc++.so.6 => /lib/aarch64-linux-gnu/libstdc++.so.6 (0x0000ffb9d0b80000)
-	libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000ffb9d0ad0000)
-	libgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000ffb9d0a90000)
-	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ffb9d08d0000)
-	/lib/ld-linux-aarch64.so.1 (0x0000ffb9d3b10000)
+	libgomp.so.1 => /lib/aarch64-linux-gnu/libgomp.so.1 (0x0000ff9fddbb0000)
+	libgfortran.so.5 => /lib/aarch64-linux-gnu/libgfortran.so.5 (0x0000ff9fdda00000)
+	libstdc++.so.6 => /lib/aarch64-linux-gnu/libstdc++.so.6 (0x0000ff9fdd770000)
+	libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000ff9fdd6c0000)
+	libgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000ff9fdd680000)
+	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ff9fdd4c0000)
+	/lib/ld-linux-aarch64.so.1 (0x0000ff9fe0700000)
 ```
 
 ### 01880e6: `/home/runner/work/_temp/suanPan-01880e6-linux-arm64`
@@ -85,15 +85,15 @@ suanPan is an open source FEM framework.
 - ldd of the bare binary: 0 not found
 
 ```
-	linux-vdso.so.1 (0x0000ff2f69f3c000)
-	libtbb.so.12 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libtbb.so.12 (0x0000ff2f67320000)
-	libgomp.so.1 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgomp.so.1 (0x0000ff2f67290000)
-	libgfortran.so.5 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgfortran.so.5 (0x0000ff2f670d0000)
-	libstdc++.so.6 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libstdc++.so.6 (0x0000ff2f66de0000)
-	libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000ff2f66d30000)
-	libgcc_s.so.1 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgcc_s.so.1 (0x0000ff2f66ce0000)
-	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ff2f66b20000)
-	/lib/ld-linux-aarch64.so.1 (0x0000ff2f69f00000)
+	linux-vdso.so.1 (0x0000ff5a7d54a000)
+	libtbb.so.12 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libtbb.so.12 (0x0000ff5a7a920000)
+	libgomp.so.1 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgomp.so.1 (0x0000ff5a7a890000)
+	libgfortran.so.5 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgfortran.so.5 (0x0000ff5a7a6d0000)
+	libstdc++.so.6 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libstdc++.so.6 (0x0000ff5a7a3e0000)
+	libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000ff5a7a330000)
+	libgcc_s.so.1 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgcc_s.so.1 (0x0000ff5a7a2e0000)
+	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ff5a7a120000)
+	/lib/ld-linux-aarch64.so.1 (0x0000ff5a7d500000)
 ```
 
 Probe built without `--features metno` (no libhdf5 here): HDF5 read by hdf5-pure only.
@@ -103,13 +103,13 @@ Probe built without `--features metno` (no libhdf5 here): HDF5 read by hdf5-pure
 ## 2. ref-01 and ref-02 against hand formulas (plus ref-05)
 
 - `ref-01`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `ref-01-log`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `ref-01-np`: exit 0, 0.35 s
+- `ref-01-log`: exit 0, 0.34 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `ref-01-np`: exit 0, 0.32 s
 - `ref-02-log`: exit 0, 0.32 s
-- `ref-02-np`: exit 0, 0.35 s
-- `ref-02`: exit 0, 0.34 s
+- `ref-02-np`: exit 0, 0.33 s
+- `ref-02`: exit 0, 0.32 s
 - `ref-02-n4`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `ref-02-cons`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `ref-02-cons`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `ref-05`: exit 0, 0.32 s
 
 | check | suanPan | hand | deviation | allowed | result |
@@ -151,17 +151,17 @@ Probe built without `--features metno` (no libhdf5 here): HDF5 read by hdf5-pure
 
 Each load at the tip node, + and -. `S` at x = 0 (first point of element 1) divided by the statics value at the support (Fx; Fy*L; Fz*L; the moment itself). RF = support force at node 1.
 
-- `sign-+Fx`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign--Fx`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign-+Fy`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign--Fy`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign-+Fx`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign--Fx`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign-+Fy`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign--Fy`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `sign-+Fz`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign--Fz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign--Fz`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `sign-+Mx`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign--Mx`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign--Mx`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `sign-+My`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `sign--My`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign-+Mz`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign-+Mz`: exit 0, 0.35 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `sign--Mz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 
 | load at the tip | S at x = 0: S[0], S[1], S[2] | RF of node 1 (U1..UR3) | U of node 5 (U1..UR3) |
@@ -195,13 +195,13 @@ Each load at the tip node, + and -. `S` at x = 0 (first point of element 1) divi
 
 Axes: cantilevers of section B, 10 kN at the tip, against beam theory in the member's own local axes; relative error of the tip displacement and of the tip rotation (vectors). Symmetric: the B3DL direction matrix is symmetric for that member and vector.
 
-- `axes-pXv001sFz`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-pXv010nFz`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-pYv00m1sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pXv001sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pXv010nFz`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pYv00m1sFz`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `axes-pYv001nFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-pZv100sFx`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-pZv100sFz`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-pZv010nFy`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pZv100sFx`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pZv100sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pZv010nFy`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `axes-pZv010nFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `axes-122v21m2sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `axes-122v001nFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
@@ -246,8 +246,8 @@ Axes: cantilevers of section B, 10 kN at the tip, against beam theory in the mem
 
 ## 4. Springs: Joint, Spring01, Spring02
 
-- `springs-joint`: exit 0, 0.33 s
-- `ref-06`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `springs-joint`: exit 0, 0.32 s
+- `ref-06`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -267,12 +267,12 @@ Axes: cantilevers of section B, 10 kN at the tip, against beam theory in the mem
 
 Spring01 and Spring02 along X between node 1 (fixed) and node 2, k = 1000, 1000 N on node 2:
 
-- `spring01-x`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `spring01-y`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead. / [ERROR] BandMat.hpp:153 ~> Error code 1 received, the matrix is probably singular. / [ERROR] Newton.cpp:101 ~> Error code 1 received.`
+- `spring01-x`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `spring01-y`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead. / [ERROR] BandMat.hpp:153 ~> Error code 1 received, the matrix is probably singular. / [ERROR] Newton.cpp:101 ~> Error code 1 received.`
 - `spring01-z`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `spring02-x`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `spring02-y`: exit 0, 0.34 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead. / [ERROR] BandMat.hpp:153 ~> Error code 1 received, the matrix is probably singular. / [ERROR] Newton.cpp:101 ~> Error code 1 received.`
-- `spring02-z`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `spring02-x`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `spring02-y`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead. / [ERROR] BandMat.hpp:153 ~> Error code 1 received, the matrix is probably singular. / [ERROR] Newton.cpp:101 ~> Error code 1 received.`
+- `spring02-z`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 
 | element | load along | exit | U of node 2 | log |
 | --- | --- | --- | --- | --- |
@@ -304,10 +304,10 @@ Spring forces (|Fz|, N), Joint 401/404 at x = -1500, 402/403 at x = +1500: 401: 
 | ref-09 horizontal force of pile 13, N | 19999.9 | 20000.0 | -0.000% | 0.500% | pass |
 | ref-09 axial force of pile 14 (y = -750), N | 133333 | 133333 | -0.001% | 0.500% | pass |
 | ref-09 horizontal force of pile 14, N | 19999.9 | 20000.0 | -0.000% | 0.500% | pass |
-| ref-09 pile 11: \|u - (u_node + theta x r)\|, mm | 2.89461e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 12: \|u - (u_node + theta x r)\|, mm | 1.71358e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 13: \|u - (u_node + theta x r)\|, mm | 4.37922e-10 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 14: \|u - (u_node + theta x r)\|, mm | 8.79103e-10 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 11: \|u - (u_node + theta x r)\|, mm | 2.74578e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 12: \|u - (u_node + theta x r)\|, mm | 2.42413e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 13: \|u - (u_node + theta x r)\|, mm | 1.09975e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 14: \|u - (u_node + theta x r)\|, mm | 3.29028e-10 | 0 | +0.000% | 0.000% | pass |
 | ref-09-stiff settlement of the node, mm (-U3) | 2.00012 | 2.00000 | +0.006% | 0.500% | pass |
 | ref-09-stiff \|rotation\| of the node, rad (UR1) | 8.88944e-4 | 8.88889e-4 | +0.006% | 0.500% | pass |
 | ref-09-stiff node displacement along X, mm (U1) | 1.00001 | 1.00000 | +0.001% | 0.500% | pass |
@@ -335,14 +335,14 @@ Readers: hdf5-pure 0.48.0.
 - `ref-11`: exit 0, 0.32 s
   - `ref-11`: no `R1-Modal.h5`
   - `ref-11`: no `R2-ModalForce.h5`
-- `ref-12`: exit 139, 3.10 s
+- `ref-12`: exit 139, 3.83 s
   - `ref-12`: no `R1-Modal.h5`
   - `ref-12`: no `R2-ModalForce.h5`
   - `ref-12`: no `Eigenvalue.h5`
 - `ref-12-truss`: exit 0, 0.41 s
   - `ref-12-truss`: no `R1-Modal.h5`
   - `ref-12-truss`: no `R2-ModalForce.h5`
-- `ref-12-single`: exit 0, 0.31 s
+- `ref-12-single`: exit 0, 0.32 s
   - `ref-12-single`: no `R1-Modal.h5`
   - `ref-12-single`: no `R2-ModalForce.h5`
 - `ref-09-stiff-modal`: exit 0, 0.32 s
@@ -367,44 +367,44 @@ Readers: hdf5-pure 0.48.0.
 ## 8. Repeatability: the same model twice, recorder files compared byte by byte
 
 - `repeat-ref-02-m0-a`: exit 0, 0.32 s
-- `repeat-ref-02-m0-b`: exit 0, 0.33 s
-- `repeat-ref-02-m1-a`: exit 0, 0.46 s
-- `repeat-ref-02-m1-b`: exit 0, 0.46 s
+- `repeat-ref-02-m0-b`: exit 0, 0.32 s
+- `repeat-ref-02-m1-a`: exit 0, 0.47 s
+- `repeat-ref-02-m1-b`: exit 0, 0.47 s
 - `repeat-ref-02-m2-a`: exit 0, 0.47 s
 - `repeat-ref-02-m2-b`: exit 0, 0.47 s
-- `repeat-ref-02-m3-a`: exit 0, 0.47 s
+- `repeat-ref-02-m3-a`: exit 0, 0.50 s
 - `repeat-ref-02-m3-b`: exit 0, 0.47 s
 - `repeat-ref-05-m0-a`: exit 0, 0.32 s
-- `repeat-ref-05-m0-b`: exit 0, 0.32 s
-- `repeat-ref-05-m1-a`: exit 0, 0.46 s
+- `repeat-ref-05-m0-b`: exit 0, 0.35 s
+- `repeat-ref-05-m1-a`: exit 0, 0.47 s
 - `repeat-ref-05-m1-b`: exit 0, 0.47 s
 - `repeat-ref-05-m2-a`: exit 0, 0.47 s
 - `repeat-ref-05-m2-b`: exit 0, 0.47 s
 - `repeat-ref-05-m3-a`: exit 0, 0.47 s
-- `repeat-ref-05-m3-b`: exit 0, 0.46 s
-- `repeat-raft-column-m0-a`: exit 0, 0.33 s
+- `repeat-ref-05-m3-b`: exit 0, 0.47 s
+- `repeat-raft-column-m0-a`: exit 0, 0.32 s
 - `repeat-raft-column-m0-b`: exit 0, 0.33 s
-- `repeat-raft-column-m1-a`: exit 0, 0.47 s
-- `repeat-raft-column-m1-b`: exit 0, 0.47 s
-- `repeat-raft-column-m2-a`: exit 0, 0.47 s
-- `repeat-raft-column-m2-b`: exit 0, 0.47 s
-- `repeat-raft-column-m3-a`: exit 0, 0.47 s
-- `repeat-raft-column-m3-b`: exit 0, 0.47 s
+- `repeat-raft-column-m1-a`: exit 0, 0.48 s
+- `repeat-raft-column-m1-b`: exit 0, 0.48 s
+- `repeat-raft-column-m2-a`: exit 0, 0.48 s
+- `repeat-raft-column-m2-b`: exit 0, 0.48 s
+- `repeat-raft-column-m3-a`: exit 0, 0.48 s
+- `repeat-raft-column-m3-b`: exit 0, 0.48 s
 
 | model | mode | two runs identical | first differing file | time 1, s | time 2, s | same as default |
 | --- | --- | --- | --- | --- | --- | --- |
-| ref-02 | default | yes | - | 0.319 | 0.332 | - |
-| ref-02 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.463 | 0.464 | yes |
-| ref-02 | same + set num_threads 1 | yes | - | 0.469 | 0.467 | yes |
-| ref-02 | same + taskset -c 0 | yes | - | 0.474 | 0.466 | yes |
-| ref-05 | default | yes | - | 0.315 | 0.317 | - |
-| ref-05 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.465 | 0.466 | yes |
-| ref-05 | same + set num_threads 1 | yes | - | 0.468 | 0.467 | yes |
-| ref-05 | same + taskset -c 0 | yes | - | 0.466 | 0.461 | yes |
-| raft-column | default | yes | - | 0.325 | 0.327 | - |
-| raft-column | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.470 | 0.471 | yes |
-| raft-column | same + set num_threads 1 | yes | - | 0.467 | 0.468 | yes |
-| raft-column | same + taskset -c 0 | yes | - | 0.470 | 0.471 | yes |
+| ref-02 | default | yes | - | 0.324 | 0.321 | - |
+| ref-02 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.472 | 0.472 | yes |
+| ref-02 | same + set num_threads 1 | yes | - | 0.473 | 0.471 | yes |
+| ref-02 | same + taskset -c 0 | yes | - | 0.495 | 0.473 | yes |
+| ref-05 | default | yes | - | 0.323 | 0.345 | - |
+| ref-05 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.472 | 0.473 | yes |
+| ref-05 | same + set num_threads 1 | yes | - | 0.472 | 0.470 | yes |
+| ref-05 | same + taskset -c 0 | yes | - | 0.472 | 0.472 | yes |
+| raft-column | default | yes | - | 0.319 | 0.329 | - |
+| raft-column | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.475 | 0.476 | yes |
+| raft-column | same + set num_threads 1 | yes | - | 0.475 | 0.477 | yes |
+| raft-column | same + taskset -c 0 | yes | - | 0.479 | 0.479 | yes |
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -415,10 +415,10 @@ Readers: hdf5-pure 0.48.0.
 
 Cantilevers of section B: 10 kN and a torque of 1 kN*m at the tip. `BEAMS` of the first element: N; Mz at its two ends; My at both; torsion at both; the last two (warping) are not compared.
 
-- `os-pXv001sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `os-pYv00m1sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `os-pZv100sFx`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `os-pZv100sFz`: exit 0, 0.35 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `os-pXv001sFz`: exit 0, 0.35 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `os-pYv00m1sFz`: exit 0, 0.35 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `os-pZv100sFx`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `os-pZv100sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `os-122v21m2sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 
 | check | suanPan | hand | deviation | allowed | result |
@@ -441,8 +441,8 @@ Cantilevers of section B: 10 kN and a torque of 1 kN*m at the tip. `BEAMS` of th
 
 Grid: a cross beam on the middle of a main beam, 100 kN where they meet. The torsion of the main beam is what bends the end of the cross beam. All bars of a node share the warping freedom, so the two elements at the joint twist less easily: by 1/72 of the half of the main beam in 8 elements.
 
-- `os-grid`: exit 0, 0.34 s
-- `b31-grid`: exit 0, 0.33 s
+- `os-grid`: exit 0, 0.32 s
+- `b31-grid`: exit 0, 0.32 s
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -456,9 +456,9 @@ Grid: a cross beam on the middle of a main beam, 100 kN where they meet. The tor
 
 A whole house (`models/house.sp`): 1134 nodes, 523 bars, 850 plates, 57 piles. The numbers of suanPan stand against the same formulas written again apart from it (the largest difference of a kind over its largest number) and against a separate calculation with other plates and bars.
 
-- `house`: exit 0, 1.02 s
-- `house-b31`: exit 0, 1.04 s
-- `house-modal`: exit 0, 3.27 s
+- `house`: exit 0, 1.03 s
+- `house-b31`: exit 0, 1.02 s
+- `house-modal`: exit 0, 3.87 s
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -788,10 +788,10 @@ Spring forces (|Fz|, N), Joint 401/404 at x = -1500, 402/403 at x = +1500: 401: 
 | ref-09 horizontal force of pile 13, N | 19999.9 | 20000.0 | -0.000% | 0.500% | pass |
 | ref-09 axial force of pile 14 (y = -750), N | 133333 | 133333 | -0.001% | 0.500% | pass |
 | ref-09 horizontal force of pile 14, N | 19999.9 | 20000.0 | -0.000% | 0.500% | pass |
-| ref-09 pile 11: \|u - (u_node + theta x r)\|, mm | 2.26615e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 12: \|u - (u_node + theta x r)\|, mm | 9.44213e-10 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 13: \|u - (u_node + theta x r)\|, mm | 2.89717e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 14: \|u - (u_node + theta x r)\|, mm | 1.59908e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 11: \|u - (u_node + theta x r)\|, mm | 4.30568e-10 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 12: \|u - (u_node + theta x r)\|, mm | 1.03343e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 13: \|u - (u_node + theta x r)\|, mm | 9.34480e-10 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 14: \|u - (u_node + theta x r)\|, mm | 8.79931e-10 | 0 | +0.000% | 0.000% | pass |
 | ref-09-stiff settlement of the node, mm (-U3) | 2.00012 | 2.00000 | +0.006% | 0.500% | pass |
 | ref-09-stiff \|rotation\| of the node, rad (UR1) | 8.88944e-4 | 8.88889e-4 | +0.006% | 0.500% | pass |
 | ref-09-stiff node displacement along X, mm (U1) | 1.00001 | 1.00000 | +0.001% | 0.500% | pass |
@@ -874,7 +874,7 @@ Readers: hdf5-pure 0.48.0.
 - `repeat-ref-02-m2-a`: exit 0, 0.01 s
 - `repeat-ref-02-m2-b`: exit 0, 0.01 s
 - `repeat-ref-02-m3-a`: exit 0, 0.02 s
-- `repeat-ref-02-m3-b`: exit 0, 0.01 s
+- `repeat-ref-02-m3-b`: exit 0, 0.02 s
 - `repeat-ref-05-m0-a`: exit 0, 0.01 s
 - `repeat-ref-05-m0-b`: exit 0, 0.01 s
 - `repeat-ref-05-m1-a`: exit 0, 0.01 s
@@ -895,17 +895,17 @@ Readers: hdf5-pure 0.48.0.
 | model | mode | two runs identical | first differing file | time 1, s | time 2, s | same as default |
 | --- | --- | --- | --- | --- | --- | --- |
 | ref-02 | default | yes | - | 0.013 | 0.013 | - |
-| ref-02 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.013 | 0.012 | yes |
-| ref-02 | same + set num_threads 1 | yes | - | 0.013 | 0.012 | yes |
-| ref-02 | same + taskset -c 0 | yes | - | 0.015 | 0.015 | yes |
-| ref-05 | default | yes | - | 0.011 | 0.010 | - |
+| ref-02 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.013 | 0.013 | yes |
+| ref-02 | same + set num_threads 1 | yes | - | 0.013 | 0.013 | yes |
+| ref-02 | same + taskset -c 0 | yes | - | 0.016 | 0.015 | yes |
+| ref-05 | default | yes | - | 0.012 | 0.011 | - |
 | ref-05 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.011 | 0.011 | yes |
-| ref-05 | same + set num_threads 1 | yes | - | 0.011 | 0.011 | yes |
-| ref-05 | same + taskset -c 0 | yes | - | 0.012 | 0.012 | yes |
-| raft-column | default | yes | - | 0.017 | 0.016 | - |
-| raft-column | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.014 | 0.014 | yes |
-| raft-column | same + set num_threads 1 | yes | - | 0.014 | 0.014 | yes |
-| raft-column | same + taskset -c 0 | yes | - | 0.018 | 0.018 | yes |
+| ref-05 | same + set num_threads 1 | yes | - | 0.012 | 0.011 | yes |
+| ref-05 | same + taskset -c 0 | yes | - | 0.013 | 0.013 | yes |
+| raft-column | default | yes | - | 0.016 | 0.016 | - |
+| raft-column | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.015 | 0.014 | yes |
+| raft-column | same + set num_threads 1 | yes | - | 0.015 | 0.014 | yes |
+| raft-column | same + taskset -c 0 | yes | - | 0.019 | 0.019 | yes |
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -957,9 +957,9 @@ Grid: a cross beam on the middle of a main beam, 100 kN where they meet. The tor
 
 A whole house (`models/house.sp`): 1134 nodes, 523 bars, 850 plates, 57 piles. The numbers of suanPan stand against the same formulas written again apart from it (the largest difference of a kind over its largest number) and against a separate calculation with other plates and bars.
 
-- `house`: exit 0, 0.82 s
+- `house`: exit 0, 0.83 s
 - `house-b31`: exit 0, 0.91 s
-- `house-modal`: exit 0, 3.93 s
+- `house-modal`: exit 0, 3.97 s
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
