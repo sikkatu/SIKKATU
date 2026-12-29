@@ -9,6 +9,7 @@
 //!   what the worst mistake on the site leaves (PR 5.2);
 //! * what the rafters of its roof weigh and how much of their strength is used (PR 5.7);
 //! * how much concrete and shuttering its release says it takes, and its schedules (PR 5.5);
+//! * how fast it sways by itself, and what part of it the modes found move (PR 6.1);
 //! * the same project taken the same way once more has the same files, byte for byte;
 //! * with every rectangle of its slabs cut into four the numbers stay where they are.
 //!
@@ -22,6 +23,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sikkatu_model::design::{CapKind, Design, NetKind, DESIGN, DESIGN_PREFIX};
+use sikkatu_model::modal::{Modal, MODAL};
 use sikkatu_model::rafters::{RoofFrame, ROOF, ROOF_PREFIX};
 use sikkatu_model::rebar::{Rebar, REBAR};
 use sikkatu_model::results::{Balance, Forces, Results, SagSaid, SlabForces, RUN_PREFIX};
@@ -89,6 +91,17 @@ pub struct Takes {
     pub written: String,
 }
 
+/// How it sways by itself (PR 6.1).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Swings {
+    /// To and fro once along X, along Y and round its middle, s.
+    pub periods_s: [f64; 3],
+    pub twists_first: bool,
+    /// How many modes were taken, and what part of the house they move along X and along Y, %.
+    pub modes: usize,
+    pub moved_pct: [f64; 2],
+}
+
 /// What was found of a house.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Look {
@@ -105,6 +118,7 @@ pub struct Look {
     /// Of the slab and of the beam that sag the most: how far, and how far they may.
     pub slab_mm: Option<[f64; 2]>,
     pub beam_mm: Option<[f64; 2]>,
+    pub swings: Swings,
     /// The largest difference between the loads of a case and the answer of the piles, % of
     /// the loads, and between the middles of the two, mm.
     pub balance_pct: f64,
@@ -141,6 +155,8 @@ pub struct Finer {
     pub shear: f64,
     /// What bends slabs and rafts, at the same places.
     pub slabs: f64,
+    /// How long the house takes to sway to and fro, % of that.
+    pub sways: f64,
 }
 
 impl Finer {
@@ -150,10 +166,11 @@ impl Finer {
         bends: 5.0,
         shear: 8.0,
         slabs: 8.0,
+        sways: 1.0,
     };
 
-    pub fn all(&self) -> [f64; 4] {
-        [self.piles, self.bends, self.shear, self.slabs]
+    pub fn all(&self) -> [f64; 5] {
+        [self.piles, self.bends, self.shear, self.slabs, self.sways]
     }
 }
 
@@ -257,6 +274,7 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
     let dir = p.join("runs").join(&run);
     let results: Results = read(dir.join("results.json"))?;
     let forces: Forces = read(dir.join("forces.json"))?;
+    let modal: Modal = read(dir.join(MODAL))?;
     let of_bars = run_of(p, DESIGN_PREFIX)?;
     let bars: Design = read(p.join("runs").join(&of_bars).join(DESIGN))?;
     let every: Rebar = read(p.join("runs").join(&of_bars).join(REBAR))?;
@@ -327,6 +345,12 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
         settles_mm: [s.settles.least_mm.0, s.settles.most_mm.0],
         slab_mm: sag(&s.slab),
         beam_mm: sag(&s.beam),
+        swings: Swings {
+            periods_s: periods(&modal)?.map(|t| (t * 100.0).round() / 100.0),
+            twists_first: s.sways.as_ref().is_some_and(|s| s.twists_first),
+            modes: modal.modes.len(),
+            moved_pct: [modal.moved_pct.x.0, modal.moved_pct.y.0],
+        },
         balance_pct: most(&mut results.balance.iter().map(off)),
         apart_mm: most(&mut results.balance.iter().map(|b| b.apart_mm.0)),
         columns: Beside::of(&columns),
@@ -352,9 +376,25 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
         rafters,
         takes: takes(&first)?,
         unlike,
-        finer: finer(&results, &forces, &cut),
+        finer: Finer {
+            sways: apart(periods(&modal)?, periods(&cut.modal)?),
+            ..finer(&results, &forces, &cut)
+        },
         run,
     })
+}
+
+/// How long a house takes to sway to and fro along X, along Y and round its middle, s.
+fn periods(m: &Modal) -> Result<[f64; 3], String> {
+    let s = m.sways().ok_or("no modes")?;
+    let of = |n: u32| m.modes[n as usize - 1].period_s.0;
+    Ok([&s.x, &s.y, &s.twist].map(|w| of(w.mode)))
+}
+
+/// The largest difference of two such numbers, % of the first.
+fn apart(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let pairs = a.iter().zip(&b);
+    pairs.fold(0.0, |m, (a, b)| m.max(100.0 * (a - b).abs() / a))
 }
 
 /// The nets of a house in a word: `10@200+2`, with one of a raft `10@200 raft 12@200`.
@@ -434,6 +474,7 @@ fn finer(r: &Results, f: &Forces, cut: &Analysis) -> Finer {
         bends: bends.pct(),
         shear: shear.pct(),
         slabs: slabs(false).max(slabs(true)),
+        ..Finer::default()
     }
 }
 

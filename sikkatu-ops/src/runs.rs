@@ -10,15 +10,15 @@
 //! * `runs.list`: every run, the newest first, with its kind and whether it was made for the
 //!   house as it stands (`fresh`).
 //! * `runs.get {run?, part?, ids?}`: a part of a run: of an analysis its `summary` (with the
-//!   balance of the loads), `piles`, `columns`, `beams` or `slabs`, or `second`, how the second
-//!   calculation by another program compares with it (PR 4.5); of a plan its `candidates`; of
-//!   a `design` (PR 5.2) its steel and its summary, or the bars of the columns, the beams, the
-//!   slabs and the stairs of `ids`; its `rebar` (PR 5.3), what to buy and the positions, or the
-//!   bars of the parts `ids` one set after another; its `cuts`, how the bars of the shops are
-//!   cut into the positions; of a `roof` (PR 5.7) its summary with what it was reckoned for and
-//!   its joints, or the members with the marks of `ids`. `ids` leaves the named elements.
-//!   Without `run` it is the analysis, the design or the frame of the roof of the house as it
-//!   stands, or the newest there is.
+//!   balance of the loads), `piles`, `columns`, `beams` or `slabs`, `modes`, how the house sways
+//!   by itself (PR 6.1), or `second`, how the second calculation by another program compares with
+//!   it (PR 4.5); of a plan its `candidates`; of a `design` (PR 5.2) its steel and its summary,
+//!   or the bars of the columns, the beams, the slabs and the stairs of `ids`; its `rebar`
+//!   (PR 5.3), what to buy and the positions, or the bars of the parts `ids` one set after
+//!   another; its `cuts`, how the bars of the shops are cut into the positions; of a `roof`
+//!   (PR 5.7) its summary with what it was reckoned for and its joints, or the members with the
+//!   marks of `ids`. `ids` leaves the named elements. Without `run` it is the analysis, the
+//!   design or the frame of the roof of the house as it stands, or the newest there is.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -31,10 +31,11 @@ use serde_json::{json, Value};
 use sikkatu_model::cooling::LOADS_PREFIX;
 use sikkatu_model::design::DESIGN_PREFIX;
 use sikkatu_model::lang::{object, ByLang, TextFile};
+use sikkatu_model::modal::{Modal, Mode, MODAL};
 use sikkatu_model::rafters::ROOF_PREFIX;
 use sikkatu_model::rebar::{BarSet, Cut, Position, Rebar};
 use sikkatu_model::results::{scheme_hash, Results, Second, RESULTS, RUN_PREFIX};
-use sikkatu_model::{Project, SpcId};
+use sikkatu_model::{sha256_hex, Project, SpcId};
 
 use crate::call::{CallCode, CallError};
 use crate::design::Designed;
@@ -107,18 +108,29 @@ pub struct Analysed {
     /// Whether it was made for the frame and the loads as they stand.
     pub fresh: bool,
     pub results: Results,
+    /// How the house sways by itself (PR 6.1): none in a run of an earlier version.
+    pub modal: Option<Modal>,
     /// What another program found for the same house (PR 4.5), where there was one.
     pub second: Option<Second>,
 }
 
+/// `modal.json` of a run, if it is the one its results were written with.
+fn modal_of(dir: &Path, results: &Results) -> Option<Modal> {
+    let text = fs::read_to_string(dir.join(MODAL)).ok()?;
+    let own = results.modal_sha256.as_ref() == Some(&sha256_hex(text.as_bytes()));
+    serde_json::from_str(&text).ok().filter(|_| own)
+}
+
 fn read_analysis(root: &Path, run: &str, model: &Project) -> Option<Analysed> {
-    let text = fs::read_to_string(root.join(RUNS).join(run).join(RESULTS)).ok()?;
+    let dir = root.join(RUNS).join(run);
+    let text = fs::read_to_string(dir.join(RESULTS)).ok()?;
     let results: Results = serde_json::from_str(&text).ok()?;
     let norms = sikkatu_norms::package(model.meta.norm_package.as_str())?;
     let now = scheme_hash(model, norms.hash()).ok()?;
     Some(Analysed {
         run: run.to_string(),
         fresh: now == results.scheme_hash,
+        modal: modal_of(&dir, &results),
         results,
         second: crate::second::read(root, run),
     })
@@ -181,6 +193,7 @@ pub enum RunPart {
     Columns,
     Beams,
     Slabs,
+    Modes,
     Second,
     Design,
     Rebar,
@@ -417,6 +430,20 @@ fn turns_of(
     })
 }
 
+/// The modes for one who reads them: without the numbers only a program needs.
+fn modes_of(m: &Modal) -> Value {
+    let mode = |m: &Mode| {
+        json!({
+            "n": m.n,
+            "period_s": m.period_s,
+            "f_hz": m.f_hz,
+            "mass_pct": m.eff_mass_pct,
+            "twist_pct": m.twist_pct,
+        })
+    };
+    m.modes.iter().map(mode).collect()
+}
+
 /// `runs.get`.
 fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: RunsGetArgs = typed(args)?;
@@ -509,6 +536,7 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
         RunPart::Columns => ("columns", list(&|| serde_json::to_value(&r.columns))?),
         RunPart::Beams => ("beams", list(&|| serde_json::to_value(&r.beams))?),
         RunPart::Slabs => ("slabs", list(&|| serde_json::to_value(&r.slabs))?),
+        RunPart::Modes => ("modes", found.modal.as_ref().map(modes_of).into()),
         RunPart::Second => (
             "second",
             serde_json::to_value(&found.second).map_err(internal)?,
@@ -527,6 +555,16 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
     };
     let mut out = json!({"run": found.run, "fresh": found.fresh});
     out[key] = value;
+    if let (RunPart::Modes, Some(m)) = (a.part, &found.modal) {
+        for (key, v) in [
+            ("moved_pct", serde_json::to_value(&m.moved_pct)),
+            ("need_pct", serde_json::to_value(m.need_pct)),
+            ("total_mass_t", serde_json::to_value(m.total_mass_t)),
+            ("levels", serde_json::to_value(&m.levels)),
+        ] {
+            out[key] = v.map_err(internal)?;
+        }
+    }
     if a.part == RunPart::Summary {
         out["balance"] = serde_json::to_value(&r.balance).map_err(internal)?;
         out["scheme"] = serde_json::to_value(&r.scheme).map_err(internal)?;

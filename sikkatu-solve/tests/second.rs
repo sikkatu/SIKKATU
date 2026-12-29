@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! A scheme as a model of suanPan and the way back from its answers (PR 4.5). suanPan itself
 //! runs in CI (`cargo xtask second-check`, `.github/workflows/suanpan.yml`); here the text of a
-//! small model, the loads at its joints, and the answers kept for `house-a`.
+//! small model, the loads at its joints, and the answers kept for `house-a`, under its loads and
+//! pushed in its modes (PR 6.1).
 
 use std::fs;
 use std::path::Path;
@@ -296,7 +297,8 @@ R1-U6.txt 1 0 0 -1.5 0 0 0
 fn the_answers_for_a_sample() {
     let p = sample("house-a");
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str()).unwrap();
-    let (a, deck) = analyse_twice(&p, norms).unwrap();
+    let (a, decks) = analyse_twice(&p, norms).unwrap();
+    let deck = decks.loads;
     assert_eq!(a.results, analyse(&p, norms).unwrap().results);
     let kept = fs::read_to_string(tests_dir().join("solve/house-a.suanpan.txt")).unwrap();
     let row = |file: &str| {
@@ -308,7 +310,7 @@ fn the_answers_for_a_sample() {
     let pairs = deck.answers(&gathered).unwrap();
     let compared = compare(&pairs);
     let kinds: Vec<What> = compared.iter().map(|c| c.what).collect();
-    assert_eq!(kinds, What::ALL);
+    assert_eq!(kinds, What::UNDER_LOADS);
     for c in &compared {
         assert!(c.agrees(), "{c:?}");
     }
@@ -335,6 +337,61 @@ fn the_answers_for_a_sample() {
             .collect();
         assert_eq!(&no(deck.answers(&text)), asked, "{bad}");
     }
+}
+
+/// A house pushed in its modes goes where they say: by our own statics of the loads as they stand
+/// in the text for suanPan, and by the answers kept for `house-a`. One whose modes have
+/// frequencies 2 % off does not.
+#[test]
+fn a_house_pushed_in_its_modes() {
+    let p = sample("house-a");
+    let norms = sikkatu_norms::package(p.meta.norm_package.as_str()).unwrap();
+    let deck = analyse_twice(&p, norms).unwrap().1.sways;
+    let house = House::new(&p, norms, &norms.analysis().forces, 1).unwrap();
+    // `cload TAG 0 N U1 NODE`, the nodes from 1.
+    let puts: Vec<Put> = deck
+        .text
+        .lines()
+        .filter_map(|l| l.strip_prefix("cload "))
+        .map(|l| {
+            let words: Vec<&str> = l.split(' ').collect();
+            let axis = ["U1", "U2", "U3"].iter().position(|w| *w == words[3]);
+            let mut f = [0.0; 3];
+            f[axis.unwrap()] = words[2].parse().unwrap();
+            let joint = words[4].parse::<usize>().unwrap() - 1;
+            Put::Joint {
+                joint,
+                f,
+                m: [0.0; 3],
+            }
+        })
+        .collect();
+    let goes = Structure::new(&house.scheme).unwrap().solve(&puts).shifts;
+    let joint = |file: &str| -> usize {
+        let of = |j: &usize| sikkatu_solve::deck::node_file(*j) == file;
+        (0..house.scheme.joints.len()).find(of).unwrap()
+    };
+    let mut most = 0.0f64;
+    for a in &deck.asked {
+        assert_eq!((a.what, a.of.len(), a.of[0].1), (What::Sway, 1, 1.0));
+        let there = goes[joint(&a.file)][a.of[0].0];
+        assert!((there - a.ours).abs() < 1e-6, "{a:?}: {there}");
+        most = most.max(a.ours.abs());
+    }
+    // Every column along X and along Y wherever a floor holds it, pushed by 1 m/s²: 15 mm.
+    assert!(deck.asked.len() >= 6 * p.structure.columns.len());
+    assert!((14.0..16.0).contains(&most), "{most}");
+
+    let kept = fs::read_to_string(tests_dir().join("solve/house-a.sways.txt")).unwrap();
+    let agrees = |by: f64| {
+        let mut deck = deck.clone();
+        deck.asked.iter_mut().for_each(|a| a.ours *= by);
+        let c = compare(&deck.answers(&kept).unwrap());
+        assert_eq!((c.len(), c[0].what), (1, What::Sway));
+        c[0].agrees()
+    };
+    assert!(agrees(1.0));
+    assert!(!agrees(1.0 / (1.02 * 1.02)) && !agrees(1.02 * 1.02));
 }
 
 #[test]

@@ -601,6 +601,8 @@
       "slab": "La losa {axes} es la que más se flecha: {mm} mm, y se permiten {limit} mm.",
       "beam": "De las vigas, la {axes} es la que más se flecha: {mm} mm, y se permiten {limit} mm.",
       "weight": "Todo lo que carga la casa, {t} t, llega a los pilotes.",
+      "sways": "Si se empuja la casa, su estructura va y viene en {x} s a lo largo de X y en {y} s a lo largo de Y. Los muros también la sostienen, así que la casa real oscila más rápido.",
+      "twists": "Con un empujón, esta casa gira antes de oscilar: sus extremos están menos sujetos que el centro. En un sismo, eso castiga más a las columnas de las esquinas.",
       "second": "Dos programas distintos, Sikkatu y {program}, calcularon la casa y sus números coinciden."
     }
   },
@@ -640,6 +642,8 @@
     "over": "le llegan {kn} kN y puede cargar {allow} kN",
     "pulled": "lo jalan hacia arriba con {kn} kN",
     "sag": "la flecha es de {mm} mm en un claro de {span} m y el límite es de {limit} mm",
+    "moved": "los modos mueven {x} % de la masa de la casa a lo largo de X y {y} % a lo largo de Y, y se necesita al menos {need} %",
+    "missed": "modos de vibrar que el programa no encontró: {n}",
     "differ": "{what}: {ours} en Sikkatu y {theirs} en {program}",
     "between": "; ",
     "pile": "carga del pilote {id}, kN",
@@ -647,6 +651,7 @@
     "axial": "fuerza axial en {id}, kN",
     "bend": "momento flexionante en {id}, kN·m",
     "slab": "momento flexionante en la losa {id}, kN·m/m",
+    "sway": "desplazamiento lateral de {id} con un empujón, mm",
     "no_start": "no se pudo iniciar suanPan ({detail})",
     "no_time": "suanPan no respondió en {detail} s",
     "no_output": "suanPan imprimía sin parar",

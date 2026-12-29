@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask solve-golden [--update]` (PR 4.4): what the analysis gives for each sample,
-//! `results.json` of `solve.run`, against `tests/solve/<sample>.results.json`; and for
-//! [`DRAWN`] the file a program draws it from, `model.results.json` of a release, against
-//! `tests/solve/<sample>.model.results.json` (PR 4.6).
+//! `results.json` and `modal.json` of `solve.run`, against `tests/solve/<sample>.results.json`
+//! and `<sample>.modal.json` (PR 6.1); and for [`DRAWN`] the file a program draws it from,
+//! `model.results.json` of a release, against `tests/solve/<sample>.model.results.json`
+//! (PR 4.6).
 //!
 //! The samples keep no loads in their models, so they are built anew each time: a change of
 //! the loads, of the norms or of the analysis shows here number by number. The hash of
@@ -11,7 +12,7 @@
 //! named and the exit code is 1; `--update` writes the files, never in CI.
 //!
 //! Whether the numbers are right is another question: `tests/solve/<sample>.expected.json`
-//! has them from a separate calculation (`sikkatu-solve/tests/houses.rs`).
+//! has them from a separate calculation (`sikkatu-solve/tests/houses.rs` and `sways.rs`).
 
 use std::path::Path;
 
@@ -69,6 +70,7 @@ pub fn texts(root: &Path, name: &str) -> Result<Vec<(String, String)>, String> {
         out.push((format!("{name}.model.results.json"), drawn(&p, &a, &text)?));
     }
     out.push((format!("{name}.results.json"), text));
+    out.push((format!("{name}.modal.json"), a.modal_json));
     Ok(out)
 }
 

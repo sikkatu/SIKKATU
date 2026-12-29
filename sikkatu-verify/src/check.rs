@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use sikkatu_model::brought::Brought;
 use sikkatu_model::cooling::CoolingLoads;
 use sikkatu_model::design::Design;
+use sikkatu_model::modal::Modal;
 use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::{Forces, Results, Second};
@@ -75,6 +76,8 @@ pub struct Beside<'a> {
     pub release: Option<&'a Path>,
     /// The analysis of the house (`solve.run`, PR 4.4).
     pub results: Option<&'a Results>,
+    /// How the house sways by itself, of the same run (PR 6.1).
+    pub modal: Option<&'a Modal>,
     /// What another program found for the same house (PR 4.5).
     pub second: Option<&'a Second>,
     /// The bars of the columns and beams (`design.run`, PR 5.2), and the hash of the numbers
@@ -117,6 +120,7 @@ pub struct CheckCtx<'a> {
     /// Those of [`Beside`].
     pub release: Option<&'a Path>,
     pub results: Option<&'a Results>,
+    pub modal: Option<&'a Modal>,
     pub second: Option<&'a Second>,
     pub design: Option<&'a Design>,
     pub design_rules: Option<&'a Sha256Hex>,
@@ -141,6 +145,7 @@ impl<'a> CheckCtx<'a> {
             norms: sikkatu_norms::package(model.meta.norm_package.as_str()),
             release: beside.release,
             results: beside.results,
+            modal: beside.modal,
             second: beside.second,
             design: beside.design,
             design_rules: beside.design_rules,

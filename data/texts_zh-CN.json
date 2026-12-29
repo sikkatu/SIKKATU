@@ -601,6 +601,8 @@
       "slab": "挠度最大的是板 {axes}：{mm} 毫米，允许 {limit} 毫米。",
       "beam": "梁中挠度最大的是 {axes}：{mm} 毫米，允许 {limit} 毫米。",
       "weight": "房屋承受的全部荷载 {t} 吨都传到了桩上。",
+      "sways": "推一下房屋，框架沿 X 往返摆动一次需 {x} 秒，沿 Y 需 {y} 秒。墙体也在支撑它，所以真实的房屋摆动得更快。",
+      "twists": "受推时，这座房屋先扭转后摆动：它的两端比中间撑得弱。地震时，角柱受力最不利。",
       "second": "两个不同的程序（Sikkatu 和 {program}）分别计算了这座房子，结果一致。"
     }
   },
@@ -640,6 +642,8 @@
     "over": "它承受 {kn} kN，允许 {allow} kN",
     "pulled": "它受到 {kn} kN 的上拔力",
     "sag": "跨度 {span} m，挠度 {mm} mm，允许 {limit} mm",
+    "moved": "各振型带动的房屋质量沿 X 为 {x} %，沿 Y 为 {y} %，至少需要 {need} %",
+    "missed": "程序未找到的振型：{n} 个",
     "differ": "{what}：Sikkatu 为 {ours}，{program} 为 {theirs}",
     "between": "；",
     "pile": "桩 {id} 承受的荷载（kN）",
@@ -647,6 +651,7 @@
     "axial": "{id} 的轴力（kN）",
     "bend": "{id} 的弯矩（kN·m）",
     "slab": "板 {id} 的弯矩（kN·m/m）",
+    "sway": "推动时 {id} 的侧移（mm）",
     "no_start": "无法启动 suanPan（{detail}）",
     "no_time": "suanPan 在 {detail} 秒内没有给出结果",
     "no_output": "suanPan 输出不停",

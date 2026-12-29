@@ -1058,6 +1058,7 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         release: staged.as_deref(),
         cad: cad.as_deref(),
         results: analysis.map(|a| &a.results),
+        modal: analysis.and_then(|a| a.modal.as_ref()),
         second: analysis.and_then(|a| a.second.as_ref()),
         packs: Some(&packs),
         rafters: roof.as_ref().map(|f| &f.frame),

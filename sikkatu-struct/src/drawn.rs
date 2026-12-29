@@ -11,14 +11,14 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use sikkatu_model::lang::{num, object, ByLang, TextFile};
+use sikkatu_model::lang::{num, num2, object, ByLang, TextFile};
 use sikkatu_model::loads_file::{version_of, ModelFile, ProjectOf};
-use sikkatu_model::results::{BarForces, Forces, Results, Sag, Second, SlabForces};
+use sikkatu_model::results::{BarForces, Forces, Results, Sag, Second, SlabForces, Sway};
 use sikkatu_model::results_file::{
     BarResult, CheckOf, ElementResult, ForceKind, ForceOf, MomentOf, Peak, PileBack, ResultsFile,
     Said, SlabField, SlabMoment, Units, FORMAT,
 };
-use sikkatu_model::{CmbId, Issue, Project, Real, Xyz};
+use sikkatu_model::{CmbId, Issue, LoadCase, Project, Real, Xyz};
 use sikkatu_norms::ends::Ends;
 use sikkatu_norms::weights::G;
 
@@ -46,6 +46,10 @@ struct Sentences {
     beam: String,
     /// All that lies on the house comes to the piles.
     weight: String,
+    /// How long the frame takes to sway to and fro, `{x}` and `{y}` s, and what is said when it
+    /// turns first (PR 6.1).
+    sways: String,
+    twists: String,
     /// Another program gives the same numbers.
     second: String,
 }
@@ -279,6 +283,7 @@ fn slab(s: &SlabForces, top: i64, ends: &Ends, on: String) -> SlabField {
 /// What the analysis says, in sentences: what is wrong first, then the few numbers of its
 /// summary, then why to believe them.
 fn summary(
+    p: &Project,
     of: &RunOf,
     places: &BTreeMap<String, Place>,
     guid: &dyn Fn(&str) -> String,
@@ -340,12 +345,23 @@ fn summary(
     if let Some(c) = &s.column {
         say(&t.column, Some(c.id.as_str()), &[("t", num(c.t.0))]);
     }
-    let kn: f64 = of.results.balance.iter().map(|b| b.loads_kn.0).sum();
+    // Snow that lies otherwise is the same snow: it stands in the place of what is counted here.
+    let cases = p.loads.cases.iter().filter(|c| c.instead_of.is_none());
+    let balance = |c: &LoadCase| of.results.balance.iter().find(|b| b.case == c.id);
+    let kn: f64 = cases.filter_map(balance).map(|b| b.loads_kn.0).sum();
     say(
         &t.weight,
         None,
         &[("t", num((kn / G * 10.0).round() / 10.0))],
     );
+    if let Some(sways) = &s.sways {
+        let period = |s: &Sway| num2(s.period_s.0);
+        let with = [("x", period(&sways.x)), ("y", period(&sways.y))];
+        say(&t.sways, None, &with);
+        if sways.twists_first {
+            say(&t.twists, None, &[]);
+        }
+    }
     if let Some(second) = of.second.filter(|s| s.agrees() == Some(true)) {
         say(&t.second, None, &[("program", second.program.clone())]);
     }
@@ -427,7 +443,7 @@ pub fn results_file(
         });
     }
     let places = places(p, guid);
-    let summary = summary(&of, &places, guid);
+    let summary = summary(p, &of, &places, guid);
     let elements = places.into_iter().map(|(id, place)| {
         let element = ElementResult {
             checks: checks.get(id.as_str()).cloned().unwrap_or_default(),

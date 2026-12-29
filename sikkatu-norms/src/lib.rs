@@ -269,6 +269,24 @@ pub struct Analysis {
     pub sag_source: Source,
 }
 
+/// How the package has the free vibrations of a house found (PR 6.1).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Vibration {
+    /// How much of a design load sways with the house: of one that is there always, of one that
+    /// is there for a short time, and of the part of such a load that acts long.
+    pub permanent: f64,
+    pub short: f64,
+    pub long: f64,
+    pub mass_source: Source,
+    /// How many forms are looked for; the next number where these move too little of the house.
+    pub counts: Vec<usize>,
+    /// The share of the mass the forms must move along X and along Y.
+    pub enough: f64,
+    /// No form that moves more than this share may be left out.
+    pub each: f64,
+    pub forms_source: Source,
+}
+
 /// How piles stand.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct PileLayout {
@@ -327,6 +345,9 @@ pub trait NormPackage: Sync {
 
     /// What a frame is analysed with before its reinforcement is known (PR 4.4).
     fn analysis(&self) -> &Analysis;
+    /// What of the loads sways with a house, and how many of its forms of vibration count (PR
+    /// 6.1). [`NormPackage::hash`] does not cover it: no load depends on it, and no force yet.
+    fn vibration(&self) -> &Vibration;
     /// The largest sag of a beam or a floor in view over a span, mm, under what acts long; a
     /// cantilever counts as a span twice its length.
     fn sag_limit_mm(&self, span_mm: f64) -> f64;

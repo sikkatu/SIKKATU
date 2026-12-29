@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `solve.run` (PR 4.4): the analysis of the house under its loads (`sikkatu-solve`). The
 //! model stays as it is; what the analysis gives goes into `runs/solve-<hash>/`
-//! (`results.json` and `forces.json`, [`sikkatu_model::results`]).
+//! (`results.json`, `forces.json` and `modal.json`, [`sikkatu_model::results`]).
 //!
 //! The answer names the run, the few numbers to say first (`summary`: the pile nearest to
 //! what it may carry, how far the piles settle, the column that brings the most down, the
-//! slab and the beam that sag the most for their spans) and what the check `results` says of
-//! them. The same house gives the same run on every machine.
+//! slab and the beam that sag the most for their spans, how fast the house sways by itself) and
+//! what the check `results` says of them. The same house gives the same run on every machine.
 //!
 //! No loads, and a frame a part of which nothing holds, are `op-failed`. A stale frame,
 //! stale loads and a frame without a foundation stop the call at the gate.
@@ -19,10 +19,11 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 use sikkatu_model::lang::list_sep;
+use sikkatu_model::modal::{Modal, MODAL};
 use sikkatu_model::results::{Forces, Results, Second, FORCES, RESULTS, RUN_PREFIX};
 use sikkatu_model::{sha256_hex, to_canonical, Code, Issue, Project};
 use sikkatu_norms::NormPackage;
-use sikkatu_solve::{analyse, analyse_twice, Analysis, Deck, Unfit};
+use sikkatu_solve::{analyse, analyse_twice, Analysis, Decks, Unfit};
 use sikkatu_struct::RunOf;
 use sikkatu_verify::{verify_in, Beside, Scope};
 
@@ -71,10 +72,12 @@ pub fn findings(
     op: &str,
     model: &Project,
     results: &Results,
+    modal: Option<&Modal>,
     second: Option<&Second>,
 ) -> Result<Vec<Issue>, CallError> {
     let beside = Beside {
         results: Some(results),
+        modal,
         second,
         ..Beside::default()
     };
@@ -128,7 +131,7 @@ pub fn released(model: &Project, root: &Path) -> Result<Released, CallError> {
     let Some(a) = crate::runs::analysis_of(root, model) else {
         return Ok(Released::None);
     };
-    let issues = findings(OP, model, &a.results, a.second.as_ref())?;
+    let issues = findings(OP, model, &a.results, a.modal.as_ref(), a.second.as_ref())?;
     if let Some(i) = issues.iter().find(|i| NOT_TO_SHOW.contains(&i.code)) {
         return Ok(Released::LeftOut(i.clone()));
     }
@@ -178,24 +181,25 @@ pub(crate) fn solved(
         true => crate::second::program(op, ctx)?,
         false => None,
     };
-    let (a, deck) = match suanpan {
+    let (a, decks) = match suanpan {
         Some(_) => analyse_twice(model, norms).map_err(|e| refused(op, e))?,
         None => {
             let a = analyse(model, norms).map_err(|e| refused(op, e))?;
-            (a, Deck::default())
+            (a, Decks::default())
         }
     };
     let (run, text) = run_of(&a.results)?;
     if ctx.touches_files() {
         let mut files = vec![
             (FORCES, a.forces_json.as_bytes()),
+            (MODAL, a.modal_json.as_bytes()),
             (RESULTS, text.as_bytes()),
         ];
         files.extend(more);
         write_run(ctx, &run, &files)?;
     }
     let second = match suanpan {
-        Some(program) => Some(crate::second::of_run(op, ctx, &run, &program, &deck)?),
+        Some(program) => Some(crate::second::of_run(op, ctx, &run, &program, &decks)?),
         None => crate::second::read(ctx.root, &run),
     };
     Ok((run, a, second))
@@ -217,7 +221,7 @@ fn solve_run(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallE
         "file": format!("{RUNS}/{run}/{RESULTS}"),
         "summary": a.results.summary,
         "second": crate::second::said(second.as_ref()),
-        "issues": findings(OP, model, &a.results, second.as_ref())?,
+        "issues": findings(OP, model, &a.results, Some(&a.modal), second.as_ref())?,
     }))
 }
 

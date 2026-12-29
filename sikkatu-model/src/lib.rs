@@ -30,6 +30,7 @@ pub mod landing;
 pub mod lang;
 pub mod loads_file;
 pub mod mep;
+pub mod modal;
 pub mod model;
 pub mod patch;
 pub mod program;

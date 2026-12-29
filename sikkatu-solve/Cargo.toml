@@ -3,7 +3,7 @@ name = "sikkatu-solve"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "the analysis of a house: linear statics of its frame, foundation and piles (solve.run)"
+description = "the analysis of a house: linear statics and free vibrations of its frame, foundation and piles (solve.run)"
 
 [dependencies]
 sikkatu-model.workspace = true

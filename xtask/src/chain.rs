@@ -35,7 +35,7 @@ use serde_json::{json, Value};
 use sikkatu_ops::Reply;
 
 use crate::brief::TempDir;
-use crate::look::{Bars, Beside, Finer, Look};
+use crate::look::{Bars, Beside, Finer, Look, Swings};
 use crate::second::{HOUSES, UNDER_SNOW};
 
 /// The operations of the way in their order.
@@ -77,7 +77,7 @@ const PLAN: &str = "plan";
 const SIZES: &str = "sizes";
 /// The numbers of the houses.
 pub const KEPT: &str = "tests/solve/houses.tsv";
-const HEAD: [&str; 36] = [
+const HEAD: [&str; 38] = [
     "house",
     "run",
     "drawn",
@@ -87,6 +87,8 @@ const HEAD: [&str; 36] = [
     "settles_mm",
     "slab_mm",
     "beam_mm",
+    "sways_s",
+    "modes",
     "columns_by_hand",
     "groups_by_hand",
     "finer_pct",
@@ -300,7 +302,7 @@ pub fn faults(l: &Look) -> Vec<String> {
     if !l.unlike.is_empty() {
         out.push(format!("once more, other bytes: {}", l.unlike.join(", ")));
     }
-    let kinds = ["piles", "bending", "shear", "slabs"];
+    let kinds = ["piles", "bending", "shear", "slabs", "periods"];
     let limits = Finer::LIMITS.all();
     for ((kind, pct), limit) in kinds.into_iter().zip(l.finer.all()).zip(limits) {
         if pct > limit {
@@ -407,6 +409,13 @@ fn pair(v: &Option<[f64; 2]>) -> String {
     v.map_or("-".to_string(), |[a, b]| format!("{a}/{b}"))
 }
 
+/// The periods of a house, with a word when it turns first.
+fn sways(s: &Swings) -> String {
+    let all = s.periods_s.map(|v| format!("{v:.2}")).join(" ");
+    let turns = if s.twists_first { " turns" } else { "" };
+    all + turns
+}
+
 fn diameters(b: &Bars, by: &str) -> String {
     let all: Vec<String> = b.diameters_mm.iter().map(i64::to_string).collect();
     all.join(by)
@@ -419,6 +428,7 @@ pub fn row(name: &str, l: &Look) -> String {
     let b = &l.bars;
     let r = l.rafters.as_ref();
     let or_none = |v: Option<String>| v.unwrap_or("-".to_string());
+    let [x, y] = l.swings.moved_pct;
     [
         name.to_string(),
         l.run.clone(),
@@ -429,6 +439,8 @@ pub fn row(name: &str, l: &Look) -> String {
         format!("{}..{}", l.settles_mm[0], l.settles_mm[1]),
         pair(&l.slab_mm),
         pair(&l.beam_mm),
+        sways(&l.swings),
+        format!("{} {x:.1} {y:.1}", l.swings.modes),
         by_hand(&l.columns),
         by_hand(&l.groups),
         finer,
@@ -496,8 +508,8 @@ pub fn page(gone: &[Gone]) -> String {
          rectangle of the slabs is cut into four, %.\n\n\
          | house | weight, t | piles | the pile nearest to its limit, % | they settle, mm | \
          unknowns | columns by hand | groups of piles by hand | finer: piles | bending | shear | \
-         slabs | it |\n\
-         | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
+         slabs | periods | it |\n\
+         | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
         std::env::consts::ARCH
     );
     let by_hand = |b: &Beside| {
@@ -521,9 +533,27 @@ pub fn page(gone: &[Gone]) -> String {
                 l.finer.all().map(|v| format!("{v:.2}")).join(" | "),
             ]
             .join(" | "),
-            None => ["-"; 11].join(" | "),
+            None => ["-"; 12].join(" | "),
         };
         out.push_str(&format!("| {} | {cells} | {it} |\n", g.name));
+    }
+    out.push_str(
+        "\n## Sways\n\nPushed once, how long the frame of the house takes to go to and fro along X, \
+         along Y and round its middle; how many modes were taken, and what part of the house they \
+         move. The walls hold a real house as well: it is several times faster.\n\n\
+         | house | along X, s | along Y, s | round, s | turns first | modes | move along X, % | \
+         along Y, % |\n\
+         | --- | --- | --- | --- | --- | --- | --- | --- |\n",
+    );
+    for g in gone {
+        let cells = g.look.as_ref().map_or(["-"; 7].join(" | "), |l| {
+            let s = &l.swings;
+            let turns = if s.twists_first { "yes" } else { "no" };
+            let periods = s.periods_s.map(|v| format!("{v:.2}")).join(" | ");
+            let moved = s.moved_pct.map(|v| format!("{v:.1}")).join(" | ");
+            format!("{periods} | {turns} | {} | {moved}", s.modes)
+        });
+        out.push_str(&format!("| {} | {cells} |\n", g.name));
     }
     out.push_str(
         "\n## Bars\n\nThe steel of the house, and of it in the slabs, the raft, the stairs and the \
@@ -778,6 +808,12 @@ mod tests {
             settles_mm: [5.1, 7.8],
             slab_mm: None,
             beam_mm: Some([2.0, 22.0]),
+            swings: Swings {
+                periods_s: [0.643, 0.675, 0.54],
+                twists_first: true,
+                modes: 24,
+                moved_pct: [95.31, 97.0],
+            },
             balance_pct: 0.0,
             apart_mm: 0.0,
             columns: Beside {
@@ -826,6 +862,7 @@ mod tests {
                 bends: 2.4,
                 shear: 4.2,
                 slabs: 2.7,
+                sways: 0.13,
             },
         }
     }
@@ -859,7 +896,7 @@ mod tests {
         };
         let houses = [gone("house-a"), gone("mine")];
         let text = kept(&houses);
-        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22\t2027\t23\t24\t3.6\troof-1\t1627\t0.913\t14 def\t39.87\t43.5\t300.52\t19 ghi";
+        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.64 0.68 0.54 turns\t24 95.3 97.0\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7 0.1\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22\t2027\t23\t24\t3.6\troof-1\t1627\t0.913\t14 def\t39.87\t43.5\t300.52\t19 ghi";
         assert_eq!(text.lines().nth(1), Some(row));
         assert_eq!(text.lines().next().unwrap().split('\t').count(), HEAD.len());
         assert_eq!(other_than(&text, &houses), Vec::<String>::new());

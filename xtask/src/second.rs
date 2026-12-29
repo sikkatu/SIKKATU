@@ -7,7 +7,8 @@
 //! the plans of the sketches `p01`-`p03` and the first variant of the dialogue `c02`; the plans
 //! get the soil of `tests/geology/th01`, a frame and its loads. Then `solve.run` calculates them
 //! with suanPan at hand: the one of `--suanpan`, or that of the home of the user
-//! (`tools/suanpan-fetch.sh`).
+//! (`tools/suanpan-fetch.sh`). It calculates each twice: under its loads, and pushed in the modes
+//! it sways in by itself (PR 6.1).
 //!
 //! `b33`, whose terraces lie lower than its floors (PR 5.7), is on trial: it is calculated and in
 //! the report, and what comes of it does not fail the run.
@@ -17,8 +18,9 @@
 //! suanPan has found for `house-a`, and of every house where something is wrong its model, the
 //! words of suanPan and its answers.
 //!
-//! `--record` keeps what suanPan has found for `house-a` in `tests/solve/house-a.suanpan.txt`:
-//! the tests read it where suanPan is not at hand.
+//! `--record` keeps what suanPan has found for `house-a` in `tests/solve/house-a.suanpan.txt` and,
+//! pushed in its modes, in `tests/solve/house-a.sways.txt`: the tests read it where suanPan is not
+//! at hand.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -35,8 +37,12 @@ pub const HOUSES: [&str; 12] = [
 ];
 /// Calculated and reported, but nobody has seen yet how far apart the two are there.
 const ON_TRIAL: [&str; 1] = ["b33"];
-/// The house whose answers are kept, and where.
-const KEPT: (&str, &str) = ("house-a", "tests/solve/house-a.suanpan.txt");
+/// The house whose answers are kept, and which of them where.
+const KEPT: &str = "house-a";
+const KEPT_IN: [(&str, &str); 2] = [
+    ("answers.txt", "tests/solve/house-a.suanpan.txt"),
+    ("sways.answers.txt", "tests/solve/house-a.sways.txt"),
+];
 
 pub fn call(op: &str, args: Value, project: &Path, suanpan: Option<&Path>) -> Reply {
     let mut c = sikkatu_ops::Call::new(op);
@@ -192,7 +198,7 @@ pub struct Twice {
     pub name: String,
     pub unknowns: u64,
     pub second: Second,
-    /// The time suanPan says it took, s.
+    /// The time suanPan says it took for the two of them, s.
     pub seconds: Option<f64>,
     run: PathBuf,
 }
@@ -211,10 +217,13 @@ pub fn twice(root: &Path, dir: &Path, name: &str, suanpan: &Path) -> Result<Twic
     let results: Results =
         serde_json::from_str(&read("results.json")?).map_err(|e| e.to_string())?;
     let second = serde_json::from_str(&read("second.json")?).map_err(|e| e.to_string())?;
-    let seconds = read("suanpan/log.txt").ok().and_then(|log| {
+    let took = |log: &str| -> Option<f64> {
+        let log = read(log).ok()?;
         let (_, after) = log.split_once("Time Wasted:")?;
         after.split_whitespace().next()?.parse().ok()
-    });
+    };
+    let seconds = took("suanpan/log.txt").zip(took("suanpan/sways.log.txt"));
+    let seconds = seconds.map(|(loads, sways)| loads + sways);
     Ok(Twice {
         name: name.to_string(),
         unknowns: results.scheme.unknowns,
@@ -263,8 +272,8 @@ pub fn table(rows: &[Twice]) -> String {
         "# Houses calculated twice: by sikkatu and by {program}\n\n\
          The largest difference of each kind in % of the largest number of the kind in the house, \
          where it is, and over how many places.\n\n\
-         | house | unknowns | piles | goes down | along bars | bending of bars | bending of slabs | {program}, s | the two |\n\
-         | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+         | house | unknowns | piles | goes down | along bars | bending of bars | bending of slabs | sways | {program}, s | the two |\n\
+         | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
     );
     for t in rows {
         out.push_str(&row(t));
@@ -280,9 +289,12 @@ pub fn report(dir: &Path, rows: &[Twice]) -> std::io::Result<()> {
     for t in rows {
         let wrong = t.second.agrees() != Some(true);
         for (file, kept) in [
-            ("answers.txt", wrong || t.name == KEPT.0),
+            ("answers.txt", wrong || t.name == KEPT),
             ("model.sp", wrong),
             ("log.txt", wrong),
+            ("sways.answers.txt", wrong || t.name == KEPT),
+            ("sways.sp", wrong),
+            ("sways.log.txt", wrong),
         ] {
             let from = t.run.join("suanpan").join(file);
             if kept && from.is_file() {
@@ -374,14 +386,14 @@ pub fn run(args: &[String]) -> i32 {
         }
     }
     if a.record {
-        let kept = rows.iter().find(|t| t.name == KEPT.0);
-        let done = kept.map(|t| fs::copy(t.run.join("suanpan/answers.txt"), root.join(KEPT.1)));
-        match done {
-            Some(Ok(_)) => println!("second-check: wrote {}", KEPT.1),
-            _ => {
-                eprintln!("second-check: no answers for {} to keep", KEPT.0);
+        let kept = rows.iter().find(|t| t.name == KEPT);
+        for (file, to) in KEPT_IN {
+            let from = kept.map(|t| t.run.join("suanpan").join(file));
+            if from.is_none_or(|from| fs::copy(from, root.join(to)).is_err()) {
+                eprintln!("second-check: no answers for {KEPT} to keep");
                 return 1;
             }
+            println!("second-check: wrote {to}");
         }
     }
     println!(

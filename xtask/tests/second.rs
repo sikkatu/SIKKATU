@@ -17,7 +17,8 @@ fn houses_are_calculated_twice() {
     let stub = root.join("tests/stub/suanpan-answers");
     let known = twice(&root, work.path(), "house-a", &stub).unwrap();
     assert_eq!(known.second.agrees(), Some(true), "{:?}", known.second);
-    assert_eq!((known.unknowns, known.seconds), (7296, Some(0.1)));
+    // Under its loads and pushed in its modes: 0.1 s each.
+    assert_eq!((known.unknowns, known.seconds), (7296, Some(0.2)));
     let other = twice(&root, work.path(), "house-b", &stub).unwrap();
     assert_eq!(other.second.agrees(), None);
     let rows = [known, other];
@@ -29,6 +30,7 @@ fn houses_are_calculated_twice() {
     left.sort();
     let want = [
         "house-a.answers.txt",
+        "house-a.sways.answers.txt",
         "house-b.log.txt",
         "house-b.model.sp",
         "houses.md",
@@ -39,6 +41,9 @@ fn houses_are_calculated_twice() {
         page.contains("| house-a | 7296 | 0.05 (pil-1 of 29) |"),
         "{page}"
     );
+    let row = page.lines().find(|l| l.starts_with("| house-a |")).unwrap();
+    let cells: Vec<&str> = row.split(" | ").collect();
+    assert!(cells[7].ends_with(" of 96)"), "{row}");
     assert!(page.contains("| house-b | 22854 | - | - |"), "{page}");
     assert!(page.contains("no answer: Answer R1-U"), "{page}");
 }

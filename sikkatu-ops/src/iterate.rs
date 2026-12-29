@@ -370,7 +370,7 @@ impl Tries<'_> {
         let (loads, report) = built.map_err(|e| crate::loads::refused(OP, &model, e))?;
         crate::loads::put(&mut model, loads);
         let analysis = analyse(&model, self.norms).map_err(|e| crate::solve::refused(OP, e))?;
-        let mut issues = crate::solve::findings(OP, &model, &analysis.results, None)?;
+        let mut issues = crate::solve::findings(OP, &model, &analysis.results, None, None)?;
         let (run, _) = crate::solve::run_of(&analysis.results)?;
         let roof = self.roof(&model);
         let forces = &analysis.forces;
@@ -855,7 +855,8 @@ fn keep(
     let framed = framed.as_ref().map(|f| f.run.as_str());
     crate::design::under_roof(&mut answer, &house.model, framed);
     answer["second"] = crate::second::said(second.as_ref());
-    let mut issues = crate::solve::findings(OP, &house.model, &a.results, second.as_ref())?;
+    let (modal, second) = (Some(&a.modal), second.as_ref());
+    let mut issues = crate::solve::findings(OP, &house.model, &a.results, modal, second)?;
     let acting = (&a.forces, brought);
     let found = crate::design::findings(OP, &house.model, of, acting, roof)?;
     issues.extend(found);

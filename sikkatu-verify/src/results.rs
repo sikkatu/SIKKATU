@@ -16,6 +16,8 @@
 //! * `pile-overload`, `pile-uplift`: a pile carries more than it may, or is pulled up;
 //! * `util-over` with `data.check` `deflection`: a floor or a beam sags more than the norms
 //!   allow. An estimate for cracked concrete: the reinforcement is not known yet;
+//! * `modal-mass-low`: the modes the house sways in by itself move less of it than the norms ask
+//!   for along X or along Y, or some slower than the last of them were not found (PR 6.1);
 //! * `solvers-differ`: another program has calculated the same house (PR 4.5) and gives other
 //!   numbers, by more than its other kinds of finite elements make;
 //! * `second-solver-failed`: that program was there and gave no answer. The analysis stands.
@@ -27,8 +29,9 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sikkatu_model::lang::{num, num2, object, ByLang, TextFile};
+use sikkatu_model::modal::Modal;
 use sikkatu_model::results::{scheme_hash, Results, Sag, Second, What, Why, SOLVER};
-use sikkatu_model::{Code, Issue};
+use sikkatu_model::{Code, Issue, Real};
 use sikkatu_norms::weights::G;
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -58,6 +61,10 @@ struct Texts {
     over: String,
     pulled: String,
     sag: String,
+    /// How much of the house its modes move: `{x}`, `{y}` and `{need}` %, and how many modes are
+    /// not found: `{n}`.
+    moved: String,
+    missed: String,
     /// A place where two programs differ: `{what}`, `{ours}` and `{theirs}` of `{program}`.
     differ: String,
     /// What stands between two such places, or two such columns.
@@ -68,6 +75,7 @@ struct Texts {
     axial: String,
     bend: String,
     slab: String,
+    sway: String,
     /// Why there is no second calculation.
     no_start: String,
     no_time: String,
@@ -84,6 +92,7 @@ impl Texts {
             What::Axial => &self.axial,
             What::Bend => &self.bend,
             What::Slab => &self.slab,
+            What::Sway => &self.sway,
         }
     }
 
@@ -200,6 +209,26 @@ fn by_hand(ctx: &CheckCtx, r: &Results) -> Option<Issue> {
     (!ids.is_empty()).then(|| found(Code::HandCountDiffers, ids, detail, data))
 }
 
+/// What the modes of the house leave out.
+fn of_modes(m: &Modal) -> Option<Issue> {
+    let t = texts();
+    // Never as much as is needed when it is a little less.
+    let pct = |v: Real| num((v.0 * 10.0).floor() / 10.0);
+    let detail = match m.missed {
+        0 => {
+            let with = [
+                ("x", pct(m.moved_pct.x)),
+                ("y", pct(m.moved_pct.y)),
+                ("need", pct(m.need_pct)),
+            ];
+            fill(&t.moved, &with)
+        }
+        n => fill(&t.missed, &[("n", n.to_string())]),
+    };
+    let data = json!({"moved_pct": m.moved_pct, "need_pct": m.need_pct, "missed": m.missed});
+    (!m.enough()).then(|| found(Code::ModalMassLow, Vec::new(), detail, data))
+}
+
 fn issues(ctx: &CheckCtx, r: &Results) -> Vec<Issue> {
     let t = texts();
     let mut out = Vec::new();
@@ -217,6 +246,8 @@ fn issues(ctx: &CheckCtx, r: &Results) -> Vec<Issue> {
         return out;
     }
     out.extend(ctx.second.and_then(of_second));
+    let of_run = ctx.modal.filter(|m| m.scheme_hash == r.scheme_hash);
+    out.extend(of_run.and_then(of_modes));
     for c in &ctx.model.loads.cases {
         let loads: f64 = c.loads.iter().map(|l| l.kn()).sum();
         let of_case = r.balance.iter().find(|b| b.case == c.id);
@@ -315,6 +346,7 @@ impl Check for ResultsCheck {
             Code::PileOverload,
             Code::PileUplift,
             Code::UtilOver,
+            Code::ModalMassLow,
             Code::SolversDiffer,
             Code::SecondSolverFailed,
         ]

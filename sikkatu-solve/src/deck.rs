@@ -16,7 +16,12 @@
 //! * the loads come to the nodes as forces by the lever, without the moments that [`crate::bar`]
 //!   and [`crate::plate`] give the joints: a mistake in those would show;
 //! * all the cases act at once and without factors: the equations of the scheme are the same for
-//!   every case, so one list of loads tries them all.
+//!   every case, so one list of loads tries them all;
+//! * the forms in which a house sways by itself are tried by statics too (PR 6.1): what pushes the
+//!   masses in a form must move the house just so, and moves it otherwise where the form or its
+//!   frequency is wrong. suanPan has a step that looks for frequencies (`step frequency`). It
+//!   keeps a square of numbers as wide as all the unknowns for them, two to six gigabytes for a
+//!   house of two storeys, and prints five digits; here the model of the loads will do.
 //!
 //! suanPan writes a file for each object it is asked about. So only some are: every pile, the
 //! ends of every beam and column and the place where it bends the most, and of each slab the
@@ -33,10 +38,13 @@ use crate::scheme::{cross, dot, minus, Put, Scheme, Spring, V3};
 /// How far apart the two calculations may be, as a share of the largest number of the kind in
 /// the house: more than two kinds of finite elements make. Over 43 houses they make 0.08 % for
 /// piles, 0.25 % for how far things go down, 0.12 % for the forces along bars, 1.1 % for what
-/// bends them and 8 % for slabs, near whose supports the moments change the fastest.
+/// bends them and 8 % for slabs, near whose supports the moments change the fastest. How far 42
+/// houses go sideways was worked out by the formulas of suanPan's elements: 1.3 % apart on a raft,
+/// into which the columns press where it is cut, 0.12 % on pile caps.
 pub const APART_FORCE: f64 = 0.01;
 pub const APART_BEND: f64 = 0.05;
 pub const APART_SLAB: f64 = 0.15;
+pub const APART_SWAY: f64 = 0.03;
 /// And what is never worth a word, whatever its share: kN, kN·m, kN·m per metre; mm.
 pub const NOTHING: f64 = 0.5;
 pub const NOTHING_MM: f64 = 0.1;
@@ -48,6 +56,7 @@ pub fn allowed(what: What, largest: f64) -> f64 {
         What::Down => (APART_FORCE, NOTHING_MM),
         What::Bend => (APART_BEND, NOTHING),
         What::Slab => (APART_SLAB, NOTHING),
+        What::Sway => (APART_SWAY, NOTHING_MM),
     };
     (share * largest).max(least)
 }
@@ -99,6 +108,15 @@ impl NoAnswer {
 impl Deck {
     /// The model of `scheme` with a file for each of the places.
     pub fn new(scheme: &Scheme, asked: Vec<Asked>) -> Deck {
+        Deck::called(HEAD, scheme, asked)
+    }
+
+    /// The same of a scheme pushed in its forms of vibration.
+    pub fn pushed(scheme: &Scheme, asked: Vec<Asked>) -> Deck {
+        Deck::called(PUSHED, scheme, asked)
+    }
+
+    fn called(head: &str, scheme: &Scheme, asked: Vec<Asked>) -> Deck {
         let mut files: BTreeSet<&str> = asked.iter().map(|a| a.file.as_str()).collect();
         let mut of = |count: usize, name: &dyn Fn(usize) -> String| -> Vec<usize> {
             (0..count)
@@ -111,7 +129,7 @@ impl Deck {
             plates: of(scheme.plates.len(), &|i| plate_file(scheme, i)),
         };
         Deck {
-            text: model(scheme, &objects),
+            text: called(head, scheme, &objects),
             asked,
         }
     }
@@ -256,16 +274,10 @@ fn through(t: f64) -> [(f64, f64); 3] {
     crate::scheme::gauss3().map(|(xi, w)| (xi * t / 2.0, w * t / 2.0))
 }
 
-/// The loads of every case together as forces and moments at the joints: by the lever along a
-/// bar, by the nearness to the corners on a plate.
-pub fn at_joints(scheme: &Scheme) -> Vec<[f64; 6]> {
-    let mut out = vec![[0.0; 6]; scheme.joints.len()];
-    let mut add = |j: usize, f: V3, by: f64| {
-        for (to, v) in out[j].iter_mut().zip(f) {
-            *to += v * by;
-        }
-    };
-    let mut turned: Vec<(usize, V3)> = Vec::new();
+/// The force of a load at the joints next to it, by the lever along a bar and by the nearness to
+/// the corners on a plate: `add` gets a joint, a force and the share of it that joint takes. The
+/// moment of a load at a joint is left out.
+pub fn by_lever(scheme: &Scheme, put: &Put, add: &mut dyn FnMut(usize, V3, f64)) {
     let length = |bar: usize| {
         let [a, b] = scheme.bars[bar].joints;
         let d = minus(scheme.joints[b], scheme.joints[a]);
@@ -276,54 +288,60 @@ pub fn at_joints(scheme: &Scheme) -> Vec<[f64; 6]> {
         let d = minus(scheme.joints[p.joints[2]], scheme.joints[p.joints[0]]);
         (p.joints, d[0], d[1])
     };
+    let corners = |mx: f64, my: f64| {
+        [
+            (1.0 - mx) * (1.0 - my),
+            mx * (1.0 - my),
+            mx * my,
+            (1.0 - mx) * my,
+        ]
+    };
+    match *put {
+        Put::Joint { joint, f, .. } => add(joint, f, 1.0),
+        Put::Bar { bar, from, to, q } => {
+            let (l, [a, b]) = (length(bar), scheme.bars[bar].joints);
+            // The sum of the load and its middle.
+            let long = to - from;
+            for (q, at) in [(q[0], from + long / 3.0), (q[1], from + 2.0 * long / 3.0)] {
+                // A straight line is two triangles, each with its weight at a third.
+                add(a, q, long / 2.0 * (1.0 - at / l));
+                add(b, q, long / 2.0 * at / l);
+            }
+        }
+        Put::BarPoint { bar, at, f } => {
+            let (l, [a, b]) = (length(bar), scheme.bars[bar].joints);
+            add(a, f, 1.0 - at / l);
+            add(b, f, at / l);
+        }
+        Put::Plate { plate, x, y, p } => {
+            let (joints, a, b) = sides(plate);
+            let (mx, my) = ((x[0] + x[1]) / 2.0 / a, (y[0] + y[1]) / 2.0 / b);
+            let all = [0.0, 0.0, p * (x[1] - x[0]) * (y[1] - y[0])];
+            for (j, part) in joints.into_iter().zip(corners(mx, my)) {
+                add(j, all, part);
+            }
+        }
+        Put::PlatePoint { plate, x, y, f } => {
+            let (joints, a, b) = sides(plate);
+            for (j, part) in joints.into_iter().zip(corners(x / a, y / b)) {
+                add(j, f, part);
+            }
+        }
+    }
+}
+
+/// The loads of every case together as forces and moments at the joints ([`by_lever`]).
+pub fn at_joints(scheme: &Scheme) -> Vec<[f64; 6]> {
+    let mut out = vec![[0.0; 6]; scheme.joints.len()];
+    let mut turned: Vec<(usize, V3)> = Vec::new();
     for put in scheme.cases.iter().flatten() {
-        match *put {
-            Put::Joint { joint, f, m } => {
-                add(joint, f, 1.0);
-                turned.push((joint, m));
+        by_lever(scheme, put, &mut |j, f, by| {
+            for (to, v) in out[j].iter_mut().zip(f) {
+                *to += v * by;
             }
-            Put::Bar { bar, from, to, q } => {
-                let (l, [a, b]) = (length(bar), scheme.bars[bar].joints);
-                // The sum of the load and its middle.
-                let long = to - from;
-                for (q, at) in [(q[0], from + long / 3.0), (q[1], from + 2.0 * long / 3.0)] {
-                    // A straight line is two triangles, each with its weight at a third.
-                    add(a, q, long / 2.0 * (1.0 - at / l));
-                    add(b, q, long / 2.0 * at / l);
-                }
-            }
-            Put::BarPoint { bar, at, f } => {
-                let (l, [a, b]) = (length(bar), scheme.bars[bar].joints);
-                add(a, f, 1.0 - at / l);
-                add(b, f, at / l);
-            }
-            Put::Plate { plate, x, y, p } => {
-                let (joints, a, b) = sides(plate);
-                let (mx, my) = ((x[0] + x[1]) / 2.0 / a, (y[0] + y[1]) / 2.0 / b);
-                let all = [0.0, 0.0, p * (x[1] - x[0]) * (y[1] - y[0])];
-                let parts = [
-                    (1.0 - mx) * (1.0 - my),
-                    mx * (1.0 - my),
-                    mx * my,
-                    (1.0 - mx) * my,
-                ];
-                for (j, part) in joints.into_iter().zip(parts) {
-                    add(j, all, part);
-                }
-            }
-            Put::PlatePoint { plate, x, y, f } => {
-                let (joints, a, b) = sides(plate);
-                let (mx, my) = (x / a, y / b);
-                let parts = [
-                    (1.0 - mx) * (1.0 - my),
-                    mx * (1.0 - my),
-                    mx * my,
-                    (1.0 - mx) * my,
-                ];
-                for (j, part) in joints.into_iter().zip(parts) {
-                    add(j, f, part);
-                }
-            }
+        });
+        if let Put::Joint { joint, m, .. } = *put {
+            turned.push((joint, m));
         }
     }
     for (j, m) in turned {
@@ -389,6 +407,10 @@ pub struct Objects {
 /// nodes that stand still; the elements are the bars, the plates, the arms and the springs. A
 /// house stands on springs alone, so supports ([`Scheme::held`]) are not written.
 pub fn model(scheme: &Scheme, asked: &Objects) -> String {
+    called(HEAD, scheme, asked)
+}
+
+fn called(head: &str, scheme: &Scheme, asked: &Objects) -> String {
     let (joints, springs) = (scheme.joints.len(), scheme.springs.len());
     let point = |s: usize| joints + s + 1;
     let still = |s: usize| joints + springs + s + 1;
@@ -531,13 +553,14 @@ pub fn model(scheme: &Scheme, asked: &Objects) -> String {
     }
     let grounds: String = (0..springs).map(|s| format!(" {}", still(s))).collect();
     format!(
-        "# {HEAD}\n{}{section}{}{nodes}{elements}fix 1 P{grounds}\n{loads}{recorders}{STEP}\
+        "# {head}\n{}{section}{}{nodes}{elements}fix 1 P{grounds}\n{loads}{recorders}{STEP}\
          save recorder{saved}\nexit\n",
         materials.lines, axes.lines
     )
 }
 
 const HEAD: &str = "A house of Sikkatu for suanPan: every load at once. mm, N, MPa.";
+const PUSHED: &str = "A house of Sikkatu for suanPan: pushed in its modes. mm, N, MPa.";
 
 /// One step of a linear system; the matrix of its equations is kept as a band by half, which a
 /// house of any size here has room for.
@@ -560,6 +583,18 @@ pub fn down(id: &str, joint: usize, ours: f64) -> Asked {
         file: node_file(joint),
         width: 6,
         of: vec![(2, -1.0)],
+    }
+}
+
+/// Asks how far a joint has gone along X (0) or along Y (1), mm.
+pub fn sway(id: &str, joint: usize, axis: usize, ours: f64) -> Asked {
+    Asked {
+        what: What::Sway,
+        id: id.to_string(),
+        ours,
+        file: node_file(joint),
+        width: 6,
+        of: vec![(axis, 1.0)],
     }
 }
 

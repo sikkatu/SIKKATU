@@ -601,6 +601,8 @@
       "slab": "Slab {axes} will sag the most: by {mm} mm, and {limit} mm is allowed.",
       "beam": "Of the beams, {axes} will sag the most: by {mm} mm, and {limit} mm is allowed.",
       "weight": "All that lies on the house, {t} t, reaches the piles.",
+      "sways": "Pushed, the frame of the house sways to and fro in {x} s along X and in {y} s along Y. The walls hold it too, so the real house sways faster.",
+      "twists": "A push turns this house round before it sways: its ends are held more weakly than its middle. In an earthquake that is hardest on the columns at the corners.",
       "second": "Two different programs, Sikkatu and {program}, have calculated the house, and their numbers agree."
     }
   },
@@ -640,6 +642,8 @@
     "over": "{kn} kN come to it and it may carry {allow} kN",
     "pulled": "it is pulled up with {kn} kN",
     "sag": "it sags {mm} mm over a span of {span} m, the limit is {limit} mm",
+    "moved": "the modes move {x} % of the mass of the house along X and {y} % along Y, and at least {need} % is needed",
+    "missed": "modes the program did not find: {n}",
     "differ": "{what}: {ours} in Sikkatu and {theirs} in {program}",
     "between": "; ",
     "pile": "load on pile {id}, kN",
@@ -647,6 +651,7 @@
     "axial": "axial force in {id}, kN",
     "bend": "bending moment in {id}, kN·m",
     "slab": "bending moment in slab {id}, kN·m/m",
+    "sway": "how far a push moves {id} sideways, mm",
     "no_start": "suanPan could not be started ({detail})",
     "no_time": "suanPan gave no answer in {detail} s",
     "no_output": "suanPan printed without end",

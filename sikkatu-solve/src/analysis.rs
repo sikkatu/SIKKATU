@@ -11,13 +11,14 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use sikkatu_model::modal::Modal;
 use sikkatu_model::results::{
     between_faces, scheme_hash, Balance, BarForces, BeamResult, ColumnResult, ColumnSaid, End,
     Forces, PileForces, PileResult, PileSaid, Results, Row, Sag, SagSaid, SchemeSize, Settles,
     SlabFaces, SlabForces, SlabResult, Summary, Ways, FORCES_FORMAT, RESULTS_FORMAT, SOLVER,
     VERSION,
 };
-use sikkatu_model::{sha256_hex, GrdId, LoadCase, Mm, Project, Real, Xy};
+use sikkatu_model::{sha256_hex, to_canonical, GrdId, LoadCase, Mm, Project, Real, Xy};
 use sikkatu_norms::ends::Ends;
 use sikkatu_norms::weights::G;
 use sikkatu_norms::NormPackage;
@@ -25,15 +26,26 @@ use sikkatu_norms::NormPackage;
 use crate::deck::Deck;
 use crate::faces::Met;
 use crate::house::{Field, House, Run, RunKind, Unfit};
+use crate::modal::Swaying;
 use crate::second;
 use crate::statics::{Solved, Structure};
 
-/// The two files of a run.
+/// The three files of a run.
 pub struct Analysis {
     pub results: Results,
     pub forces: Forces,
     /// The bytes of `forces.json`, on one line: `results.json` has their hash.
     pub forces_json: String,
+    pub modal: Modal,
+    /// And those of `modal.json`.
+    pub modal_json: String,
+}
+
+/// A house for another program to calculate again: under its loads, and pushed in its modes.
+#[derive(Default)]
+pub struct Decks {
+    pub loads: Deck,
+    pub sways: Deck,
 }
 
 /// Numbers by load cases: how the parts a house is solved in make its rows, and the rows
@@ -574,7 +586,7 @@ pub fn analyse_cut(p: &Project, norms: &dyn NormPackage, cut: usize) -> Result<A
 }
 
 /// The same, and its scheme for another program to calculate it again.
-pub fn analyse_twice(p: &Project, norms: &dyn NormPackage) -> Result<(Analysis, Deck), Unfit> {
+pub fn analyse_twice(p: &Project, norms: &dyn NormPackage) -> Result<(Analysis, Decks), Unfit> {
     analysed(p, norms, 1, true)
 }
 
@@ -582,8 +594,8 @@ fn analysed(
     p: &Project,
     norms: &dyn NormPackage,
     cut: usize,
-    deck: bool,
-) -> Result<(Analysis, Deck), Unfit> {
+    decks: bool,
+) -> Result<(Analysis, Decks), Unfit> {
     let stiff = norms.analysis();
     // The sags first, and nothing of their scheme is kept: one of the two is large enough.
     let (mut sags, moves) = {
@@ -773,13 +785,20 @@ fn analysed(
         slabs: slab_files,
         piles: pile_files,
     };
-    let forces_json = serde_json::to_string(&forces).map_err(|e| Unfit::Broken(e.to_string()))?;
+    let broken = |e: serde_json::Error| Unfit::Broken(e.to_string());
+    let forces_json = serde_json::to_string(&forces).map_err(broken)?;
+    let scheme_hash = scheme_hash(p, norms.hash()).map_err(broken)?;
+    let rule = norms.vibration();
+    let swaying = Swaying::new(&house, &parts.structure, p, rule)?;
+    let modal = swaying.file(&house.scheme.joints, rule, &scheme_hash);
+    let modal_json = to_canonical(&modal).map_err(broken)?;
     let results = Results {
         format: RESULTS_FORMAT.to_string(),
         version: VERSION,
         solver: SOLVER,
-        scheme_hash: scheme_hash(p, norms.hash()).map_err(|e| Unfit::Broken(e.to_string()))?,
+        scheme_hash,
         forces_sha256: sha256_hex(forces_json.as_bytes()),
+        modal_sha256: Some(sha256_hex(modal_json.as_bytes())),
         scheme: SchemeSize {
             joints: house.scheme.joints.len() as u64,
             bars: house.scheme.bars.len() as u64,
@@ -787,22 +806,30 @@ fn analysed(
             unknowns: parts.structure.unknowns() as u64,
         },
         balance: balance.collect(),
-        summary: summary(&piles, &columns, &beams, &slabs),
+        summary: Summary {
+            sways: modal.sways(),
+            ..summary(&piles, &columns, &beams, &slabs)
+        },
         piles,
         columns,
         beams,
         slabs,
     };
-    let deck = match deck {
-        true => second::deck(&house, &parts.structure, &parts.solved),
-        false => Deck::default(),
+    let decks = match decks {
+        true => Decks {
+            loads: second::deck(&house, &parts.structure, &parts.solved),
+            sways: second::pushed(&house, &swaying),
+        },
+        false => Decks::default(),
     };
     let analysis = Analysis {
         results,
         forces,
         forces_json,
+        modal,
+        modal_json,
     };
-    Ok((analysis, deck))
+    Ok((analysis, decks))
 }
 
 fn summary(
@@ -858,5 +885,6 @@ fn summary(
             }),
         slab: sag(&mut slabs.iter().map(|s| (&s.id, &s.sag))),
         beam: sag(&mut beams.iter().map(|b| (&b.id, &b.sag))),
+        sways: None,
     }
 }

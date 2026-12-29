@@ -273,7 +273,8 @@ pub(crate) fn findings(
 fn analysed(model: &Project, ctx: &OpCtx) -> Result<(Analysed, Forces), CallError> {
     let none = || op_failed(OP, "design-no-analysis", &[]);
     let a = analysis_of(ctx.root, model).ok_or_else(none)?;
-    let found = crate::solve::findings(OP, model, &a.results, a.second.as_ref())?;
+    let (modal, second) = (a.modal.as_ref(), a.second.as_ref());
+    let found = crate::solve::findings(OP, model, &a.results, modal, second)?;
     let stops = |i: &Issue| i.severity == Severity::Error || i.code == Code::StaleResults;
     let stops: Vec<Issue> = found.into_iter().filter(stops).collect();
     if !stops.is_empty() {

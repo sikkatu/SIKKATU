@@ -1,9 +1,10 @@
 {
   "format": "sikkatu-results",
   "version": 1,
-  "solver": 2,
+  "solver": 3,
   "scheme_hash": "4ee1e786240cbd2dec5b648fb5c39198180bb1ce7f4cc78a5ab11ac76f5d80a2",
   "forces_sha256": "fa722f17fa49501cedc0abe9e33fed0d596f4431fcdf77650935a3ca31778920",
+  "modal_sha256": "a968d776e767b8a280a6fd0016961b8bdcce2ff54c29f568330ee9e994b2c0b2",
   "scheme": {
     "joints": 3809,
     "bars": 569,
@@ -81,6 +82,21 @@
         11900
       ],
       "combination": "cmb-11"
+    },
+    "sways": {
+      "x": {
+        "mode": 1,
+        "period_s": 0.64
+      },
+      "y": {
+        "mode": 2,
+        "period_s": 0.57
+      },
+      "twist": {
+        "mode": 3,
+        "period_s": 0.5
+      },
+      "twists_first": false
     }
   },
   "piles": [

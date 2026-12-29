@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! A house for a second calculation by another program: which of its places are asked about, and
-//! what this analysis says of them under all the loads at once, without factors (PR 4.5).
+//! what this analysis says of them under all the loads at once, without factors (PR 4.5), and
+//! pushed in the forms it sways in by itself (PR 6.1).
 
 use std::collections::BTreeSet;
 
-use crate::deck::{axial, bend, down, pile, slab, Deck};
-use crate::house::House;
-use crate::scheme::FREE;
+use crate::deck::{axial, bend, down, pile, slab, sway, Deck};
+use crate::house::{House, RunKind};
+use crate::modal::Swaying;
+use crate::scheme::{Put, Scheme, FREE, V3};
 use crate::statics::{Shift, Solved, Structure};
 
 /// The parts a house is solved in, added up.
@@ -127,4 +129,45 @@ pub fn deck(house: &House, structure: &Structure, solved: &[Solved]) -> Deck {
         }
     }
     Deck::new(scheme, asked)
+}
+
+/// How hard the house is pushed along X and along Y at once: as the ground does under an
+/// earthquake of 7 points, mm/s².
+const PUSH: f64 = 1000.0;
+
+/// `house` pushed in its forms of free vibration: each form as hard as the ground wakes it. What
+/// moves the masses so in a form is `w²` times what the form moves them by, so the house goes in
+/// each just as far as our forms and frequencies say, or one of them is wrong.
+pub fn pushed(house: &House, swaying: &Swaying) -> Deck {
+    let joints = &house.scheme.joints;
+    let mut pushes: Vec<V3> = vec![[0.0; 3]; joints.len()];
+    let mut goes = pushes.clone();
+    for form in &swaying.found.forms {
+        let [x, y, _] = swaying.moves(joints, form).gamma;
+        let by = PUSH * (x + y);
+        let of = form.shifts.iter().zip(&swaying.mass.at);
+        for ((push, to), (s, m)) in pushes.iter_mut().zip(&mut goes).zip(of) {
+            for k in 0..3 {
+                push[k] += by * m * s[k];
+                to[k] += by / form.square * s[k];
+            }
+        }
+    }
+    let heavy = (0..joints.len()).filter(|j| swaying.mass.at[*j] > 0.0);
+    let puts = heavy.map(|joint| Put::Joint {
+        joint,
+        f: pushes[joint],
+        m: [0.0; 3],
+    });
+    let scheme = Scheme {
+        cases: vec![puts.collect()],
+        ..house.scheme.clone()
+    };
+    let columns = house.runs.iter().filter(|r| r.kind == RunKind::Column);
+    let of = |r: &crate::house::Run| {
+        let ask = |j: &usize| [0, 1].map(|k| sway(&r.id, *j, k, goes[*j][k]));
+        r.joints.iter().flat_map(ask).collect::<Vec<_>>()
+    };
+    let asked = columns.flat_map(of).collect();
+    Deck::pushed(&scheme, asked)
 }

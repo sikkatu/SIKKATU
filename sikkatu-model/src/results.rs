@@ -6,7 +6,8 @@
 //!   forces in each part of the frame under the combinations of loads, how far floors and
 //!   beams sag;
 //! * `forces.json`: the forces in every section of every bar and slab by load cases, for the
-//!   design and for a program that draws them.
+//!   design and for a program that draws them;
+//! * `modal.json`: how the house sways by itself ([`crate::modal`], PR 6.1).
 //!
 //! The analysis is linear, so a combination of loads is the sum of the cases times its
 //! factors. People, and those who mend a roof, may be on some slabs and not on others: such
@@ -42,8 +43,8 @@ pub const SECOND_FORMAT: &str = "sikkatu-second";
 pub const VERSION: u32 = 1;
 /// The version of the analysis itself: raised when the program begins to give other numbers
 /// for the same house. 2: the largest forces of a part are those between the faces of what
-/// holds it (PR 4.6).
-pub const SOLVER: u32 = 2;
+/// holds it (PR 4.6). 3: how the house sways by itself (PR 6.1).
+pub const SOLVER: u32 = 3;
 
 /// `results.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -57,6 +58,9 @@ pub struct Results {
     pub scheme_hash: Sha256Hex,
     /// Of the bytes of `forces.json`.
     pub forces_sha256: Sha256Hex,
+    /// Of the bytes of `modal.json`. Not in an analysis before version 3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modal_sha256: Option<Sha256Hex>,
     pub scheme: SchemeSize,
     pub balance: Vec<Balance>,
     pub summary: Summary,
@@ -105,6 +109,28 @@ pub struct Summary {
     /// The slab and the beam that sag the most for their spans.
     pub slab: Option<SagSaid>,
     pub beam: Option<SagSaid>,
+    /// How the house sways by itself. Not in an analysis before version 3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sways: Option<Sways>,
+}
+
+/// The modes that move the most of the house along X, along Y and round its middle (PR 6.1).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Sways {
+    pub x: Sway,
+    pub y: Sway,
+    pub twist: Sway,
+    /// One of the two slowest modes turns the house more than it shifts it: its columns hold its
+    /// ends more weakly than its middle.
+    pub twists_first: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Sway {
+    /// The number of the mode in `modal.json`.
+    pub mode: u32,
+    /// To and fro once, s. A real house is several times faster: its walls hold it too.
+    pub period_s: Real,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -484,10 +510,22 @@ pub enum What {
     Bend,
     /// What bends a slab, kN·m per metre of width.
     Slab,
+    /// How far a column goes sideways when the house is pushed in its modes, mm (PR 6.1).
+    Sway,
 }
 
 impl What {
-    pub const ALL: [What; 5] = [What::Pile, What::Down, What::Axial, What::Bend, What::Slab];
+    /// What both calculations of a house under its loads are asked for.
+    pub const UNDER_LOADS: [What; 5] =
+        [What::Pile, What::Down, What::Axial, What::Bend, What::Slab];
+    pub const ALL: [What; 6] = [
+        What::Pile,
+        What::Down,
+        What::Axial,
+        What::Bend,
+        What::Slab,
+        What::Sway,
+    ];
 }
 
 /// The hash of all the analysis reads of a project: the frame, the loads with their factors,

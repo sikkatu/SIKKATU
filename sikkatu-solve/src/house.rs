@@ -121,6 +121,8 @@ pub struct House {
     /// The pile of each spring, and its sides along X and along Y, mm.
     pub piles: Vec<PilId>,
     pub pile_sizes: Vec<[f64; 2]>,
+    /// What the elements of the model that carry loads have become.
+    under: BTreeMap<String, Under>,
 }
 
 /// Along x or along y between two places.
@@ -245,6 +247,7 @@ fn ring(contour: &[Xy]) -> Vec<(i64, i64)> {
 }
 
 /// What a load can lie on.
+#[derive(Clone, Copy)]
 enum Under {
     Run(usize),
     Field(usize),
@@ -298,12 +301,13 @@ impl House {
             fields: b.fields,
             piles,
             pile_sizes,
+            under: b.under,
         };
         house.scheme.joints = b.net.joints;
         if let Some(id) = house.hangs() {
             return Err(Unfit::Loose(id));
         }
-        house.loads(p, &b.under)?;
+        house.loads(p)?;
         Ok(house)
     }
 
@@ -331,7 +335,7 @@ impl House {
         field.map_or_else(String::new, |f| f.id.clone())
     }
 
-    fn loads(&mut self, p: &Project, under: &BTreeMap<String, Under>) -> Result<(), Unfit> {
+    fn loads(&mut self, p: &Project) -> Result<(), Unfit> {
         let mut lost: BTreeSet<String> = BTreeSet::new();
         for (case, c) in p.loads.cases.iter().enumerate() {
             let split = splits(c);
@@ -340,15 +344,13 @@ impl House {
             for load in &c.loads {
                 let on = load.on();
                 let mut puts = Vec::new();
-                if let Some(u) = under.get(on) {
-                    self.lay(load, u, &mut puts);
-                }
+                self.lay(load, &mut puts);
                 let got: f64 = puts.iter().map(|put| put.sum()[2]).sum();
                 let want = -load.kn() * 1000.0;
                 if (got - want).abs() > 1e-6 * want.abs().max(1.0) {
                     lost.insert(on.to_string());
                 }
-                let slab = split && matches!(under.get(on), Some(Under::Field(_)));
+                let slab = split && matches!(self.under.get(on), Some(Under::Field(_)));
                 parts
                     .entry(if slab { on } else { "" })
                     .or_default()
@@ -369,8 +371,83 @@ impl House {
         }
     }
 
-    /// One load on what is under it.
-    fn lay(&self, load: &Load, under: &Under, out: &mut Vec<Put>) {
+    /// The height of what a load lies on, of a column its top; none where it lies on nothing.
+    pub(crate) fn height_of(&self, on: &str) -> Option<f64> {
+        let joint = match *self.under.get(on)? {
+            Under::Run(r) => *self.runs[r].joints.last()?,
+            Under::Field(f) => {
+                let plate = self.fields[f].plates.values().next()?;
+                self.scheme.plates[*plate].joints[0]
+            }
+            Under::Cap(joint, _) => joint,
+        };
+        Some(self.scheme.joints[joint][2])
+    }
+
+    /// The heights where something lies, from the lowest up.
+    pub(crate) fn decks(&self) -> Vec<f64> {
+        let beams = self.runs.iter().filter(|r| r.kind != RunKind::Column);
+        let on_beams = beams.filter_map(|r| r.joints.first().copied());
+        let plates = self.fields.iter().filter_map(|f| f.plates.values().next());
+        let on_plates = plates.map(|p| self.scheme.plates[*p].joints[0]);
+        let mut all: Vec<f64> = on_beams
+            .chain(on_plates)
+            .map(|j| self.scheme.joints[j][2])
+            .collect();
+        all.sort_by(f64::total_cmp);
+        all.dedup();
+        all
+    }
+
+    /// A load of `n` N down at a place of the deck at the height `z`: on the beam there or no
+    /// farther from it than `near`, else on the slab there, else on the beam nearest to it.
+    pub(crate) fn put_at(&self, z: f64, at: (f64, f64), n: f64, near: f64, out: &mut Vec<Put>) {
+        let f = [0.0, 0.0, -n];
+        // The nearest beam: how far it is, and how far along it.
+        let mut best: Option<(f64, &Run, f64)> = None;
+        for run in &self.runs {
+            let RunKind::Beam { along_x, .. } = run.kind else {
+                continue;
+            };
+            let Some([x, y, height]) = run.joints.first().map(|j| self.scheme.joints[*j]) else {
+                continue;
+            };
+            if height != z {
+                continue;
+            }
+            let (along, aside) = match along_x {
+                true => (at.0 - x, at.1 - y),
+                false => (at.1 - y, at.0 - x),
+            };
+            let t = along.clamp(0.0, run.length());
+            let far = (aside * aside + (along - t) * (along - t)).sqrt();
+            if best.is_none_or(|b| far < b.0) {
+                best = Some((far, run, t));
+            }
+        }
+        let beam = best.filter(|b| b.0 <= near);
+        if beam.is_none() {
+            let level = |f: &&Field| {
+                let plate = f.plates.values().next();
+                plate.is_some_and(|p| self.scheme.joints[self.scheme.plates[*p].joints[0]][2] == z)
+            };
+            for field in self.fields.iter().filter(level) {
+                if field.under(at).is_some() {
+                    field.point(at, f, out);
+                    return;
+                }
+            }
+        }
+        if let Some((_, run, t)) = best {
+            run.point(t, f, out);
+        }
+    }
+
+    /// One load on what is under it, if anything is.
+    pub(crate) fn lay(&self, load: &Load, out: &mut Vec<Put>) {
+        let Some(under) = self.under.get(load.on()) else {
+            return;
+        };
         let down = |n: f64| [0.0, 0.0, -n];
         match (load, under) {
             (

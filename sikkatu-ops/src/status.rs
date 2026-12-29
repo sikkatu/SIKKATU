@@ -126,6 +126,7 @@ impl Worked {
         let (roof, cooling) = (self.roof.as_ref(), self.cooling.as_ref());
         Beside {
             results: analysis.map(|a| &a.results),
+            modal: analysis.and_then(|a| a.modal.as_ref()),
             second: analysis.and_then(|a| a.second.as_ref()),
             design: design.map(|d| &d.design),
             design_rules: design.and_then(|d| d.rules.as_ref()),

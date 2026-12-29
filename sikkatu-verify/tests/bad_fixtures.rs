@@ -17,6 +17,7 @@ use serde_json::{json, Value};
 use sikkatu_model::cooling::CoolingLoads;
 use sikkatu_model::design::Design;
 use sikkatu_model::mep::{basis, PackRef};
+use sikkatu_model::modal::Modal;
 use sikkatu_model::patch::apply_patch;
 use sikkatu_model::rafters::{RafterKind, RoofFrame, SetKind};
 use sikkatu_model::rebar::Rebar;
@@ -113,7 +114,8 @@ fn bad_fixtures() {
             continue;
         };
         let of_runs = [
-            ".results", ".design", ".rebar", ".rafters", ".vendor", ".terrace", ".cooling",
+            ".results", ".modal", ".design", ".rebar", ".rafters", ".vendor", ".terrace",
+            ".cooling",
         ];
         if of_runs.iter().any(|kind| stem.ends_with(kind)) {
             continue;
@@ -153,22 +155,28 @@ fn bad_fixtures() {
 /// A spoiled analysis: `<code>.results.patch.json` is a JSON Patch to the analysis of
 /// `house-a` (`tests/solve/house-a.results.json`). The check `results` on the house with its
 /// loads finds nothing in the analysis as it is and exactly the code in the spoiled one. So with
-/// what another program has found beside a good one: `<code>.second.json` (PR 4.5).
+/// its modes: `<code>.modal.patch.json` is a JSON Patch to `tests/solve/house-a.modal.json`
+/// (PR 6.1); and with what another program has found beside a good one: `<code>.second.json`
+/// (PR 4.5).
 #[test]
 fn bad_results_fixtures() {
     let mut model = from_json_str(&read("fixtures/house-a/project.json")).unwrap();
     model.loads = sikkatu_struct::build_loads(&model, 1).unwrap().0;
     let next = model.loads.cases.len() as u64 + 1;
     model.meta.next_id.insert("lc".into(), next);
-    let judged = |results: &Value, second: Option<&Second>| -> VerifyReport {
+    let sways: Value = serde_json::from_str(&read("solve/house-a.modal.json")).unwrap();
+    let with = |results: &Value, modal: &Value, second: Option<&Second>| -> VerifyReport {
         let results: Results = serde_json::from_value(results.clone()).unwrap();
+        let modal: Modal = serde_json::from_value(modal.clone()).unwrap();
         let beside = Beside {
             results: Some(&results),
+            modal: Some(&modal),
             second,
             ..Beside::default()
         };
         verify_in(&model, Some(Scope::Results), beside).unwrap()
     };
+    let judged = |results: &Value, second: Option<&Second>| with(results, &sways, second);
     let good: Value = serde_json::from_str(&read("solve/house-a.results.json")).unwrap();
     let r = judged(&good, None);
     assert_eq!(r.issues, []);
@@ -190,6 +198,25 @@ fn bad_results_fixtures() {
         assert!(!words.contains(['{', '}']), "{words}");
         seen.insert(code);
     }
+    // The modes: too few of them, one that was not found, and those of another house.
+    let patch = read("fixtures/bad/modal-mass-low.modal.patch.json");
+    let mut few = sways.clone();
+    apply_patch(&mut few, &serde_json::from_str(&patch).unwrap()).unwrap();
+    let mut lost = sways.clone();
+    lost["missed"] = 2.into();
+    for (modal, says) in [(&few, " 71,3 %"), (&lost, ": 2.")] {
+        let found = with(&good, modal, None).issues;
+        let codes: Vec<&str> = found.iter().map(|i| i.code.as_str()).collect();
+        assert_eq!(codes, ["modal-mass-low"]);
+        let words = format!("{} {}", found[0].message, found[0].hint);
+        assert!(
+            words.contains(says) && !words.contains(['{', '}']),
+            "{words}"
+        );
+    }
+    few["scheme_hash"] = format!("{:064}", 0).into();
+    assert_eq!(with(&good, &few, None).issues, []);
+    seen.insert(Code::ModalMassLow);
     // The loads of a case and the answer of the piles are as large, but not in one place.
     let mut aside = good.clone();
     aside["balance"][1]["apart_mm"] = 55.0.into();

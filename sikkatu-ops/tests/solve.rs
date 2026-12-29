@@ -127,6 +127,12 @@ fn a_house_is_analysed() {
         .iter()
         .all(|b| b.my.iter().all(|row| row.len() == b.at_mm.len()));
     assert!(places && forces.rows.len() == 7, "{:?}", forces.rows);
+    // So do the modes the house sways in by itself (PR 6.1).
+    let modal = root.join("runs").join(&run).join("modal.json");
+    let modal = fs::read_to_string(modal).unwrap();
+    let golden = fs::read_to_string(tests_dir().join("solve/house-a.modal.json")).unwrap();
+    assert_eq!(modal, golden);
+    assert_eq!(results.modal_sha256, Some(sha256_hex(modal.as_bytes())));
 
     // The same house is the same run.
     assert_eq!(ok("solve.run", json!({}), root)["run"], run.as_str());
@@ -158,6 +164,24 @@ fn the_numbers_of_an_analysis_are_at_hand() {
         let all = ok("runs.get", json!({ "part": part }), root);
         assert!(all[part].as_array().unwrap().len() > 5, "{part}: {all}");
     }
+    // Of a mode what one may say, and what it is all of.
+    let sways = ok("runs.get", json!({"part": "modes"}), root);
+    let first = &sways["modes"][0];
+    let keys: Vec<&String> = first.as_object().unwrap().keys().collect();
+    assert_eq!(keys, ["f_hz", "mass_pct", "n", "period_s", "twist_pct"]);
+    let said = &whole["summary"]["sways"];
+    let of = |way: &str| {
+        let n = said[way]["mode"].as_u64().unwrap() as usize;
+        sways["modes"][n - 1]["period_s"].as_f64().unwrap()
+    };
+    for way in ["x", "y", "twist"] {
+        let short = said[way]["period_s"].as_f64().unwrap();
+        assert!((of(way) - short).abs() <= 0.005 + 1e-9, "{way}: {said}");
+    }
+    let least = sways["need_pct"].as_f64().unwrap();
+    assert!(sways["moved_pct"]["x"].as_f64().unwrap() >= least);
+    assert!(sways["total_mass_t"].as_f64().unwrap() > 100.0);
+    assert_eq!(sways["levels"].as_array().unwrap().len(), 4);
     let r = call(
         "runs.get",
         json!({"run": "solve-0", "part": "piles"}),
@@ -233,6 +257,40 @@ fn an_analysis_goes_stale_with_the_house() {
     ok("project.restore", json!({"seq": derived}), root);
     let s = status();
     assert_eq!(s["analysis"], standing, "{lines}");
+}
+
+/// An analysis of an earlier version (PR 6.1): it says nothing of how the house sways, and the
+/// check asks for a new one. So it is with a `modal.json` that is not the one of the analysis.
+#[test]
+fn an_analysis_of_an_earlier_version() {
+    let dir = project("house-a", |_| {});
+    let root = dir.path();
+    ok("loads.build", json!({}), root);
+    let a = ok("solve.run", json!({}), root);
+    let file = root.join(a["file"].as_str().unwrap());
+    let sways = |root: &Path| ok("runs.get", json!({"part": "modes"}), root)["modes"].clone();
+    let modal = file.with_file_name("modal.json");
+    let text = fs::read_to_string(&modal).unwrap();
+    fs::write(&modal, text.replace("\"missed\": 0", "\"missed\": 1")).unwrap();
+    assert_eq!(sways(root), Value::Null);
+    fs::write(&modal, &text).unwrap();
+    assert!(sways(root).is_array());
+
+    let text = fs::read_to_string(&file).unwrap();
+    let mut old: Value = serde_json::from_str(&text).unwrap();
+    old["solver"] = 2.into();
+    old.as_object_mut().unwrap().remove("modal_sha256");
+    old["summary"].as_object_mut().unwrap().remove("sways");
+    fs::write(&file, old.to_string()).unwrap();
+    fs::remove_file(&modal).unwrap();
+    assert_eq!(sways(root), Value::Null);
+    let v = ok("verify.all", json!({"scope": "results"}), root);
+    assert_eq!(codes(&v["issues"]), ["solver-version-mismatch"]);
+    let words = v["issues"][0]["message"].as_str().unwrap();
+    assert!(!words.contains(['{', '}']), "{words}");
+    assert_eq!(ok("solve.run", json!({}), root), a);
+    let v = ok("verify.all", json!({"scope": "results"}), root);
+    assert_eq!(codes(&v["issues"]), Vec::<&str>::new());
 }
 
 /// `model.results.json` beside `model.ifc` (PR 4.6): it reads back, belongs to the bytes of
@@ -388,8 +446,12 @@ fn a_house_is_calculated_twice() {
     assert_eq!(second["result"], "agrees", "{second}");
     let apart = second["apart_pct"].as_object().unwrap();
     let kinds: Vec<&str> = apart.keys().map(String::as_str).collect();
-    assert_eq!(kinds, ["axial", "bending", "down", "piles", "slabs"]);
+    assert_eq!(
+        kinds,
+        ["axial", "bending", "down", "piles", "slabs", "sways"]
+    );
     assert!(apart["piles"].as_f64().unwrap() < 0.1, "{second}");
+    assert!(apart["sways"].as_f64().unwrap() < 0.1, "{second}");
     assert_eq!(a["issues"], json!([]));
 
     // It is no part of the run: the name and the files of the first calculation stay.
@@ -399,22 +461,32 @@ fn a_house_is_calculated_twice() {
         fs::read_to_string(run.join("results.json")).unwrap(),
         golden
     );
-    // Its own folder holds the model, the words of the program and one file of its answers.
+    // Its own folder holds the model, the words of the program and one file of its answers, and
+    // the same of the house pushed in its modes.
     let mut left: Vec<String> = fs::read_dir(run.join("suanpan"))
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .collect();
     left.sort();
-    assert_eq!(left, ["answers.txt", "log.txt", "model.sp"]);
-    let kept = fs::read_to_string(tests_dir().join("solve/house-a.suanpan.txt")).unwrap();
-    let found = fs::read_to_string(run.join("suanpan/answers.txt")).unwrap();
-    assert_eq!(found, kept);
+    let loads = ["answers.txt", "log.txt", "model.sp"];
+    let sways = ["sways.answers.txt", "sways.log.txt", "sways.sp"];
+    assert_eq!(left, [loads, sways].concat());
+    for (kept, found) in [
+        ("house-a.suanpan.txt", "answers.txt"),
+        ("house-a.sways.txt", "sways.answers.txt"),
+    ] {
+        let kept = fs::read_to_string(tests_dir().join("solve").join(kept)).unwrap();
+        assert_eq!(
+            fs::read_to_string(run.join("suanpan").join(found)).unwrap(),
+            kept
+        );
+    }
 
     // Both side by side, the word of it in the summary and in the status.
     let part = ok("runs.get", json!({"part": "second"}), root)["second"].clone();
     let whole: Second = serde_json::from_value(part).unwrap();
     assert_eq!(whole.agrees(), Some(true));
-    assert_eq!(whole.compared.len(), 5);
+    assert_eq!(whole.compared.len(), 6);
     assert!(whole.compared.iter().all(|c| c.places > 20), "{whole:?}");
     assert_eq!(&ok("runs.get", json!({}), root)["second"], second);
     let status = ok("project.status", json!({}), root);
@@ -445,7 +517,7 @@ fn a_house_that_comes_out_otherwise() {
         .iter()
         .filter_map(|c| c["what"].as_str())
         .collect();
-    assert_eq!(kinds, ["pile", "down"]);
+    assert_eq!(kinds, ["pile", "down", "sway"]);
     let words = issue["message"].as_str().unwrap();
     assert!(words.contains("suanPan 4.4.0"), "{words}");
     assert!(!words.contains(['{', '}']), "{words}");

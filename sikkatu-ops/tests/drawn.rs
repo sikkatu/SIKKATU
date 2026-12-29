@@ -11,7 +11,7 @@ use std::path::Path;
 use sikkatu_model::lang::{with, Lang};
 use sikkatu_model::loads_file::ModelFile;
 use sikkatu_model::results_file::{ForceKind, Peak, ResultsFile, SlabMoment};
-use sikkatu_model::{from_json_str, Project, Real};
+use sikkatu_model::{from_json_str, LcId, Project, Real};
 use sikkatu_solve::{analyse, Analysis};
 use sikkatu_struct::{loads_file, results_file, RunOf};
 
@@ -258,15 +258,19 @@ fn the_loads_have_the_piles_of_the_analysis() {
 /// The sentences in the five languages: the numbers are in them, and nothing is left to fill.
 #[test]
 fn the_summary_speaks_every_language() {
-    let (p, a) = house("house-a");
+    let (p, mut a) = house("house-a");
+    assert_eq!(drawn(&p, &a).summary.len(), 7);
+    a.results.summary.sways.as_mut().unwrap().twists_first = true;
     let mut firsts = Vec::new();
     for lang in Lang::ALL {
         let f = with(lang, || drawn(&p, &a));
         assert_eq!(f.language, lang.tag());
-        assert_eq!(f.summary.len(), 6, "{lang:?}");
-        for s in &f.summary {
+        // The last says that a push turns the house: it has no number.
+        assert_eq!(f.summary.len(), 8, "{lang:?}");
+        for (i, s) in f.summary.iter().enumerate() {
             assert!(!s.text.contains(['{', '}']), "{lang:?}: {}", s.text);
-            assert!(s.text.contains(|c: char| c.is_ascii_digit()), "{}", s.text);
+            let digits = s.text.contains(|c: char| c.is_ascii_digit());
+            assert_eq!(digits, i < 7, "{}", s.text);
         }
         let on: Vec<Option<&str>> = f.summary.iter().map(|s| s.on.as_deref()).collect();
         let pile = a.results.summary.pile.as_ref().unwrap().id.to_string();
@@ -277,4 +281,24 @@ fn the_summary_speaks_every_language() {
     }
     firsts.dedup();
     assert_eq!(firsts.len(), 5);
+}
+
+/// A load that lies now in one way and now in another is there once: with a case more that
+/// stands in the place of an old one the house weighs as before.
+#[test]
+fn what_lies_on_the_house_is_counted_once() {
+    let weight = |p: &Project| -> String {
+        let a = analyse(p, sikkatu_norms::package("sp-ru").unwrap()).unwrap();
+        let said = with(Lang::En, || drawn(p, &a)).summary;
+        let mut mine = said.into_iter().map(|s| s.text);
+        mine.find(|s| s.starts_with("All that lies on the house, "))
+            .unwrap()
+    };
+    let mut p = house("house-a").0;
+    let before = weight(&p);
+    let mut other = p.loads.cases[4].clone();
+    other.instead_of = Some(other.id);
+    other.id = LcId::new(6);
+    p.loads.cases.push(other);
+    assert_eq!(weight(&p), before);
 }

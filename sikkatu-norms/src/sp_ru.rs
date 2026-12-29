@@ -30,7 +30,7 @@ use crate::sp24::PileRules;
 use crate::{
     Analysis, AreaLoad, Beside, CaseSpec, Combination, CombinationKind, Concrete, Drift, Duration,
     LimitState, Nature, NormPackage, PileLayout, Rebar, SnowCarried, SnowRegions, SnowValley,
-    Source, Stiffness,
+    Source, Stiffness, Vibration,
 };
 
 /// The id of the package.
@@ -45,6 +45,7 @@ const GROUND: &str = include_str!("../../data/norms/sp-ru/ground.json");
 const PILES: &str = include_str!("../../data/norms/sp-ru/piles.json");
 const SECTIONS: &str = include_str!("../../data/norms/sp-ru/sections.json");
 const DETAILS: &str = include_str!("../../data/norms/sp-ru/details.json");
+const VIBRATION: &str = include_str!("../../data/norms/sp-ru/vibration.json");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -271,6 +272,34 @@ struct SagLimits {
     source: Cite,
 }
 
+/// What of the loads sways with a house, and how many forms count (PR 6.1).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VibrationFile {
+    #[allow(dead_code)]
+    note: String,
+    mass: MassShares,
+    counts: Counts,
+    enough: Number,
+    each: Number,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MassShares {
+    permanent: f64,
+    short: f64,
+    long: f64,
+    source: Cite,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Counts {
+    v: Vec<usize>,
+    source: Cite,
+}
+
 /// The scale of the package: the acceleration of the ground for 7 points, doubled for
 /// each point more, the plateau of its spectrum, and the points it works in.
 #[derive(Clone, Debug, PartialEq)]
@@ -294,6 +323,7 @@ struct Files<'a> {
     piles: &'a str,
     sections: &'a str,
     details: &'a str,
+    vibration: &'a str,
 }
 
 const FILES: Files<'static> = Files {
@@ -306,6 +336,7 @@ const FILES: Files<'static> = Files {
     piles: PILES,
     sections: SECTIONS,
     details: DETAILS,
+    vibration: VIBRATION,
 };
 
 /// The package `sp-ru`.
@@ -333,6 +364,7 @@ pub struct SpRu {
     sections: Sections,
     details: Details,
     design_hash: Sha256Hex,
+    vibration: Vibration,
 }
 
 /// The numeric fields of a row, all of which its table must cite.
@@ -512,6 +544,22 @@ impl SpRu {
         if !(rises(&limits.span_m) && rises(&limits.part) && paired) {
             return Err("analysis.json: sag_limits do not rise in step".into());
         }
+        let v: VibrationFile = parse("vibration.json", files.vibration)?;
+        whole(&v.counts.source)?;
+        whole(&v.each.source)?;
+        if v.counts.v.is_empty() || v.counts.v.windows(2).any(|w| w[0] >= w[1]) {
+            return Err("vibration.json: counts do not rise".into());
+        }
+        let vibration = Vibration {
+            permanent: v.mass.permanent,
+            short: v.mass.short,
+            long: v.mass.long,
+            mass_source: whole(&v.mass.source)?,
+            counts: v.counts.v,
+            enough: v.enough.v,
+            each: v.each.v,
+            forms_source: whole(&v.enough.source)?,
+        };
         // The hash is of the data, whatever the order of keys and the spaces between them.
         let mut all = Map::new();
         for (name, text) in [
@@ -559,6 +607,7 @@ impl SpRu {
             sections,
             details,
             design_hash: sha256_hex(judged.as_bytes()),
+            vibration,
         })
     }
 
@@ -806,6 +855,10 @@ impl NormPackage for SpRu {
         &self.analysis
     }
 
+    fn vibration(&self) -> &Vibration {
+        &self.vibration
+    }
+
     fn sag_limit_mm(&self, span_mm: f64) -> f64 {
         let rows = &self.sag_limits;
         let at = |i: usize| {
@@ -911,6 +964,7 @@ mod tests {
             "loads" => &mut f.loads,
             "seismic" => &mut f.seismic,
             "ground" => &mut f.ground,
+            "vibration" => &mut f.vibration,
             _ => &mut f.piles,
         };
         assert!(text.contains(from), "{file}: no {from}");
@@ -951,6 +1005,10 @@ mod tests {
                 "\"near_mm\": {\"v\": 1500, ",
                 "\"near_mm\": {\"v\": 1500}, \"x\": {",
             ),
+            ("vibration", "\"doc\": \"sp14\"", "\"doc\": \"sp15\""),
+            ("vibration", "\"doc\": \"own\"", "\"doc\": \"\""),
+            ("vibration", "[12, 24, 30]", "[12, 12, 30]"),
+            ("vibration", "[12, 24, 30]", "[]"),
         ] {
             assert!(read_with(file, from, to).is_err(), "{file}: {from} -> {to}");
         }
@@ -964,6 +1022,22 @@ mod tests {
         assert_eq!(same.hash(), p.hash());
         let other = read_with("loads", "\"q_kpa\": 0.7", "\"q_kpa\": 0.8").unwrap();
         assert_ne!(other.hash(), p.hash());
+    }
+
+    /// What of the loads sways with a house and how many of its forms count (PR 6.1): table 5.1
+    /// and clause 5.9 of SP 14. The loads keep their hash.
+    #[test]
+    fn what_sways_with_a_house() {
+        let p = sp_ru();
+        let v = p.vibration();
+        assert_eq!((v.permanent, v.long, v.short), (0.9, 0.8, 0.5));
+        assert_eq!((v.enough, v.each), (0.9, 0.05));
+        assert_eq!(v.counts, [12, 24, 30]);
+        for (s, clause) in [(&v.mass_source, "5.1"), (&v.forms_source, "5.9")] {
+            assert!(s.doc.contains("14.13330") && s.clause.starts_with(clause));
+        }
+        let other = read_with("vibration", "\"long\": 0.8", "\"long\": 0.7").unwrap();
+        assert_eq!((other.vibration().long, other.hash()), (0.7, p.hash()));
     }
 
     #[test]

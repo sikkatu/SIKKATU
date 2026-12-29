@@ -3,7 +3,7 @@
 //! forces in its bars, plates, springs and supports.
 
 use crate::bar::{Along, Placed, Section};
-use crate::factor::{Element, Factor, Loose};
+use crate::factor::{below_zero, Element, Factor, Loose};
 use crate::plate::Sheet;
 use crate::scheme::{cross, minus, Put, Scheme, Spring, FREE, V3};
 
@@ -16,6 +16,7 @@ pub struct Structure<'a> {
     bars: Vec<Placed>,
     sheets: Vec<Sheet>,
     elements: Vec<Element>,
+    held: Vec<[bool; FREE]>,
     factor: Factor,
 }
 
@@ -86,6 +87,7 @@ impl<'a> Structure<'a> {
             bars,
             sheets,
             elements,
+            held,
             factor,
         })
     }
@@ -93,6 +95,43 @@ impl<'a> Structure<'a> {
     /// The unknowns of its equations.
     pub fn unknowns(&self) -> usize {
         self.factor.unknowns
+    }
+
+    /// The number of a freedom among them; none of one a support holds.
+    pub(crate) fn number(&self, joint: usize, freedom: usize) -> Option<usize> {
+        self.factor.number[joint][freedom]
+    }
+
+    /// What of `v` belongs to the unknowns, in their order.
+    fn numbered(&self, v: &[Shift]) -> Vec<f64> {
+        let mut x = vec![0.0; self.factor.unknowns];
+        for (number, v) in self.factor.number.iter().zip(v) {
+            for (u, v) in number.iter().zip(v) {
+                if let Some(u) = u {
+                    x[*u] = *v;
+                }
+            }
+        }
+        x
+    }
+
+    /// And back, by joints: nothing where a support holds.
+    fn by_joints(&self, x: &[f64]) -> Vec<Shift> {
+        let of = |number: &[Option<usize>; FREE]| number.map(|u| u.map_or(0.0, |u| x[u]));
+        self.factor.number.iter().map(of).collect()
+    }
+
+    /// How the joints move under forces and moments at them.
+    pub(crate) fn answer(&self, loads: &[Shift]) -> Vec<Shift> {
+        let mut x = self.numbered(loads);
+        self.factor.solve(&mut x);
+        self.by_joints(&x)
+    }
+
+    /// How many of its own values the stiffness has below zero once `less` is taken from the
+    /// shifts of each joint, N/mm.
+    pub(crate) fn below_zero(&self, less: &[f64]) -> Result<usize, Loose> {
+        below_zero(&self.scheme.joints, &self.held, &self.elements, less)
     }
 
     /// Solves for a list of loads.
@@ -149,32 +188,15 @@ impl<'a> Structure<'a> {
                 }
             }
         }
-        let numbered = |v: &[Shift]| {
-            let mut x = vec![0.0; self.factor.unknowns];
-            for (number, v) in self.factor.number.iter().zip(v) {
-                for (u, v) in number.iter().zip(v) {
-                    if let Some(u) = u {
-                        x[*u] = *v;
-                    }
-                }
-            }
-            x
-        };
-        let right = numbered(&loads);
+        let right = self.numbered(&loads);
         let mut x = right.clone();
         self.factor.solve(&mut x);
         let mut shifts = vec![[0.0; FREE]; n];
         let mut unrest = 0.0;
         // Once more for what the first answer leaves.
         for round in 0..2 {
-            for (number, to) in self.factor.number.iter().zip(shifts.iter_mut()) {
-                for (u, to) in number.iter().zip(to.iter_mut()) {
-                    if let Some(u) = u {
-                        *to = x[*u];
-                    }
-                }
-            }
-            let taken = numbered(&self.taken(&shifts));
+            shifts = self.by_joints(&x);
+            let taken = self.numbered(&self.taken(&shifts));
             let mut left: Vec<f64> = right.iter().zip(&taken).map(|(a, b)| a - b).collect();
             let most = |v: &[f64]| v.iter().fold(0.0f64, |m, v| m.max(v.abs()));
             unrest = most(&left) / most(&right).max(f64::MIN_POSITIVE);
@@ -194,7 +216,7 @@ impl<'a> Structure<'a> {
     }
 
     /// The forces that hold the joints where they have moved.
-    fn taken(&self, shifts: &[Shift]) -> Vec<Shift> {
+    pub fn taken(&self, shifts: &[Shift]) -> Vec<Shift> {
         let mut out = vec![[0.0; FREE]; shifts.len()];
         for e in &self.elements {
             let n = e.at.len();

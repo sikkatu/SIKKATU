@@ -9,7 +9,8 @@
 //!
 //! In the directory of the run: `second.json` ([`Second`]), and in `suanpan/` the model
 //! (`model.sp`), what the program printed (`log.txt`) and what it found, of its hundreds of
-//! files one (`answers.txt`). A run it could not finish takes nothing from the first
+//! files one (`answers.txt`); then the same of the house pushed in the modes it sways in by itself
+//! (`sways.sp`, PR 6.1). A run it could not finish takes nothing from the first
 //! calculation: the reason stands in `second.json`, and the check `results` says it. A caller
 //! who asks the call to stop (PR 6.7) stops suanPan too.
 
@@ -24,6 +25,7 @@ use sikkatu_model::results::{
     Compared, NoSecond, Second, What, Why, SECOND, SECOND_FORMAT, VERSION,
 };
 use sikkatu_solve::deck::{compare, Deck, NoAnswer};
+use sikkatu_solve::Decks;
 use sikkatu_verify::run::{find_program, run_in, runnable, Limits, Output, RunError};
 
 use crate::call::CallError;
@@ -37,9 +39,10 @@ pub const OFF: &str = "off";
 /// The name of the program, and its folder in the directory of a run.
 const NAME: &str = "suanPan";
 const DIR: &str = "suanpan";
-const MODEL: &str = "model.sp";
-const LOG: &str = "log.txt";
-const ANSWERS: &str = "answers.txt";
+/// Of the house under its loads, and of the house pushed in its modes: the model, what the
+/// program printed, what it found.
+const LOADS: [&str; 3] = ["model.sp", "log.txt", "answers.txt"];
+const SWAYS: [&str; 3] = ["sways.sp", "sways.log.txt", "sways.answers.txt"];
 /// What suanPan remembers for the one who types into it.
 const HISTORY: &str = ".suanpan-history.sp";
 
@@ -70,35 +73,50 @@ pub fn program(op: &str, ctx: &OpCtx) -> Result<Option<PathBuf>, CallError> {
     })
 }
 
-/// The house of `deck` calculated by `program` for the run `run` of the project, by a call of
+/// The house of `decks` calculated by `program` for the run `run` of the project, by a call of
 /// `op`.
 pub fn of_run(
     op: &str,
     ctx: &OpCtx,
     run: &str,
     program: &Path,
-    deck: &Deck,
+    decks: &Decks,
 ) -> Result<Second, CallError> {
     let dir = ctx.root.join(RUNS).join(run);
-    let second = calculate(program, &dir.join(DIR), deck, &LIMITS, &|| ctx.stopped())
+    let second = calculate(program, &dir.join(DIR), decks, &LIMITS, &|| ctx.stopped())
         .ok_or_else(|| crate::llm::stopped(op))?;
     let text = serde_json::to_string_pretty(&second).map_err(crate::runs::internal)?;
     write_file(&dir, SECOND, (text + "\n").as_bytes())?;
     Ok(second)
 }
 
-/// The house of `deck` calculated by `program` in the folder `dir`, which is emptied first:
+/// The house of `decks` calculated by `program` in the folder `dir`, which is emptied first:
 /// an answer of an earlier run must not be taken for one of this. `None` when `unwanted` has
 /// stopped it.
 pub fn calculate(
     program: &Path,
     dir: &Path,
-    deck: &Deck,
+    decks: &Decks,
     limits: &Limits,
     unwanted: &dyn Fn() -> bool,
 ) -> Option<Second> {
     let mut name = NAME.to_string();
-    let compared = answers(program, dir, deck, limits, unwanted, &mut name);
+    let mut both = || -> Result<Vec<Compared>, Option<NoSecond>> {
+        if !runnable(program) {
+            return Err(Some(no(Why::Start, program.display())));
+        }
+        empty(dir).map_err(|e| Some(no(Why::Start, e)))?;
+        let mut all = Vec::new();
+        for (deck, files) in [(&decks.loads, LOADS), (&decks.sways, SWAYS)] {
+            if !deck.asked.is_empty() {
+                all.extend(answers(
+                    program, dir, deck, files, limits, unwanted, &mut name,
+                )?);
+            }
+        }
+        Ok(all)
+    };
+    let compared = both();
     let (failed, compared) = match compared {
         Ok(c) => (None, c),
         Err(None) => return None,
@@ -120,14 +138,12 @@ fn no(why: Why, detail: impl std::fmt::Display) -> NoSecond {
     }
 }
 
-/// Puts the model into an empty folder.
-fn prepare(dir: &Path, model: &str) -> io::Result<()> {
+/// The folder with nothing in it.
+fn empty(dir: &Path) -> io::Result<()> {
     match fs::remove_dir_all(dir) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-        _ => {}
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => fs::create_dir_all(dir),
     }
-    fs::create_dir_all(dir)?;
-    fs::write(dir.join(MODEL), model)
 }
 
 /// The numbers of both; why there are none, or nothing when nobody waits for them any more.
@@ -135,18 +151,17 @@ fn answers(
     program: &Path,
     dir: &Path,
     deck: &Deck,
+    files: [&str; 3],
     limits: &Limits,
     unwanted: &dyn Fn() -> bool,
     name: &mut String,
 ) -> Result<Vec<Compared>, Option<NoSecond>> {
-    if !runnable(program) {
-        return Err(Some(no(Why::Start, program.display())));
-    }
-    prepare(dir, &deck.text).map_err(|e| Some(no(Why::Start, e)))?;
+    let [model, log, answers] = files;
+    fs::write(dir.join(model), &deck.text).map_err(|e| Some(no(Why::Start, e)))?;
     // Neither a check for a new version nor colours; its warnings stay in the log.
-    let args = ["-nu", "-nc", "-f", MODEL].map(OsStr::new);
+    let args = ["-nu", "-nc", "-f", model].map(OsStr::new);
     let read = match run_in(dir, program, &args, limits, unwanted) {
-        Ok(out) => written(dir, deck, &out, name).map_err(Some),
+        Ok(out) => written(dir, deck, [log, answers], &out, name).map_err(Some),
         Err(e) => Err(match e {
             RunError::Time(t) => Some(no(Why::Time, t.as_secs())),
             RunError::Output(_) => Some(no(Why::Output, "")),
@@ -160,16 +175,18 @@ fn answers(
     read
 }
 
-/// What a run that came to its end has written into `dir`.
+/// What a run that came to its end has written into `dir`; its log and its answers go into
+/// `files`.
 fn written(
     dir: &Path,
     deck: &Deck,
+    files: [&str; 2],
     out: &Output,
     name: &mut String,
 ) -> Result<Vec<Compared>, NoSecond> {
     let log = log_of(out);
     // The log is for the one who looks for a mistake; without it nothing is lost.
-    let _ = fs::write(dir.join(LOG), &log);
+    let _ = fs::write(dir.join(files[0]), &log);
     if let Some(v) = version(&log) {
         *name = format!("{NAME} {v}");
     }
@@ -178,7 +195,7 @@ fn written(
     let gathered = deck
         .gather(&mut |file| fs::read_to_string(dir.join(file)).ok())
         .map_err(missing)?;
-    let _ = fs::write(dir.join(ANSWERS), &gathered);
+    let _ = fs::write(dir.join(files[1]), &gathered);
     Ok(compare(&deck.answers(&gathered).map_err(missing)?))
 }
 
@@ -247,6 +264,7 @@ pub fn said(s: Option<&Second>) -> Value {
                 What::Axial => "axial",
                 What::Bend => "bending",
                 What::Slab => "slabs",
+                What::Sway => "sways",
             };
             let share = 100.0 * c.apart.0 / c.largest.0.abs().max(1e-9);
             apart.insert(name.to_string(), json!((share * 100.0).round() / 100.0));
