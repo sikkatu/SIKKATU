@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {9df31ae7-f863-41f9-926c-7ba822193715}
-Region: northcentralus
+Worker ID: {fce1d0f1-50fe-4f4b-9a64-3957ab5720aa}
+Region: westus3
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -57,7 +57,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/2266c512-bb7e-4fa6-9fe4-ed9bcd90aaa1' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/a38d38ab-0112-43f8-a8d0-026c84dd35da' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -92,9 +92,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +6f1ab98f3e3d50a61954f3bdafb26aeff09abf88:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +d3ac0fc6691d3a7f66b2f315e7623a89cf297bbe:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         6f1ab98f3e3d50a61954f3bdafb26aeff09abf88 -> origin/main
+ * [new ref]         d3ac0fc6691d3a7f66b2f315e7623a89cf297bbe -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -106,7 +106,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-6f1ab98f3e3d50a61954f3bdafb26aeff09abf88
+d3ac0fc6691d3a7f66b2f315e7623a89cf297bbe
 ##[group]Run uname -m
 uname -m
 if ! command -v rustup >/dev/null; then
@@ -145,259 +145,259 @@ env:
     Updating git repository `https://github.com/sikkatu/SikkatuCAD`
  Downloading crates ...
   Downloaded percent-encoding v2.3.2
+  Downloaded quick-error v2.0.1
   Downloaded parking_lot v0.12.5
   Downloaded parking_lot_core v0.9.12
-  Downloaded subtle v2.6.1
-  Downloaded tiny-skia-path v0.12.0
-  Downloaded taffy v0.14.0
-  Downloaded phf v0.11.3
+  Downloaded qcms v0.3.0
   Downloaded polycool v0.4.0
-  Downloaded quick-error v2.0.1
-  Downloaded phf_macros v0.14.0
-  Downloaded phf_shared v0.14.0
-  Downloaded ref-cast v1.0.27
-  Downloaded rustls-webpki v0.103.17
-  Downloaded phf v0.14.0
-  Downloaded roxmltree v0.21.3
-  Downloaded strum v0.28.0
-  Downloaded rustc-hash v2.1.5
-  Downloaded ryu v1.0.23
-  Downloaded scopeguard v1.2.0
-  Downloaded proc-macro2 v1.0.107
-  Downloaded itoa v1.0.19
   Downloaded zeroize_derive v1.5.0
-  Downloaded inout v0.2.6
-  Downloaded is_terminal_polyfill v1.70.2
-  Downloaded adler2 v2.0.1
-  Downloaded block-buffer v0.12.2
-  Downloaded jsonschema-graph v0.66.1
-  Downloaded md-5 v0.11.0
-  Downloaded ifc-occurrence v0.4.0
-  Downloaded cbc v0.2.1
-  Downloaded lock_api v0.4.14
-  Downloaded memmap2 v0.9.12
-  Downloaded jsonschema-regex v0.66.1
-  Downloaded micromap v0.3.0
-  Downloaded untrusted v0.9.0
-  Downloaded bincode v2.0.1
-  Downloaded ifc-model v0.4.8
-  Downloaded ifc-step v0.6.5
-  Downloaded indexmap v2.14.2
-  Downloaded jiff-core v1.1.1
-  Downloaded jsonschema-value v0.66.1
-  Downloaded litrs v1.1.0
-  Downloaded log v0.4.35
-  Downloaded memchr v2.8.4
-  Downloaded minimal-lexical v0.2.1
-  Downloaded miniz_oxide v0.8.9
-  Downloaded miniz_oxide v0.9.1
-  Downloaded num-integer v0.1.47
-  Downloaded openssl-probe v0.2.2
-  Downloaded atoi_simd v0.18.1
-  Downloaded bit-set v0.8.0
-  Downloaded bytecount v0.6.9
-  Downloaded env_filter v2.1.0
-  Downloaded kurbo v0.13.1
-  Downloaded libm v0.2.16
-  Downloaded block-padding v0.4.2
-  Downloaded const-random v0.1.20
-  Downloaded ref-cast-impl v1.0.27
-  Downloaded siphasher v1.0.5
-  Downloaded alloc-no-stdlib v3.0.0
-  Downloaded phf_shared v0.11.3
-  Downloaded outref v0.5.2
-  Downloaded anstyle-query v1.1.6
-  Downloaded unicode-linebreak v0.1.5
-  Downloaded crypto-common v0.2.2
-  Downloaded strict-num v0.1.1
-  Downloaded unty v0.0.4
-  Downloaded utf8-zero v0.8.1
-  Downloaded uuid-simd v0.8.0
-  Downloaded version_check v0.9.5
-  Downloaded byteorder-lite v0.1.0
-  Downloaded equivalent v1.0.3
-  Downloaded phf_generator v0.14.0
-  Downloaded serde_derive v1.0.230
-  Downloaded serde_path_to_error v0.1.20
-  Downloaded simd-adler32 v0.3.10
-  Downloaded slotmap v1.1.1
-  Downloaded strum_macros v0.28.0
+  Downloaded png v0.18.1
+  Downloaded proc-macro2 v1.0.107
+  Downloaded pxfm v0.2.2
+  Downloaded quick-xml v0.42.0
+  Downloaded quote v1.0.47
+  Downloaded rustls-pki-types v1.16.0
   Downloaded thiserror v2.0.21
-  Downloaded tiny-keccak v2.0.2
+  Downloaded i_tree v0.20.0
+  Downloaded i_shape v5.0.0
+  Downloaded iana-time-zone v0.1.65
+  Downloaded ifc-author v0.4.2
+  Downloaded rayon-core v1.13.0
+  Downloaded serde_derive_internals v0.30.0
+  Downloaded stringprep v0.1.5
+  Downloaded rustversion v1.0.23
+  Downloaded serde_path_to_error v0.1.20
+  Downloaded strict-num v0.1.1
+  Downloaded scopeguard v1.2.0
+  Downloaded simdutf8 v0.1.5
+  Downloaded tinyvec v1.13.3
+  Downloaded unty v0.0.4
+  Downloaded untrusted v0.9.0
+  Downloaded jiff-core v1.1.1
+  Downloaded num-bigint v0.4.8
+  Downloaded ifc-step v0.6.5
+  Downloaded moxcms v0.8.2
+  Downloaded openssl-probe v0.2.2
+  Downloaded schemars v1.2.3
+  Downloaded version_check v0.9.5
+  Downloaded ifc-occurrence v0.4.0
+  Downloaded uuid v1.29.3
+  Downloaded multiversion_no_op v1.0.0
+  Downloaded inout v0.2.6
+  Downloaded jsonschema-regex v0.66.1
+  Downloaded miniz_oxide v0.9.1
+  Downloaded litrs v1.1.0
+  Downloaded lock_api v0.4.14
+  Downloaded ref-cast-impl v1.0.27
+  Downloaded cbc v0.2.1
+  Downloaded colorchoice v1.0.6
+  Downloaded adler2 v2.0.1
+  Downloaded itoa v1.0.19
+  Downloaded micromap v0.3.0
+  Downloaded outref v0.5.2
+  Downloaded phf v0.11.3
+  Downloaded phf_shared v0.14.0
+  Downloaded simd-adler32 v0.3.10
+  Downloaded strum v0.28.0
+  Downloaded utf8-zero v0.8.1
   Downloaded utf8parse v0.2.2
+  Downloaded ref-cast v1.0.27
+  Downloaded shlex v2.0.1
+  Downloaded subtle v2.6.1
+  Downloaded uuid-simd v0.8.0
+  Downloaded phf_shared v0.11.3
+  Downloaded rustc-hash v2.1.5
+  Downloaded siphasher v1.0.5
+  Downloaded debug_unsafe v0.1.4
+  Downloaded num-integer v0.1.47
+  Downloaded schemars_derive v1.2.3
+  Downloaded unicode-general-category v1.1.0
+  Downloaded unicode-linebreak v0.1.5
   Downloaded virtue v0.0.18
   Downloaded vsimd v0.8.0
   Downloaded web-time v1.1.0
-  Downloaded zeroize v1.9.2
-  Downloaded zmij v1.0.23
-  Downloaded alloc-stdlib v0.3.0
-  Downloaded cfg-if v1.0.5
-  Downloaded const-random-macro v0.1.18
-  Downloaded constant_time_eq v0.6.2
-  Downloaded crunchy v0.2.4
+  Downloaded anstyle-parse v1.0.1
+  Downloaded cpubits v0.1.1
   Downloaded data-encoding v2.11.1
-  Downloaded document-features v0.2.12
-  Downloaded dyn-clone v1.0.20
-  Downloaded fax v0.2.7
+  Downloaded env_filter v2.1.0
   Downloaded foldhash v0.2.0
   Downloaded font-types v0.11.3
-  Downloaded i_shape v5.0.0
-  Downloaded multiversion_no_op v1.0.0
-  Downloaded oem_cp v2.1.2
-  Downloaded once_cell v1.21.4
-  Downloaded quote v1.0.47
+  Downloaded heck v0.5.0
+  Downloaded phf v0.14.0
+  Downloaded phf_generator v0.14.0
+  Downloaded phf_macros v0.14.0
   Downloaded rustls-native-certs v0.8.5
-  Downloaded rustls-pki-types v1.16.0
-  Downloaded rustversion v1.0.23
-  Downloaded schemars_derive v1.2.3
-  Downloaded serde_derive_internals v0.30.0
   Downloaded sha2 v0.11.3
-  Downloaded shlex v2.0.1
-  Downloaded simdutf8 v0.1.5
+  Downloaded slotmap v1.1.1
   Downloaded smallvec v1.16.6
+  Downloaded strum_macros v0.28.0
   Downloaded subsetter v0.2.6
   Downloaded thiserror-impl v2.0.21
-  Downloaded unicode-general-category v1.1.0
-  Downloaded unicode-ident v1.0.27
-  Downloaded unicode-properties v0.1.5
+  Downloaded tiny-keccak v2.0.2
+  Downloaded tiny-skia-path v0.12.0
   Downloaded weezl v0.1.12
-  Downloaded zune-core v0.5.5
-  Downloaded allocator-api2 v0.2.22
-  Downloaded anstream v1.0.1
-  Downloaded anstyle v1.0.15
-  Downloaded arrayref v0.3.9
-  Downloaded bincode_derive v2.0.1
-  Downloaded bit-vec v0.8.0
-  Downloaded borrow-or-share v0.2.4
-  Downloaded bytemuck_derive v1.12.1
-  Downloaded byteorder v1.5.1
-  Downloaded cipher v0.5.2
-  Downloaded colorchoice v1.0.6
-  Downloaded core_detect v1.0.0
-  Downloaded cpubits v0.1.1
+  Downloaded weezl v0.2.1
+  Downloaded zeroize v1.9.2
   Downloaded cpufeatures v0.3.2
   Downloaded crossbeam-deque v0.8.8
-  Downloaded crossbeam-epoch v0.9.21
   Downloaded crossbeam-utils v0.8.23
-  Downloaded debug_unsafe v0.1.4
   Downloaded digest v0.11.3
-  Downloaded either v1.19.0
   Downloaded email_address v0.2.10
-  Downloaded fastrand v2.5.0
-  Downloaded fax v0.3.0
+  Downloaded find-msvc-tools v0.1.18
   Downloaded font-types v0.12.7
+  Downloaded hybrid-array v0.4.16
+  Downloaded is_terminal_polyfill v1.70.2
+  Downloaded referencing v0.66.1
+  Downloaded roxmltree v0.21.3
+  Downloaded ryu v1.0.23
+  Downloaded serde_derive v1.0.230
+  Downloaded unicode-bidi v0.3.18
+  Downloaded unicode-ident v1.0.27
+  Downloaded unicode-properties v0.1.5
+  Downloaded crc32fast v1.5.6
+  Downloaded crossbeam-epoch v0.9.21
+  Downloaded hayro-ccitt v0.4.0
+  Downloaded rustls-webpki v0.103.17
+  Downloaded serde v1.0.230
+  Downloaded serde_core v1.0.230
+  Downloaded ureq-proto v0.7.2
+  Downloaded either v1.19.0
+  Downloaded fluent-uri v0.4.1
   Downloaded httparse v1.10.1
-  Downloaded ifc-schema v0.3.7
-  Downloaded num-bigint v0.4.8
-  Downloaded num-traits v0.2.19
-  Downloaded qcms v0.3.0
-  Downloaded stringprep v0.1.5
-  Downloaded tinyvec v1.13.3
-  Downloaded zopfli v0.8.4
-  Downloaded anstyle-parse v1.0.1
+  Downloaded i_key_sort v0.12.0
+  Downloaded typenum v1.20.1
+  Downloaded whichever-macros v0.7.3
+  Downloaded flate2 v1.1.11
+  Downloaded hayro-jpeg2000 v0.4.1
+  Downloaded jsonschema-graph v0.66.1
+  Downloaded oem_cp v2.1.2
+  Downloaded serde_json v1.0.157
+  Downloaded tiff v0.11.3
+  Downloaded unicode-normalization v0.1.26
+  Downloaded alloc-stdlib v0.3.0
+  Downloaded bit-set v0.8.0
+  Downloaded const-random-macro v0.1.18
+  Downloaded hayro-jbig2 v0.3.1
+  Downloaded http v1.6.0
+  Downloaded typed-path v0.13.0
+  Downloaded zerocopy-derive v0.8.66
+  Downloaded whichever v0.7.3
+  Downloaded hashbrown v0.17.2
+  Downloaded rayon v1.12.0
+  Downloaded regex v1.13.2
+  Downloaded ureq v3.6.0
+  Downloaded regex-syntax v0.8.12
+  Downloaded anstyle-query v1.1.6
+  Downloaded block-padding v0.4.2
+  Downloaded taffy v0.14.0
+  Downloaded tiny-skia v0.12.0
+  Downloaded ttf-parser v0.25.1
+  Downloaded byteorder-lite v0.1.0
+  Downloaded arrayref v0.3.9
+  Downloaded bincode_derive v2.0.1
+  Downloaded cfg-if v1.0.5
+  Downloaded write-fonts v0.48.1
+  Downloaded zmij v1.0.23
+  Downloaded alloc-no-stdlib v3.0.0
+  Downloaded anstyle v1.0.15
+  Downloaded block-buffer v0.12.2
+  Downloaded borrow-or-share v0.2.4
+  Downloaded bytecount v0.6.9
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded const-random v0.1.20
+  Downloaded crunchy v0.2.4
+  Downloaded dyn-clone v1.0.20
+  Downloaded equivalent v1.0.3
   Downloaded anyhow v1.0.105
-  Downloaded arrayvec v0.7.9
+  Downloaded byteorder v1.5.1
+  Downloaded crypto-common v0.2.2
+  Downloaded document-features v0.2.12
+  Downloaded md-5 v0.11.0
+  Downloaded syn v3.0.10
+  Downloaded zune-core v0.5.5
+  Downloaded anstream v1.0.1
+  Downloaded atoi_simd v0.18.1
   Downloaded autocfg v1.5.1
+  Downloaded bit-vec v0.8.0
+  Downloaded cipher v0.5.2
+  Downloaded constant_time_eq v0.6.2
+  Downloaded core_detect v1.0.0
+  Downloaded env_logger v0.11.13
+  Downloaded fancy-regex v0.21.0
+  Downloaded fax v0.2.7
+  Downloaded skrifa v0.42.1
+  Downloaded syn v2.0.119
+  Downloaded fastrand v2.5.0
+  Downloaded fdeflate v0.3.7
+  Downloaded memmap2 v0.9.12
+  Downloaded ahash v0.8.17
+  Downloaded harfrust v0.13.3
+  Downloaded image v0.25.10
+  Downloaded log v0.4.35
+  Downloaded num-traits v0.2.19
+  Downloaded zerocopy v0.8.66
+  Downloaded arrayvec v0.7.9
+  Downloaded base64 v0.23.1
+  Downloaded fax v0.3.0
+  Downloaded fontconfig-parser v0.5.9
+  Downloaded getrandom v0.2.17
+  Downloaded miniz_oxide v0.8.9
+  Downloaded once_cell v1.21.4
+  Downloaded rustls v0.23.49
+  Downloaded zopfli v0.8.4
+  Downloaded allocator-api2 v0.2.22
   Downloaded bitflags v2.13.2
   Downloaded bytemuck v1.25.2
   Downloaded const-oid v0.10.3
-  Downloaded crc32fast v1.5.6
-  Downloaded fluent-uri v0.4.1
-  Downloaded getrandom v0.3.4
-  Downloaded nom v8.0.0
-  Downloaded referencing v0.66.1
-  Downloaded serde_core v1.0.230
-  Downloaded unicode-bidi v0.3.18
-  Downloaded ureq-proto v0.7.2
-  Downloaded uuid v1.29.3
-  Downloaded whichever-macros v0.7.3
-  Downloaded ahash v0.8.17
-  Downloaded base64 v0.23.1
-  Downloaded bytes v1.12.2
-  Downloaded euclid v0.22.14
-  Downloaded find-msvc-tools v0.1.18
-  Downloaded fontconfig-parser v0.5.9
-  Downloaded getrandom v0.4.4
-  Downloaded hayro-ccitt v0.4.0
-  Downloaded hayro-jbig2 v0.3.1
-  Downloaded heck v0.5.0
-  Downloaded nom v7.1.3
-  Downloaded openbim-step v0.11.4
-  Downloaded schemars v1.2.3
-  Downloaded serde v1.0.230
-  Downloaded tiff v0.11.3
-  Downloaded unicode-normalization v0.1.26
-  Downloaded weezl v0.2.1
-  Downloaded aes v0.9.4
-  Downloaded bumpalo v3.20.4
   Downloaded fast-float2 v0.2.4
-  Downloaded fdeflate v0.3.7
-  Downloaded flate2 v1.1.11
-  Downloaded getrandom v0.2.17
+  Downloaded getrandom v0.4.4
   Downloaded half v2.7.1
-  Downloaded hayro-jpeg2000 v0.4.1
-  Downloaded i_tree v0.20.0
-  Downloaded rayon-core v1.13.0
-  Downloaded typed-path v0.13.0
-  Downloaded typenum v1.20.1
-  Downloaded whichever v0.7.3
-  Downloaded env_logger v0.11.13
-  Downloaded hybrid-array v0.4.16
-  Downloaded i_key_sort v0.12.0
-  Downloaded iana-time-zone v0.1.65
-  Downloaded image v0.25.10
-  Downloaded cc v1.14.0
-  Downloaded png v0.18.1
-  Downloaded serde_json v1.0.157
-  Downloaded zerocopy-derive v0.8.66
-  Downloaded hashbrown v0.17.2
+  Downloaded i_overlay v9.2.1
+  Downloaded minimal-lexical v0.2.1
+  Downloaded bincode v2.0.1
+  Downloaded euclid v0.22.14
+  Downloaded getrandom v0.3.4
+  Downloaded bumpalo v3.20.4
+  Downloaded bytes v1.12.2
+  Downloaded read-fonts v0.39.2
+  Downloaded aes v0.9.4
+  Downloaded openbim-step v0.11.4
+  Downloaded read-fonts v0.43.3
   Downloaded i_float v5.0.0
-  Downloaded rayon v1.12.0
-  Downloaded regex v1.13.2
-  Downloaded zune-jpeg v0.5.17
-  Downloaded ifc-author v0.4.2
-  Downloaded moxcms v0.8.2
-  Downloaded aho-corasick v1.1.5
-  Downloaded http v1.6.0
-  Downloaded quick-xml v0.42.0
-  Downloaded ttf-parser v0.25.1
-  Downloaded ureq v3.6.0
-  Downloaded zlib-rs v0.6.9
+  Downloaded ifc-model v0.4.8
+  Downloaded indexmap v2.14.2
+  Downloaded jsonschema-value v0.66.1
+  Downloaded nom v7.1.3
+  Downloaded encoding_rs v0.8.44
   Downloaded fontdb v0.24.0
-  Downloaded tiny-skia v0.12.0
+  Downloaded memchr v2.8.4
+  Downloaded libm v0.2.16
+  Downloaded nom v8.0.0
+  Downloaded zune-jpeg v0.5.17
+  Downloaded regex-automata v0.4.19
+  Downloaded zlib-rs v0.6.9
+  Downloaded fast_image_resize v6.2.0
+  Downloaded aho-corasick v1.1.5
+  Downloaded cc v1.14.0
+  Downloaded kurbo v0.13.1
   Downloaded zip v9.9.0
   Downloaded chrono v0.4.46
-  Downloaded fast_image_resize v6.2.0
-  Downloaded write-fonts v0.48.1
-  Downloaded skrifa v0.42.1
-  Downloaded syn v3.0.10
+  Downloaded ifc-schema v0.3.7
   Downloaded brotli-decompressor v6.4.2
-  Downloaded fancy-regex v0.21.0
-  Downloaded syn v2.0.119
-  Downloaded harfrust v0.13.3
-  Downloaded zerocopy v0.8.66
-  Downloaded regex-syntax v0.8.12
-  Downloaded i_overlay v9.2.1
-  Downloaded rustls v0.23.49
-  Downloaded read-fonts v0.39.2
-  Downloaded read-fonts v0.43.3
+  Downloaded openbim-ifc v0.42.0
   Downloaded jiff v1.1.1
   Downloaded jpeg-decoder v0.3.2
-  Downloaded encoding_rs v0.8.44
-  Downloaded openbim-ifc v0.42.0
-  Downloaded acadrust v0.6.9
-  Downloaded libc v0.2.191
-  Downloaded regex-automata v0.4.19
-  Downloaded ifc-template-catalog v0.4.5
   Downloaded brotli v9.1.6
-  Downloaded jsonschema v0.66.1
-  Downloaded pxfm v0.2.2
-  Downloaded office_oxide v0.1.17
+  Downloaded libc v0.2.191
   Downloaded ring v0.17.14
+  Downloaded ifc-template-catalog v0.4.5
+  Downloaded jsonschema v0.66.1
+  Downloaded office_oxide v0.1.17
+  Downloaded acadrust v0.6.9
   Downloaded pdf_oxide v0.3.78
    Compiling proc-macro2 v1.0.107
-   Compiling unicode-ident v1.0.27
    Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
    Compiling cfg-if v1.0.5
    Compiling memchr v2.8.4
    Compiling libc v0.2.191
@@ -418,8 +418,8 @@ env:
    Compiling crypto-common v0.2.2
    Compiling serde_derive v1.0.230
    Compiling ahash v0.8.17
-   Compiling scopeguard v1.2.0
    Compiling ref-cast v1.0.27
+   Compiling scopeguard v1.2.0
    Compiling zerocopy-derive v0.8.66
    Compiling ref-cast-impl v1.0.27
    Compiling autocfg v1.5.1
@@ -431,12 +431,12 @@ env:
    Compiling cpufeatures v0.3.2
    Compiling bytemuck_derive v1.12.1
    Compiling block-buffer v0.12.2
-   Compiling const-oid v0.10.3
    Compiling allocator-api2 v0.2.22
-   Compiling foldhash v0.2.0
    Compiling simd-adler32 v0.3.10
+   Compiling foldhash v0.2.0
    Compiling smallvec v1.16.6
    Compiling equivalent v1.0.3
+   Compiling const-oid v0.10.3
    Compiling hashbrown v0.17.2
    Compiling digest v0.11.3
    Compiling bytemuck v1.25.2
@@ -444,17 +444,17 @@ env:
    Compiling zeroize_derive v1.5.0
    Compiling encoding_rs v0.8.44
    Compiling serde_derive_internals v0.30.0
-   Compiling i_float v5.0.0
    Compiling adler2 v2.0.1
+   Compiling zeroize v1.9.2
+   Compiling i_float v5.0.0
    Compiling i_shape v5.0.0
    Compiling schemars_derive v1.2.3
-   Compiling zeroize v1.9.2
    Compiling sha2 v0.11.3
    Compiling simdutf8 v0.1.5
    Compiling shlex v2.0.1
    Compiling i_tree v0.20.0
-   Compiling i_key_sort v0.12.0
    Compiling dyn-clone v1.0.20
+   Compiling i_key_sort v0.12.0
    Compiling core_detect v1.0.0
    Compiling regex-syntax v0.8.12
    Compiling find-msvc-tools v0.1.18
@@ -464,22 +464,22 @@ env:
    Compiling i_overlay v9.2.1
    Compiling miniz_oxide v0.9.1
    Compiling aho-corasick v1.1.5
-   Compiling zlib-rs v0.6.9
    Compiling crossbeam-utils v0.8.23
    Compiling ryu v1.0.23
+   Compiling zlib-rs v0.6.9
+   Compiling sikkatu-geom v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-geom)
    Compiling regex-automata v0.4.19
    Compiling flate2 v1.1.11
-   Compiling sikkatu-geom v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-geom)
    Compiling ring v0.17.14
    Compiling serde_path_to_error v0.1.20
    Compiling memmap2 v0.9.12
    Compiling crossbeam-epoch v0.9.21
    Compiling parking_lot_core v0.9.12
    Compiling sikkatu-model v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-model)
-   Compiling crossbeam-deque v0.8.8
    Compiling arrayvec v0.7.9
    Compiling siphasher v1.0.5
    Compiling httparse v1.10.1
+   Compiling crossbeam-deque v0.8.8
    Compiling regex v1.13.2
    Compiling rustls-pki-types v1.16.0
    Compiling indexmap v2.14.2
@@ -499,17 +499,17 @@ env:
    Compiling block-padding v0.4.2
    Compiling slotmap v1.1.1
    Compiling virtue v0.0.18
+   Compiling heck v0.5.0
    Compiling micromap v0.3.0
    Compiling base64 v0.23.1
    Compiling bit-vec v0.8.0
    Compiling rustls v0.23.49
    Compiling bytecount v0.6.9
    Compiling unicode-general-category v1.1.0
-   Compiling heck v0.5.0
-   Compiling strum_macros v0.28.0
    Compiling bit-set v0.8.0
    Compiling bincode_derive v2.0.1
    Compiling referencing v0.66.1
+   Compiling strum_macros v0.28.0
    Compiling phf_shared v0.14.0
    Compiling inout v0.2.6
    Compiling read-fonts v0.39.2
@@ -519,10 +519,9 @@ env:
    Compiling miniz_oxide v0.8.9
    Compiling num-integer v0.1.47
    Compiling fdeflate v0.3.7
-   Compiling utf8parse v0.2.2
+   Compiling fastrand v2.5.0
    Compiling alloc-no-stdlib v3.0.0
    Compiling bumpalo v3.20.4
-   Compiling fastrand v2.5.0
    Compiling unty v0.0.4
    Compiling zune-core v0.5.5
    Compiling subtle v2.6.1
@@ -530,22 +529,23 @@ env:
    Compiling outref v0.5.2
    Compiling tinyvec v1.13.3
    Compiling either v1.19.0
+   Compiling utf8parse v0.2.2
    Compiling rayon v1.12.0
+   Compiling anstyle-parse v1.0.1
    Compiling uuid-simd v0.8.0
    Compiling zune-jpeg v0.5.17
    Compiling zopfli v0.8.4
    Compiling bincode v2.0.1
-   Compiling phf_generator v0.14.0
    Compiling alloc-stdlib v0.3.0
-   Compiling anstyle-parse v1.0.1
+   Compiling phf_generator v0.14.0
    Compiling png v0.18.1
    Compiling num-bigint v0.4.8
    Compiling kurbo v0.13.1
    Compiling ureq-proto v0.7.2
-   Compiling jsonschema-graph v0.66.1
    Compiling cipher v0.5.2
-   Compiling fancy-regex v0.21.0
    Compiling strum v0.28.0
+   Compiling jsonschema-graph v0.66.1
+   Compiling fancy-regex v0.21.0
    Compiling phf_shared v0.11.3
    Compiling jsonschema-regex v0.66.1
    Compiling ifc-model v0.4.8
@@ -576,18 +576,18 @@ env:
    Compiling anstream v1.0.1
    Compiling tiny-skia-path v0.12.0
    Compiling jsonschema v0.66.1
-   Compiling zip v9.9.0
    Compiling moxcms v0.8.2
+   Compiling zip v9.9.0
    Compiling jiff v1.1.1
-   Compiling document-features v0.2.12
    Compiling rustls-native-certs v0.8.5
+   Compiling document-features v0.2.12
    Compiling atoi_simd v0.18.1
    Compiling fontconfig-parser v0.5.9
    Compiling read-fonts v0.43.3
    Compiling phf v0.11.3
    Compiling write-fonts v0.48.1
-   Compiling brotli-decompressor v6.4.2
    Compiling phf_macros v0.14.0
+   Compiling brotli-decompressor v6.4.2
    Compiling ifc-schema v0.3.7
    Compiling unicode-normalization v0.1.26
    Compiling skrifa v0.42.1
@@ -608,12 +608,12 @@ env:
    Compiling byteorder v1.5.1
    Compiling stringprep v0.1.5
    Compiling nom v7.1.3
-   Compiling office_oxide v0.1.17
    Compiling aes v0.9.4
+   Compiling office_oxide v0.1.17
    Compiling hayro-jbig2 v0.3.1
    Compiling chrono v0.4.46
-   Compiling subsetter v0.2.6
    Compiling image v0.25.10
+   Compiling subsetter v0.2.6
    Compiling whichever v0.7.3
    Compiling phf v0.14.0
    Compiling env_logger v0.11.13
@@ -621,8 +621,8 @@ env:
    Compiling harfrust v0.13.3
    Compiling oem_cp v2.1.2
    Compiling fontdb v0.24.0
-   Compiling sikkatu-llm v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-llm)
    Compiling fast_image_resize v6.2.0
+   Compiling sikkatu-llm v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-llm)
    Compiling tiny-skia v0.12.0
    Compiling taffy v0.14.0
    Compiling cbc v0.2.1
@@ -643,9 +643,9 @@ env:
    Compiling ifc-author v0.4.2
    Compiling ifc-occurrence v0.4.0
    Compiling openbim-ifc v0.42.0
+   Compiling sikkatu-struct v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-struct)
    Compiling sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
    Compiling sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
-   Compiling sikkatu-struct v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-struct)
    Compiling sikkatu-plan v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-plan)
    Compiling pdf_oxide v0.3.78
    Compiling sikkatu-design v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-design)
@@ -658,48 +658,48 @@ env:
    Compiling sikkatu-api v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-api)
    Compiling sikkatu-agent v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-agent)
    Compiling xtask v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/xtask)
-    Finished `release` profile [optimized] target(s) in 8m 37s
+    Finished `release` profile [optimized] target(s) in 8m 48s
      Running `target/release/xtask chain --report report`
 house-a: with fixed sizes 1 of 1 hold
-house-a: 5.5 s
+house-a: 5.3 s
 house-b: with fixed sizes 1 of 1 hold
-house-b: 7.6 s
-b01: 2.0 s
+house-b: 7.4 s
+b01: 2.1 s
 b02: with fixed sizes 7 of 7 hold
-b02: 11.1 s
+b02: 11.0 s
 b03: with fixed sizes 4 of 4 hold
-b03: 7.7 s
+b03: 7.8 s
 b04: 2.7 s
 b05: with fixed sizes 4 of 4 hold
-b05: 7.9 s
+b05: 7.7 s
 b06: with fixed sizes 2 of 2 hold
-b06: 3.2 s
+b06: 3.3 s
 p01: with fixed sizes 2 of 2 hold
-p01: 6.6 s
-p02: 1.9 s
+p01: 6.4 s
+p02: 2.0 s
 p03: with fixed sizes 1 of 1 hold
-p03: 4.2 s
+p03: 4.3 s
 c02: with fixed sizes 9 of 9 hold
-c02: 47.4 s
-b33: 7.6 s
+c02: 47.5 s
+b33: 7.8 s
 b08: with fixed sizes 1 of 1 hold
-b08: 8.8 s
+b08: 8.6 s
 b09: with fixed sizes 4 of 4 hold
-b09: 8.0 s
+b09: 7.8 s
 b11: with fixed sizes 2 of 2 hold
-b11: 17.7 s
-b12: 3.0 s
+b11: 17.3 s
+b12: 3.2 s
 b09-snow: with fixed sizes 2 of 2 hold
-b09-snow: 7.6 s
+b09-snow: 7.5 s
 b11-snow: with fixed sizes 2 of 2 hold
-b11-snow: 7.7 s
-b12-snow: 9.1 s
-house-a-walls: 4.2 s
-house-b-walls: 5.6 s
-b09-walls: 4.3 s
-b08-solar: 2.6 s
-b32-snow: 11.5 s
-b32-walls: 9.1 s
+b11-snow: 7.8 s
+b12-snow: 9.3 s
+house-a-walls: 4.4 s
+house-b-walls: 5.9 s
+b09-walls: 4.7 s
+b08-solar: 2.7 s
+b32-snow: 12.1 s
+b32-walls: 9.3 s
 
 # Houses from the words of the client to what their piles carry
 
@@ -872,63 +872,63 @@ The concrete of its frame, each place of it once, and how much of it to order; t
 
 | house | plan | struct.derive | roof.run | loads.build | solve.run | design.run | export.all | verify.all | sizes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| house-a | 0.01 | - | 0.10 | 0.03 | 0.29 | 1.28 | 1.07 | 0.49 | 2.26 |
-| house-b | 0.00 | - | - | 0.03 | 1.03 | 1.67 | 1.05 | 0.48 | 3.34 |
-| b01 | 0.12 | 0.02 | 0.15 | 0.02 | 0.07 | 0.64 | 0.68 | 0.26 | - |
-| b02 | 1.02 | 0.02 | 0.09 | 0.03 | 0.42 | 1.42 | 0.97 | 0.39 | 6.70 |
-| b03 | 0.87 | 0.02 | - | 0.03 | 0.49 | 1.23 | 0.84 | 0.39 | 3.81 |
-| b04 | 0.58 | 0.02 | 0.07 | 0.03 | 0.06 | 0.85 | 0.78 | 0.34 | - |
-| b05 | 0.87 | 0.02 | - | 0.03 | 0.49 | 1.42 | 0.88 | 0.40 | 3.81 |
-| b06 | 0.09 | 0.01 | 0.09 | 0.02 | 0.05 | 0.75 | 0.66 | 0.29 | 1.26 |
-| p01 | 0.04 | 0.03 | 0.07 | 0.03 | 0.45 | 1.47 | 0.94 | 0.41 | 3.18 |
-| p02 | 0.03 | 0.02 | 0.09 | 0.02 | 0.05 | 0.70 | 0.68 | 0.28 | - |
-| p03 | 0.04 | 0.02 | 0.43 | 0.03 | 0.05 | 0.82 | 0.94 | 0.31 | 1.56 |
-| c02 | 3.49 | 0.02 | 0.14 | 0.06 | 2.56 | 4.00 | 2.53 | 1.13 | 33.51 |
-| b33 | 2.13 | 0.02 | 0.24 | 0.05 | 0.60 | 2.42 | 1.52 | 0.66 | - |
-| b08 | 0.13 | 0.02 | 0.51 | 0.03 | 0.06 | 0.75 | 0.84 | 0.29 | 6.20 |
-| b09 | 0.74 | 0.02 | 0.14 | 0.04 | 0.27 | 1.32 | 0.94 | 0.41 | 4.10 |
-| b11 | 0.64 | 0.02 | 0.14 | 0.03 | 0.06 | 0.80 | 0.64 | 0.27 | 15.12 |
-| b12 | 0.31 | 0.02 | 0.55 | 0.03 | 0.08 | 0.79 | 0.93 | 0.34 | - |
-| b09-snow | 0.73 | 0.02 | 0.21 | 0.03 | 0.39 | 1.74 | 1.02 | 0.42 | 3.03 |
-| b11-snow | 0.62 | 0.02 | 0.64 | 0.03 | 0.09 | 3.03 | 0.71 | 0.29 | 2.29 |
-| b12-snow | 0.30 | 0.02 | 5.90 | 0.04 | 0.12 | 1.31 | 1.02 | 0.38 | - |
-| house-a-walls | 0.04 | - | 0.09 | 0.03 | 0.29 | 1.96 | 1.24 | 0.55 | - |
-| house-b-walls | 0.04 | - | - | 0.03 | 1.61 | 2.31 | 1.08 | 0.49 | - |
-| b09-walls | 0.71 | 0.02 | 0.15 | 0.03 | 0.36 | 1.50 | 1.07 | 0.45 | - |
-| b08-solar | 0.20 | 0.02 | 0.56 | 0.05 | 0.05 | 0.71 | 0.77 | 0.22 | - |
-| b32-snow | 2.11 | 0.02 | 1.14 | 0.06 | 0.59 | 4.77 | 1.97 | 0.84 | - |
-| b32-walls | 2.14 | 0.03 | 0.49 | 0.06 | 0.61 | 3.03 | 1.89 | 0.80 | - |
+| house-a | 0.01 | - | 0.10 | 0.03 | 0.29 | 1.26 | 1.16 | 0.45 | 2.04 |
+| house-b | 0.01 | - | - | 0.03 | 1.03 | 1.57 | 1.08 | 0.53 | 3.16 |
+| b01 | 0.12 | 0.02 | 0.16 | 0.02 | 0.07 | 0.72 | 0.73 | 0.29 | - |
+| b02 | 1.04 | 0.02 | 0.09 | 0.03 | 0.41 | 1.30 | 0.96 | 0.40 | 6.71 |
+| b03 | 0.93 | 0.02 | - | 0.03 | 0.59 | 1.23 | 0.93 | 0.40 | 3.64 |
+| b04 | 0.57 | 0.02 | 0.08 | 0.03 | 0.06 | 0.82 | 0.81 | 0.33 | - |
+| b05 | 0.87 | 0.02 | - | 0.03 | 0.43 | 1.41 | 0.92 | 0.41 | 3.64 |
+| b06 | 0.09 | 0.02 | 0.09 | 0.02 | 0.05 | 0.74 | 0.72 | 0.29 | 1.27 |
+| p01 | 0.04 | 0.02 | 0.08 | 0.03 | 0.49 | 1.42 | 1.02 | 0.45 | 2.85 |
+| p02 | 0.04 | 0.02 | 0.10 | 0.02 | 0.05 | 0.71 | 0.73 | 0.32 | - |
+| p03 | 0.04 | 0.02 | 0.42 | 0.03 | 0.06 | 0.84 | 1.00 | 0.35 | 1.60 |
+| c02 | 3.56 | 0.02 | 0.15 | 0.06 | 2.35 | 4.02 | 2.70 | 1.16 | 33.44 |
+| b33 | 2.12 | 0.02 | 0.24 | 0.05 | 0.68 | 2.41 | 1.61 | 0.65 | - |
+| b08 | 0.13 | 0.02 | 0.51 | 0.03 | 0.05 | 0.73 | 0.88 | 0.31 | 5.98 |
+| b09 | 0.75 | 0.02 | 0.15 | 0.03 | 0.26 | 1.30 | 1.01 | 0.40 | 3.82 |
+| b11 | 0.61 | 0.02 | 0.14 | 0.03 | 0.05 | 0.77 | 0.69 | 0.28 | 14.70 |
+| b12 | 0.30 | 0.02 | 0.55 | 0.03 | 0.09 | 0.80 | 1.00 | 0.37 | - |
+| b09-snow | 0.72 | 0.02 | 0.20 | 0.03 | 0.39 | 1.70 | 1.11 | 0.44 | 2.91 |
+| b11-snow | 0.62 | 0.02 | 0.63 | 0.03 | 0.09 | 2.99 | 0.77 | 0.31 | 2.32 |
+| b12-snow | 0.31 | 0.02 | 5.93 | 0.04 | 0.12 | 1.32 | 1.14 | 0.43 | - |
+| house-a-walls | 0.04 | - | 0.10 | 0.03 | 0.31 | 1.95 | 1.40 | 0.60 | - |
+| house-b-walls | 0.04 | - | - | 0.04 | 1.74 | 2.31 | 1.27 | 0.52 | - |
+| b09-walls | 0.79 | 0.02 | 0.16 | 0.03 | 0.39 | 1.55 | 1.23 | 0.56 | - |
+| b08-solar | 0.21 | 0.02 | 0.55 | 0.03 | 0.05 | 0.71 | 0.83 | 0.26 | - |
+| b32-snow | 2.06 | 0.02 | 1.19 | 0.07 | 0.72 | 4.85 | 2.24 | 0.91 | - |
+| b32-walls | 2.14 | 0.03 | 0.47 | 0.06 | 0.63 | 3.00 | 2.16 | 0.85 | - |
 
 ## Peak of memory, MiB
 
 | house | plan | struct.derive | roof.run | loads.build | solve.run | design.run | export.all | verify.all | sizes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| house-a | 12 | - | 38 | 26 | 68 | 66 | 59 | 41 | 82 |
-| house-b | 12 | - | - | 26 | 180 | 37 | 56 | 40 | 185 |
-| b01 | 56 | 25 | 40 | 25 | 29 | 35 | 51 | 36 | - |
-| b02 | 73 | 27 | 40 | 26 | 84 | 82 | 60 | 41 | 285 |
-| b03 | 73 | 26 | - | 26 | 120 | 35 | 50 | 39 | 418 |
-| b04 | 65 | 26 | 39 | 26 | 31 | 37 | 54 | 38 | - |
-| b05 | 68 | 26 | - | 26 | 113 | 36 | 52 | 39 | 392 |
-| b06 | 55 | 26 | 39 | 26 | 30 | 36 | 52 | 37 | 59 |
-| p01 | 38 | 26 | 38 | 26 | 86 | 84 | 60 | 41 | 166 |
-| p02 | 37 | 26 | 39 | 25 | 29 | 36 | 52 | 37 | - |
-| p03 | 36 | 26 | 47 | 26 | 30 | 35 | 57 | 36 | 54 |
-| c02 | 139 | 28 | 42 | 29 | 212 | 199 | 97 | 64 | 819 |
-| b33 | 68 | 27 | 44 | 28 | 116 | 111 | 75 | 51 | - |
-| b08 | 57 | 26 | 45 | 26 | 30 | 35 | 55 | 37 | 60 |
-| b09 | 80 | 26 | 40 | 26 | 78 | 78 | 59 | 41 | 264 |
-| b11 | 63 | 27 | 41 | 26 | 30 | 34 | 52 | 36 | 73 |
-| b12 | 67 | 26 | 45 | 27 | 32 | 36 | 56 | 39 | - |
-| b09-snow | 80 | 26 | 41 | 26 | 81 | 79 | 60 | 41 | 153 |
-| b11-snow | 65 | 26 | 47 | 27 | 33 | 46 | 53 | 37 | 79 |
-| b12-snow | 68 | 26 | 58 | 29 | 38 | 45 | 59 | 39 | - |
-| house-a-walls | 29 | - | 38 | 26 | 68 | 66 | 67 | 46 | - |
-| house-b-walls | 29 | - | - | 27 | 197 | 41 | 55 | 41 | - |
-| b09-walls | 80 | 26 | 41 | 26 | 80 | 78 | 62 | 42 | - |
-| b08-solar | 59 | 26 | 46 | 26 | 29 | 33 | 55 | 35 | - |
-| b32-snow | 65 | 27 | 51 | 30 | 132 | 132 | 83 | 56 | - |
-| b32-walls | 65 | 28 | 47 | 29 | 123 | 118 | 83 | 56 | - |
+| house-a | 12 | - | 40 | 26 | 67 | 66 | 61 | 41 | 83 |
+| house-b | 12 | - | - | 26 | 181 | 37 | 61 | 40 | 185 |
+| b01 | 56 | 26 | 41 | 26 | 29 | 35 | 54 | 38 | - |
+| b02 | 72 | 26 | 41 | 26 | 86 | 81 | 61 | 42 | 289 |
+| b03 | 76 | 26 | - | 27 | 120 | 36 | 56 | 39 | 417 |
+| b04 | 65 | 26 | 40 | 26 | 31 | 38 | 56 | 38 | - |
+| b05 | 69 | 26 | - | 27 | 114 | 36 | 57 | 39 | 393 |
+| b06 | 56 | 26 | 40 | 26 | 30 | 36 | 54 | 37 | 59 |
+| p01 | 38 | 26 | 40 | 27 | 87 | 84 | 62 | 42 | 166 |
+| p02 | 38 | 27 | 40 | 26 | 29 | 36 | 54 | 38 | - |
+| p03 | 37 | 26 | 50 | 26 | 30 | 35 | 62 | 44 | 55 |
+| c02 | 139 | 28 | 44 | 29 | 212 | 200 | 100 | 65 | 812 |
+| b33 | 69 | 27 | 46 | 29 | 115 | 111 | 79 | 51 | - |
+| b08 | 58 | 26 | 46 | 26 | 31 | 36 | 58 | 41 | 62 |
+| b09 | 80 | 26 | 41 | 26 | 79 | 77 | 61 | 41 | 265 |
+| b11 | 67 | 26 | 42 | 26 | 30 | 35 | 55 | 39 | 75 |
+| b12 | 67 | 26 | 49 | 27 | 32 | 37 | 60 | 43 | - |
+| b09-snow | 80 | 26 | 42 | 26 | 81 | 79 | 62 | 42 | 155 |
+| b11-snow | 65 | 26 | 47 | 28 | 33 | 46 | 55 | 39 | 79 |
+| b12-snow | 68 | 26 | 59 | 30 | 38 | 45 | 64 | 45 | - |
+| house-a-walls | 29 | - | 40 | 26 | 68 | 67 | 69 | 46 | - |
+| house-b-walls | 29 | - | - | 27 | 198 | 41 | 62 | 41 | - |
+| b09-walls | 81 | 27 | 42 | 27 | 80 | 77 | 64 | 43 | - |
+| b08-solar | 59 | 26 | 48 | 27 | 30 | 33 | 59 | 42 | - |
+| b32-snow | 65 | 28 | 52 | 31 | 132 | 128 | 87 | 57 | - |
+| b32-walls | 65 | 28 | 48 | 30 | 124 | 118 | 85 | 56 | - |
 
 chain: every house passes
 ##[group]Run actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -950,15 +950,15 @@ Root directory input is valid!
 Beginning upload of artifact content to blob storage
 Uploaded bytes 5161
 Finished uploading artifact content to blob storage!
-SHA256 digest of uploaded artifact zip is 3a6d19a2f07eb8723311686fa6040ec153a35655dac097ec09f84ca780c3d37f
+SHA256 digest of uploaded artifact zip is 96725d0331be700bbe669b90aadc559acf1ebcc3539a0b800c27f3faa528c01f
 Finalizing artifact upload
-Artifact chain-report-amd64.zip successfully finalized. Artifact ID 18167110763
-Artifact chain-report-amd64 has been successfully uploaded! Final size is 5161 bytes. Artifact ID is 18167110763
-Artifact download URL: https://github.com/sikkatu/SIKKATU/actions/runs/52569886649/artifacts/18167110763
+Artifact chain-report-amd64.zip successfully finalized. Artifact ID 18188496799
+Artifact chain-report-amd64 has been successfully uploaded! Final size is 5161 bytes. Artifact ID is 18188496799
+Artifact download URL: https://github.com/sikkatu/SIKKATU/actions/runs/52621199961/artifacts/18188496799
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/e6f13264-88a1-48c2-8157-39a4f26d931f' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/4633695d-0f69-44db-878a-3121d44e5f90' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
