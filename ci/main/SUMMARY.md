@@ -1,24 +1,24 @@
 # ci on main: success
 
-- commit: `9b227f3968ba374fbf80513d78f8efd43a51001d` Project status: PR 5.5 and PR 5.7 completed
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52465707103 (attempt 1, event push)
-- written: 2026-12-29T07:07:50Z
+- commit: `4b188b50e630b6cb83f10cccbd19c9a682d80c16` PR 8.3 fix: every pack opens, and only what is in doubt is asked
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52472419041 (attempt 1, event push)
+- written: 2026-12-29T08:05:43Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| test | success | 31.3 |  |
+| spike-geopdf | success | 3 |  |
+| spike-operit | success | 0.4 |  |
 | spike-ifc | success | 0.7 |  |
-| spike-operit | success | 0.5 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 5.3 |  |
+| spike-dxf | success | 8.7 |  |
 | cad-lib (ubuntu-latest) | success | 9.2 |  |
-| arm64 | success | 14.7 |  |
-| spike-geopdf | success | 3.6 |  |
-| spike-dxf | success | 5.9 |  |
-| chain (ubuntu-latest, amd64) | success | 15.3 |  |
-| deny | success | 0.3 |  |
-| spike-suanpan | success | 1.5 |  |
+| spike-suanpan | success | 4.7 |  |
+| test | success | 41.4 |  |
+| chain (ubuntu-22.04-arm, arm64) | success | 11.9 |  |
 | advisories | success | 0.4 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 7.4 |  |
-| chain (ubuntu-22.04-arm, arm64) | success | 15.5 |  |
+| arm64 | success | 21.4 |  |
+| deny | success | 0.4 |  |
+| chain (ubuntu-latest, amd64) | success | 15.3 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
