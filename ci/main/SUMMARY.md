@@ -1,24 +1,24 @@
 # ci on main: success
 
-- commit: `7a78397fab01276f93f97f129af566df50256c29` Project status: PR 5.7 in progress, the rafters over a valley
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52370829223 (attempt 1, event push)
-- written: 2026-12-28T20:11:11Z
+- commit: `37cbee94ad32f6b3572741e7e46a6b27d7991684` Project status: PR 5.7 in progress, terraces on the wings of a house
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52449038055 (attempt 1, event push)
+- written: 2026-12-29T05:11:46Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
+| test | success | 42.2 |  |
+| spike-geopdf | success | 3.1 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 7.5 |  |
+| spike-suanpan | success | 1.5 |  |
+| chain (ubuntu-latest, amd64) | success | 19.6 |  |
 | spike-ifc | success | 0.7 |  |
-| chain (ubuntu-22.04-arm, arm64) | success | 13.2 |  |
-| test | success | 30.4 |  |
-| deny | success | 0.4 |  |
+| arm64 | success | 20.6 |  |
 | spike-operit | success | 0.5 |  |
-| arm64 | success | 21.5 |  |
-| chain (ubuntu-latest, amd64) | success | 11.9 |  |
+| deny | success | 0.4 |  |
 | spike-dxf | success | 8.5 |  |
-| spike-suanpan | success | 1.6 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 4.9 |  |
-| spike-geopdf | success | 3.7 |  |
-| cad-lib (ubuntu-latest) | success | 7.8 |  |
-| advisories | success | 0.3 |  |
+| advisories | success | 0.4 |  |
+| cad-lib (ubuntu-latest) | success | 8.9 |  |
+| chain (ubuntu-22.04-arm, arm64) | success | 14.7 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
