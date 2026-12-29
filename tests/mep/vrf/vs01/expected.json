@@ -1,0 +1,104 @@
+{
+  "candidates": [
+    {
+      "look": "hidden",
+      "split": "one",
+      "systems": [
+        {
+          "outdoor": [
+            "MV6-R400WV2RN1"
+          ],
+          "index": 400,
+          "ratio_pct": 113.5,
+          "table_w": 41229,
+          "keeps": 0.909,
+          "gives_w": 37478,
+          "need_w": 34000,
+          "units": [
+            {
+              "room": "Room A",
+              "model": "MI2-140T2DHN1",
+              "n": 1,
+              "index": 140,
+              "gives_w": 13203,
+              "gives_sensible_w": 8951
+            },
+            {
+              "room": "Room B",
+              "model": "MI2-56T2DHN1",
+              "n": 1,
+              "index": 56.0,
+              "gives_w": 5301,
+              "gives_sensible_w": 3325
+            },
+            {
+              "room": "Room C",
+              "model": "MI2-56T2DHN1",
+              "n": 1,
+              "index": 56.0,
+              "gives_w": 5301,
+              "gives_sensible_w": 3325
+            },
+            {
+              "room": "Room D",
+              "model": "MI2-112T2DHN1",
+              "n": 1,
+              "index": 112.0,
+              "gives_w": 10502,
+              "gives_sensible_w": 7203
+            },
+            {
+              "room": "Room E",
+              "model": "MI2-45T2DHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 4201,
+              "gives_sensible_w": 2835
+            },
+            {
+              "room": "Room F",
+              "model": "MI2-45T2DHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 4201,
+              "gives_sensible_w": 2835
+            }
+          ],
+          "boxes": [
+            {
+              "model": "MS06/N1-D",
+              "storey": 1,
+              "outlets": [
+                [
+                  1,
+                  "Room A"
+                ],
+                [
+                  2,
+                  "Room B"
+                ],
+                [
+                  3,
+                  "Room C"
+                ],
+                [
+                  4,
+                  "Room D"
+                ],
+                [
+                  5,
+                  "Room E"
+                ],
+                [
+                  6,
+                  "Room F"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "refused": []
+}

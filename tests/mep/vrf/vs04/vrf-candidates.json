@@ -1,0 +1,888 @@
+{
+  "loads": {
+    "run": "mep-000000000000",
+    "made_from": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "house": {
+    "arch": "ce40f5e8b4456aed4b069475dc6a8632aa764684588f77b838281a1a785ac922",
+    "struct": "c9f1391a971e99359304c355da7b2cd50285f029759b73e1afc6cb1b2f4c8390",
+    "lib": "f95f5dc84000f1cf4653d2386083191a2fd2dcf9c5089a3a952976dd2e5e381a",
+    "packs": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "inputs": "0304e5304a13f681e8ada4dab98f03e5d8dd10626094a029886d96111403e721"
+  },
+  "airs": {
+    "inside_c": 24,
+    "rh_pct": 50,
+    "wet_c": 17.1,
+    "outside_c": 36.4
+  },
+  "candidates": [
+    {
+      "id": "c1",
+      "look": "hidden",
+      "split": "one",
+      "scores": {
+        "errors": 0,
+        "warnings": 7,
+        "outdoor_index": 560,
+        "indoor_index": 707,
+        "liquid_m": 98.3,
+        "boxes": 2,
+        "reserve_pct": 9
+      },
+      "notes": [
+        {
+          "what": "noise_night",
+          "warns": true,
+          "room": "spc-1",
+          "numbers": {
+            "db": 28,
+            "limit": 25
+          }
+        },
+        {
+          "what": "noise_night",
+          "warns": true,
+          "room": "spc-3",
+          "numbers": {
+            "db": 28,
+            "limit": 25
+          }
+        },
+        {
+          "what": "noise_night",
+          "warns": true,
+          "room": "spc-5",
+          "numbers": {
+            "db": 28,
+            "limit": 25
+          }
+        },
+        {
+          "what": "noise_night",
+          "warns": true,
+          "room": "spc-7",
+          "numbers": {
+            "db": 28,
+            "limit": 25
+          }
+        },
+        {
+          "what": "noise_night",
+          "warns": true,
+          "room": "spc-9",
+          "numbers": {
+            "db": 28,
+            "limit": 25
+          }
+        },
+        {
+          "what": "noise_night",
+          "warns": true,
+          "room": "spc-11",
+          "numbers": {
+            "db": 28,
+            "limit": 25
+          }
+        },
+        {
+          "what": "noise_night",
+          "warns": true,
+          "room": "spc-13",
+          "numbers": {
+            "db": 28,
+            "limit": 25
+          }
+        },
+        {
+          "what": "box_near",
+          "room": "spc-15",
+          "numbers": {
+            "m": 5,
+            "rooms": 2
+          }
+        },
+        {
+          "what": "box_near",
+          "room": "spc-15",
+          "numbers": {
+            "m": 5,
+            "rooms": 2
+          }
+        },
+        {
+          "what": "yard_night",
+          "numbers": {
+            "db": 46.1,
+            "limit": 40,
+            "m": 7.9
+          }
+        },
+        {
+          "what": "no_wall"
+        }
+      ],
+      "systems": [
+        {
+          "name": "VRF-1",
+          "load_w": 48900,
+          "outdoor": {
+            "pack": "midea-v6r-vrf-outdoor",
+            "hp": 20,
+            "modules": [
+              "MV6-R280WV2RN1",
+              "MV6-R280WV2RN1"
+            ],
+            "size_mm": [
+              [
+                990,
+                790,
+                1635
+              ],
+              [
+                990,
+                790,
+                1635
+              ]
+            ],
+            "chosen": {
+              "index": 560,
+              "need_w": 48900,
+              "gives_w": 53505,
+              "inside_c": 24,
+              "wet_c": 17.07,
+              "of_system": {
+                "outside_c": 36.4,
+                "ratio_pct": 126.3,
+                "units": 14,
+                "table_w": 56301,
+                "keeps": 0.95,
+                "equal_m": 36.7,
+                "up_m": -2.6
+              }
+            },
+            "units_max": 64,
+            "sound_db": 64,
+            "places": [
+              {
+                "pad": [
+                  [
+                    -1990,
+                    7940
+                  ],
+                  [
+                    -1990,
+                    5660
+                  ],
+                  [
+                    -1000,
+                    5660
+                  ],
+                  [
+                    -1000,
+                    7940
+                  ]
+                ],
+                "side": "w",
+                "modules": [
+                  {
+                    "pos_mm": [
+                      -1495,
+                      7345,
+                      200
+                    ],
+                    "rot_deg": 270
+                  },
+                  {
+                    "pos_mm": [
+                      -1495,
+                      6255,
+                      200
+                    ],
+                    "rot_deg": 270
+                  }
+                ],
+                "window_m": 7.9,
+                "window_db": 46.1,
+                "equal_m": 36.7,
+                "up_m": -2.6,
+                "keeps": 0.95,
+                "gives_w": 53505
+              },
+              {
+                "pad": [
+                  [
+                    33490,
+                    5610
+                  ],
+                  [
+                    33490,
+                    7890
+                  ],
+                  [
+                    32500,
+                    7890
+                  ],
+                  [
+                    32500,
+                    5610
+                  ]
+                ],
+                "side": "e",
+                "modules": [
+                  {
+                    "pos_mm": [
+                      32995,
+                      6205,
+                      200
+                    ],
+                    "rot_deg": 90
+                  },
+                  {
+                    "pos_mm": [
+                      32995,
+                      7295,
+                      200
+                    ],
+                    "rot_deg": 90
+                  }
+                ],
+                "window_m": 7.8,
+                "window_db": 46.1,
+                "equal_m": 36.8,
+                "up_m": -2.6,
+                "keeps": 0.95,
+                "gives_w": 53496
+              },
+              {
+                "pad": [
+                  [
+                    12360,
+                    -1990
+                  ],
+                  [
+                    14640,
+                    -1990
+                  ],
+                  [
+                    14640,
+                    -1000
+                  ],
+                  [
+                    12360,
+                    -1000
+                  ]
+                ],
+                "side": "s",
+                "modules": [
+                  {
+                    "pos_mm": [
+                      12955,
+                      -1495,
+                      200
+                    ],
+                    "rot_deg": 0
+                  },
+                  {
+                    "pos_mm": [
+                      14045,
+                      -1495,
+                      200
+                    ],
+                    "rot_deg": 0
+                  }
+                ],
+                "window_m": 2.7,
+                "window_db": 55.3,
+                "equal_m": 29.5,
+                "up_m": -2.6,
+                "keeps": 0.962,
+                "gives_w": 54162
+              }
+            ]
+          },
+          "boxes": [
+            {
+              "pack": "midea-v6r-vrf-ms",
+              "model": "MS06/N1-D",
+              "size_mm": [
+                668,
+                574,
+                250
+              ],
+              "at": {
+                "pos_mm": [
+                  6700,
+                  6550,
+                  2740
+                ],
+                "rot_deg": 180
+              },
+              "level": "lvl-1",
+              "room": "spc-15",
+              "ports": 6,
+              "used": 6,
+              "ceiling_mm": 2628
+            },
+            {
+              "pack": "midea-v6r-vrf-ms",
+              "model": "MS08/N1-D",
+              "size_mm": [
+                974,
+                574,
+                250
+              ],
+              "at": {
+                "pos_mm": [
+                  20300,
+                  6550,
+                  2740
+                ],
+                "rot_deg": 180
+              },
+              "level": "lvl-1",
+              "room": "spc-15",
+              "ports": 8,
+              "used": 8,
+              "ceiling_mm": 2628
+            }
+          ],
+          "units": [
+            {
+              "room": "spc-1",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-56T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  2275,
+                  5550,
+                  2762
+                ],
+                "rot_deg": 0
+              },
+              "chosen": {
+                "index": 56,
+                "need_w": 3820,
+                "need_sensible_w": 2700,
+                "gives_w": 4974,
+                "gives_sensible_w": 3294,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                28,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                1,
+                1
+              ]
+            },
+            {
+              "room": "spc-2",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-45T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  2275,
+                  8250,
+                  2762
+                ],
+                "rot_deg": 180
+              },
+              "chosen": {
+                "index": 45,
+                "need_w": 3300,
+                "need_sensible_w": 2360,
+                "gives_w": 3967,
+                "gives_sensible_w": 2800,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                25,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                1,
+                2
+              ]
+            },
+            {
+              "room": "spc-3",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-56T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  6750,
+                  5550,
+                  2762
+                ],
+                "rot_deg": 0
+              },
+              "chosen": {
+                "index": 56,
+                "need_w": 3860,
+                "need_sensible_w": 2720,
+                "gives_w": 4974,
+                "gives_sensible_w": 3294,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                28,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                1,
+                3
+              ]
+            },
+            {
+              "room": "spc-4",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-45T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  6750,
+                  8250,
+                  2762
+                ],
+                "rot_deg": 180
+              },
+              "chosen": {
+                "index": 45,
+                "need_w": 3330,
+                "need_sensible_w": 2380,
+                "gives_w": 3967,
+                "gives_sensible_w": 2800,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                25,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                1,
+                4
+              ]
+            },
+            {
+              "room": "spc-5",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-56T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  11250,
+                  5550,
+                  2762
+                ],
+                "rot_deg": 0
+              },
+              "chosen": {
+                "index": 56,
+                "need_w": 3900,
+                "need_sensible_w": 2740,
+                "gives_w": 4974,
+                "gives_sensible_w": 3294,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                28,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                1,
+                5
+              ]
+            },
+            {
+              "room": "spc-6",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-45T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  11250,
+                  8250,
+                  2762
+                ],
+                "rot_deg": 180
+              },
+              "chosen": {
+                "index": 45,
+                "need_w": 3360,
+                "need_sensible_w": 2400,
+                "gives_w": 3967,
+                "gives_sensible_w": 2800,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                25,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                1,
+                6
+              ]
+            },
+            {
+              "room": "spc-7",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-56T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  15750,
+                  5550,
+                  2762
+                ],
+                "rot_deg": 0
+              },
+              "chosen": {
+                "index": 56,
+                "need_w": 3940,
+                "need_sensible_w": 2760,
+                "gives_w": 4974,
+                "gives_sensible_w": 3294,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                28,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                2,
+                1
+              ]
+            },
+            {
+              "room": "spc-8",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-45T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  15750,
+                  8250,
+                  2762
+                ],
+                "rot_deg": 180
+              },
+              "chosen": {
+                "index": 45,
+                "need_w": 3390,
+                "need_sensible_w": 2420,
+                "gives_w": 3967,
+                "gives_sensible_w": 2800,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                25,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                2,
+                2
+              ]
+            },
+            {
+              "room": "spc-9",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-56T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  20250,
+                  5550,
+                  2762
+                ],
+                "rot_deg": 0
+              },
+              "chosen": {
+                "index": 56,
+                "need_w": 3980,
+                "need_sensible_w": 2780,
+                "gives_w": 4974,
+                "gives_sensible_w": 3294,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                28,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                2,
+                3
+              ]
+            },
+            {
+              "room": "spc-10",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-45T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  20250,
+                  8250,
+                  2762
+                ],
+                "rot_deg": 180
+              },
+              "chosen": {
+                "index": 45,
+                "need_w": 3420,
+                "need_sensible_w": 2440,
+                "gives_w": 3967,
+                "gives_sensible_w": 2800,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                25,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                2,
+                4
+              ]
+            },
+            {
+              "room": "spc-11",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-56T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  24750,
+                  5550,
+                  2762
+                ],
+                "rot_deg": 0
+              },
+              "chosen": {
+                "index": 56,
+                "need_w": 4020,
+                "need_sensible_w": 2800,
+                "gives_w": 4974,
+                "gives_sensible_w": 3294,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                28,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                2,
+                5
+              ]
+            },
+            {
+              "room": "spc-12",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-45T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  24750,
+                  8250,
+                  2762
+                ],
+                "rot_deg": 180
+              },
+              "chosen": {
+                "index": 45,
+                "need_w": 3450,
+                "need_sensible_w": 2460,
+                "gives_w": 3967,
+                "gives_sensible_w": 2800,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                25,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                2,
+                6
+              ]
+            },
+            {
+              "room": "spc-13",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-56T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  29225,
+                  5550,
+                  2762
+                ],
+                "rot_deg": 0
+              },
+              "chosen": {
+                "index": 56,
+                "need_w": 4060,
+                "need_sensible_w": 2820,
+                "gives_w": 4974,
+                "gives_sensible_w": 3294,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                28,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                2,
+                7
+              ]
+            },
+            {
+              "room": "spc-14",
+              "form": "duct",
+              "kind": "duct_medium",
+              "pack": "midea-mi2-t2-vrf-indoor",
+              "model": "MI2-45T2DHN1",
+              "size_mm": [
+                1000,
+                500,
+                210
+              ],
+              "at": {
+                "pos_mm": [
+                  29225,
+                  8250,
+                  2762
+                ],
+                "rot_deg": 180
+              },
+              "chosen": {
+                "index": 45,
+                "need_w": 3480,
+                "need_sensible_w": 2480,
+                "gives_w": 3967,
+                "gives_sensible_w": 2800,
+                "inside_c": 24,
+                "wet_c": 17.07
+              },
+              "sound_db": [
+                25,
+                36
+              ],
+              "ceiling_mm": 2650,
+              "on_box": [
+                2,
+                8
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

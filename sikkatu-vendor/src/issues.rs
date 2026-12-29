@@ -93,11 +93,30 @@ pub fn of_house(model: &Project, read: impl Fn(&str) -> Option<(Pack, Review)>) 
     for reference in &model.mep.inputs.packs {
         let pack = read(&reference.pack);
         out.extend(unconfirmed(reference, pack.as_ref().map(|(p, _)| p)));
-        if let Some((pack, review)) = &pack {
-            out.extend(issues(pack, review));
+        if let Some((pack, mut review)) = pack {
+            review.need.retain(|path| asked(model, &pack, path));
+            out.extend(issues(&pack, &review));
         }
     }
     out
+}
+
+/// Whether the house needs what is missing at `path` of a pack: of the machines the papers list
+/// only those that stand in it, and nothing of papers nothing is from (PR 8.5). A manual tells
+/// more of some sizes than of others, and it is no fault of a house that has none of them.
+fn asked(model: &Project, pack: &Pack, path: &str) -> bool {
+    let name = Some(&pack.pack);
+    let mut own = model
+        .mep
+        .equipment
+        .iter()
+        .filter(|e| e.pack.as_ref() == name);
+    match about(pack.kind.spec(), path) {
+        Some(a) if a.part == "items" && !a.name.is_empty() => {
+            own.any(|e| e.model.as_ref() == Some(&a.name))
+        }
+        _ => own.next().is_some() || model.mep.nets.iter().any(|n| n.pack.as_ref() == name),
+    }
 }
 
 /// The finding about a pack a house refers to, when it is not there, or is not what was

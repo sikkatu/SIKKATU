@@ -12,6 +12,18 @@ use sikkatu_model::Sha256Hex;
 
 use crate::kinds::Kind;
 
+/// The free ground a document draws round an outdoor unit, mm, and the page it is drawn on: the
+/// tables of a document do not say it, so it was read by eye.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Drawn {
+    pub page: u32,
+    pub front_mm: u32,
+    pub back_mm: u32,
+    pub side_mm: u32,
+    pub between_mm: u32,
+}
+
 /// A document the program knows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,6 +44,9 @@ pub struct Known {
     /// The set of things that work together it is of.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suits: Option<String>,
+    /// The room round an outdoor unit, where it is only drawn.
+    #[serde(default, skip_serializing)]
+    pub drawn: Option<Drawn>,
 }
 
 #[derive(Deserialize)]

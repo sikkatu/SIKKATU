@@ -41,11 +41,20 @@ fn services() -> Value {
         "equipment": [
             {"id": "eqp-1", "kind": "odu", "pack": "maker-1", "model": "OU-14",
              "pos_mm": [14000, 5000, 0], "size_mm": [990, 790, 1635], "net": "net-1",
+             "chosen": {"index": 252, "need_w": 9100, "gives_w": 12200, "inside_c": 25,
+                        "wet_c": 18.7,
+                        "of_system": {"outside_c": 34.5, "ratio_pct": 56, "units": 1,
+                                      "table_w": 12600, "keeps": 0.97, "equal_m": 21.5,
+                                      "up_m": -2.6}},
              "ports": {"liquid": [13505, 5000, 300]}, "origin": o},
             {"id": "eqp-2", "kind": "idu", "room": "spc-3", "pos_mm": [11000, 5800, 2550],
              "rot_deg": 90, "size_mm": [570, 570, 260], "ports": {"liquid": [11285, 5800, 2700]},
+             "form": "cassette", "net": "net-1",
+             "chosen": {"index": 22, "need_w": 1500, "need_sensible_w": 1100, "gives_w": 2100,
+                        "gives_sensible_w": 1600, "inside_c": 25, "wet_c": 18.7},
              "locked": true, "origin": o},
         ],
+        "by_loads": {"made_from": "1".repeat(64), "preliminary": true},
         "nets": [{"id": "net-1", "kind": "refrigerant", "system": "VRF-1", "pack": "maker-1",
                   "charge_kg": {"r1": 4.9, "r2": 1.0, "r3": 7.2}, "origin": o}],
         "segments": [
@@ -210,6 +219,17 @@ fn what_cannot_be_is_found() {
         ),
         ("/equipment/0/valve", json!("check"), "/equipment/0/valve"),
         ("/equipment/0/port", json!("eqp-2:1"), "/equipment/0/port"),
+        ("/equipment/0/form", json!("wall"), "/equipment/0/form"),
+        (
+            "/equipment/0/chosen/of_system",
+            Value::Null,
+            "/equipment/0/chosen/of_system",
+        ),
+        (
+            "/equipment/1/chosen/gives_w",
+            json!(0),
+            "/equipment/1/chosen",
+        ),
         ("/nets/0/charge_kg/r1", json!(-1), "/nets/0/charge_kg"),
         ("/segments/0/path", json!([[0, 0, 0]]), "/segments/0/path"),
         (

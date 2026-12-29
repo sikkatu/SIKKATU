@@ -12,6 +12,7 @@
 
 use std::collections::BTreeMap;
 
+use serde_json::Value;
 use sikkatu_model::{Code, Issue, Project};
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -25,6 +26,10 @@ pub const NO_PACKS: &str = "no-packs";
 pub trait Packs {
     /// What is wrong with those the model refers to, in the codes of [`VendorCheck`].
     fn issues(&self, model: &Project) -> Vec<Issue>;
+
+    /// A pack the model refers to, as its file has it; none that is not there, or not the one a
+    /// person has confirmed.
+    fn json(&self, model: &Project, name: &str) -> Option<Value>;
 }
 
 /// Whether the makers' data are confirmed, whole and of one mind.

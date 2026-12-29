@@ -16,6 +16,7 @@ pub mod heat;
 pub mod inputs;
 pub mod told;
 pub mod vent;
+pub mod vrf;
 
 use sikkatu_model::lang::current;
 

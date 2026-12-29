@@ -88,6 +88,10 @@ pub struct RoomLoad {
     pub load: Load,
     /// Its heat in the worst hour of the house, W: the rooms are not at their worst together.
     pub with_house: Watts,
+    /// What it needs while people sleep, the mean of the night, W, in every month: by its days of
+    /// design, so a usual night asks for less (PR 8.5).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub night_w: Vec<i64>,
 }
 
 /// A room without cooling.

@@ -30,7 +30,7 @@ use sikkatu_vendor::review::Review;
 use sikkatu_verify::carpentry::{wrong, Kind, Wrong};
 use sikkatu_verify::{
     verify_in, verify_text, Beside, CadRecorded, Packs, Scope, Suite, VerifyReport, BARS, DESIGN,
-    LOADS, MEP_INPUT, NO_COOLING, NO_FRAME, NO_PACKS, RAFTERS, RESULTS, STALE_MEP, VENDOR,
+    LOADS, MEP_INPUT, NO_COOLING, NO_FRAME, NO_PACKS, RAFTERS, RESULTS, STALE_MEP, VENDOR, VRF,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
@@ -115,7 +115,7 @@ fn bad_fixtures() {
         };
         let of_runs = [
             ".results", ".modal", ".design", ".rebar", ".rafters", ".vendor", ".terrace",
-            ".cooling",
+            ".cooling", ".vrf",
         ];
         if of_runs.iter().any(|kind| stem.ends_with(kind)) {
             continue;
@@ -429,6 +429,101 @@ fn bad_cooling_fixtures() {
     assert_eq!(skipped.collect::<Vec<_>>(), [(LOADS, NO_COOLING)]);
 }
 
+/// The packs of the choice of `tests/mep/vrf/`, as a project has them.
+struct Papers(Vec<Pack>);
+
+impl Papers {
+    fn midea() -> Papers {
+        let names = ["v6r-vrf-outdoor", "v6r-vrf-ms", "mi2-t2-vrf-indoor"];
+        let one =
+            |n: &str| Pack::read(&read(&format!("vendor/midea/midea-{n}.pack.json"))).unwrap();
+        Papers(names.map(one).to_vec())
+    }
+}
+
+impl Packs for Papers {
+    fn issues(&self, _: &Project) -> Vec<Issue> {
+        Vec::new()
+    }
+
+    fn json(&self, _: &Project, name: &str) -> Option<Value> {
+        let own = self.0.iter().find(|p| p.pack == name)?;
+        serde_json::from_str(&own.text()).ok()
+    }
+}
+
+/// Spoiled air conditioners: `<code>.vrf.patch.json` is a JSON Patch to the house of the example of
+/// the maker with the machines he chooses for it (`tests/mep/vrf/vs01/chosen.project.json`). The
+/// check `vrf` finds nothing in it as it is and exactly the code in the spoiled one; and it finds
+/// the other rule of the same code when more units hang there than the papers let.
+#[test]
+fn bad_vrf_fixtures() {
+    let good: Value = serde_json::from_str(&read("mep/vrf/vs01/chosen.project.json")).unwrap();
+    let papers = Papers::midea();
+    let judged = |v: &Value, packs: &Papers| -> VerifyReport {
+        let model: Project = from_json_str(&v.to_string()).unwrap();
+        let beside = Beside {
+            packs: Some(packs),
+            climate: Some(true),
+            ..Beside::default()
+        };
+        verify_in(&model, Some(Scope::Mep), beside).unwrap()
+    };
+    let r = judged(&good, &papers);
+    assert_eq!(r.issues, []);
+    assert!(r.checks_run.iter().any(|c| c == VRF), "{:?}", r.checks_run);
+    let mut seen = BTreeSet::new();
+    let only = |r: VerifyReport| -> Issue {
+        let mut own: Vec<Issue> = r
+            .issues
+            .into_iter()
+            .filter(|i| i.code != Code::StaleMep)
+            .collect();
+        assert_eq!(own.len(), 1, "{own:?}");
+        let i = own.remove(0);
+        let words = format!("{} {}", i.message, i.hint);
+        assert!(!words.contains(['{', '}']), "{words}");
+        i
+    };
+    for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().to_string();
+        let Some(stem) = name.strip_suffix(".vrf.patch.json") else {
+            continue;
+        };
+        let code = Code::parse(stem).unwrap_or_else(|| panic!("{name}: no code"));
+        let patch: Value = serde_json::from_str(&read(&format!("fixtures/bad/{name}"))).unwrap();
+        let mut spoiled = good.clone();
+        apply_patch(&mut spoiled, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let found = only(judged(&spoiled, &papers));
+        assert_eq!(found.code, code, "{name}");
+        assert_eq!(found.data.unwrap()["rule"], "combination");
+        seen.insert(code);
+    }
+    let checks = Suite::standard().checks();
+    let check = checks.iter().find(|c| c.id() == VRF).unwrap();
+    assert_eq!(seen, check.codes().into_iter().collect());
+    // The papers let five of them hang there, and there are six.
+    let mut fewer = Papers::midea();
+    for (name, records) in &mut fewer.0[0].parts {
+        if name == "combinations" {
+            for r in records.iter_mut() {
+                r.get_mut("max_indoor").unwrap().v = 5.into();
+            }
+        }
+    }
+    let found = only(judged(&good, &fewer));
+    let data = found.data.unwrap();
+    assert_eq!(
+        (&data["rule"], &data["value"]),
+        (&"idu-count".into(), &6.into())
+    );
+    // Loads that were not final are told by the model alone.
+    let mut early = good.clone();
+    early["mep"]["by_loads"]["preliminary"] = true.into();
+    let found = only(judged(&early, &papers));
+    assert_eq!(found.code, Code::MepLoadsPreliminary);
+}
+
 /// The makers' data a house is designed by, as they are read from the disk.
 struct OnePack(Pack, Review);
 
@@ -437,6 +532,10 @@ impl Packs for OnePack {
         of_house(model, |name| {
             (name == self.0.pack).then(|| (self.0.clone(), self.1.clone()))
         })
+    }
+
+    fn json(&self, _: &Project, name: &str) -> Option<Value> {
+        (name == self.0.pack).then(|| serde_json::from_str(&self.0.text()).ok())?
     }
 }
 
@@ -457,6 +556,12 @@ fn bad_vendor_fixtures() {
             pack: good.pack.clone(),
             sha256: sha.clone(),
         }];
+        let module = serde_json::json!({
+            "id": "eqp-1", "kind": "hydro", "pack": good.pack, "model": "SMK-D140HHN1-3",
+            "pos_mm": [2000, 2000, 0], "origin": {"op": 1, "rule": "hand"},
+        });
+        model.mep.equipment = vec![serde_json::from_value(module).unwrap()];
+        model.meta.next_id.insert("eqp".into(), 2);
         model.mep.derived_from = Some(basis(&model).unwrap());
         model
     };
@@ -494,6 +599,11 @@ fn bad_vendor_fixtures() {
         let words = format!("{} {}", found[0].message, found[0].hint);
         assert!(!words.contains(['{', '}']), "{words}");
         seen.insert(code);
+        // What is not there is missed where the machine stands, and nowhere else.
+        let mut without = model.clone();
+        without.mep.equipment.clear();
+        let left = judged(&without, &packs, Some(Scope::Mep)).issues;
+        assert_eq!(left.is_empty(), code == Code::VendorIncomplete, "{name}");
     }
     let checks = Suite::standard().checks();
     let check = checks.iter().find(|c| c.id() == VENDOR).unwrap();

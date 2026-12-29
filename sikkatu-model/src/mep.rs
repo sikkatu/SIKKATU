@@ -35,6 +35,9 @@ pub struct Mep {
     /// What they were designed from; left out until something is designed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub derived_from: Option<MepDerivedFrom>,
+    /// The loads the air conditioners were chosen by (schema 1.21, PR 8.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_loads: Option<ByLoads>,
     pub equipment: Vec<Equipment>,
     pub nets: Vec<Net>,
     pub segments: Vec<Segment>,
@@ -160,6 +163,47 @@ pub struct CoolRoom {
     pub cool: Fact<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub t_c: Option<Fact<Real>>,
+    /// The indoor unit the user wants there (schema 1.21, PR 8.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Fact<UnitForm>>,
+}
+
+/// What an indoor unit looks like and where it hangs (schema 1.21, PR 8.5).
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum UnitForm {
+    /// On a wall, under the ceiling.
+    Wall,
+    /// Out of sight over a lowered ceiling: only its grille is seen.
+    Duct,
+    /// In the ceiling: only its panel is seen.
+    Cassette,
+    /// By a wall, on the floor or low over it.
+    Floor,
+    /// Under the ceiling, in sight.
+    Ceiling,
+}
+
+impl UnitForm {
+    pub const ALL: [UnitForm; 5] = [
+        UnitForm::Wall,
+        UnitForm::Duct,
+        UnitForm::Cassette,
+        UnitForm::Floor,
+        UnitForm::Ceiling,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UnitForm::Wall => "wall",
+            UnitForm::Duct => "duct",
+            UnitForm::Cassette => "cassette",
+            UnitForm::Floor => "floor",
+            UnitForm::Ceiling => "ceiling",
+        }
+    }
 }
 
 /// The appliances of a room as the user has named them, in place of the usual ones.
@@ -621,6 +665,59 @@ impl JsonSchema for Outlet {
     }
 }
 
+/// By what numbers an air conditioner was chosen (schema 1.21, PR 8.5): what it has to take out,
+/// what it takes out at the air it works in, and how that was found. Every power is whole watts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Chosen {
+    /// Its index of capacity in the papers of its maker.
+    pub index: Real,
+    /// What it has to take out, and of it what warms the air.
+    pub need_w: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub need_sensible_w: Option<i64>,
+    /// What it takes out by the table of the maker, all that is told below reckoned with.
+    pub gives_w: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gives_sensible_w: Option<i64>,
+    /// The air of the rooms: warm so much, and so much with a wet bulb, °C.
+    pub inside_c: Real,
+    pub wet_c: Real,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of_system: Option<ChosenSystem>,
+}
+
+/// The same of the outdoor unit of a system, all its modules together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChosenSystem {
+    /// The air outside, °C.
+    pub outside_c: Real,
+    /// The indexes of the indoor units over its own, per cent, and how many units there are.
+    pub ratio_pct: Real,
+    pub units: u32,
+    /// What the table of the maker gives before the pipes take their part.
+    pub table_w: i64,
+    /// So much of it is left at the end of the pipes.
+    pub keeps: Real,
+    /// The way to the farthest indoor unit with its bends and joints as if it were straight, m,
+    /// and how far the outdoor unit stands over the lowest of them, or under the highest.
+    pub equal_m: Real,
+    pub up_m: Real,
+}
+
+/// The loads the air conditioners were chosen by (`mep.loads`): who has the model alone sees
+/// whether they were final (schema 1.21, PR 8.5).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ByLoads {
+    /// The hash of what they were reckoned from.
+    pub made_from: Sha256Hex,
+    /// They were a first guess, or by what nobody had said: nothing is ordered by them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub preliminary: bool,
+}
+
 /// A device.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -639,13 +736,22 @@ pub struct Equipment {
     pub room: Option<SpcId>,
     /// The middle of its underside.
     pub pos_mm: Xyz,
-    /// How far it is turned, counter-clockwise from above.
+    /// How far it is turned, counter-clockwise from above. The front of an air conditioner, where
+    /// the air of an indoor unit leaves it and an outdoor one is opened, looks along −y before it
+    /// is turned.
     #[serde(default, skip_serializing_if = "Deg::is_zero")]
     pub rot_deg: Deg,
     /// Its width, its depth and its height before it is turned.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_mm: Option<[Mm; 3]>,
-    /// The net whose source it is, of an outdoor unit or a tank.
+    /// Of an indoor unit: what it looks like (schema 1.21, PR 8.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<UnitForm>,
+    /// By what numbers it was chosen (schema 1.21, PR 8.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen: Option<Chosen>,
+    /// The net whose source it is, of an outdoor unit or a tank; of a switching box and an
+    /// indoor unit the one they are on, which is known before its pipes are laid (PR 8.5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub net: Option<NetId>,
     /// Of an indoor unit: the outlet of the switching box it hangs on.

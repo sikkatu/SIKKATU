@@ -1,0 +1,207 @@
+{
+  "candidates": [
+    {
+      "look": "hidden",
+      "split": "one",
+      "systems": [
+        {
+          "outdoor": [
+            "MV6-R280WV2RN1",
+            "MV6-R280WV2RN1"
+          ],
+          "index": 560,
+          "ratio_pct": 126.25,
+          "table_w": 56301,
+          "keeps": 0.9494,
+          "gives_w": 53452,
+          "need_w": 48900,
+          "units": [
+            {
+              "room": "Room 1",
+              "model": "MI2-56T2DHN1",
+              "n": 1,
+              "index": 56.0,
+              "gives_w": 4974,
+              "gives_sensible_w": 3294
+            },
+            {
+              "room": "Room 2",
+              "model": "MI2-45T2DHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 3967,
+              "gives_sensible_w": 2800
+            },
+            {
+              "room": "Room 3",
+              "model": "MI2-56T2DHN1",
+              "n": 1,
+              "index": 56.0,
+              "gives_w": 4974,
+              "gives_sensible_w": 3294
+            },
+            {
+              "room": "Room 4",
+              "model": "MI2-45T2DHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 3967,
+              "gives_sensible_w": 2800
+            },
+            {
+              "room": "Room 5",
+              "model": "MI2-56T2DHN1",
+              "n": 1,
+              "index": 56.0,
+              "gives_w": 4974,
+              "gives_sensible_w": 3294
+            },
+            {
+              "room": "Room 6",
+              "model": "MI2-45T2DHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 3967,
+              "gives_sensible_w": 2800
+            },
+            {
+              "room": "Room 7",
+              "model": "MI2-56T2DHN1",
+              "n": 1,
+              "index": 56.0,
+              "gives_w": 4974,
+              "gives_sensible_w": 3294
+            },
+            {
+              "room": "Room 8",
+              "model": "MI2-45T2DHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 3967,
+              "gives_sensible_w": 2800
+            },
+            {
+              "room": "Room 9",
+              "model": "MI2-56T2DHN1",
+              "n": 1,
+              "index": 56.0,
+              "gives_w": 4974,
+              "gives_sensible_w": 3294
+            },
+            {
+              "room": "Room 10",
+              "model": "MI2-45T2DHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 3967,
+              "gives_sensible_w": 2800
+            },
+            {
+              "room": "Room 11",
+              "model": "MI2-56T2DHN1",
+              "n": 1,
+              "index": 56.0,
+              "gives_w": 4974,
+              "gives_sensible_w": 3294
+            },
+            {
+              "room": "Room 12",
+              "model": "MI2-45T2DHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 3967,
+              "gives_sensible_w": 2800
+            },
+            {
+              "room": "Room 13",
+              "model": "MI2-56T2DHN1",
+              "n": 1,
+              "index": 56.0,
+              "gives_w": 4974,
+              "gives_sensible_w": 3294
+            },
+            {
+              "room": "Room 14",
+              "model": "MI2-45T2DHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 3967,
+              "gives_sensible_w": 2800
+            }
+          ],
+          "boxes": [
+            {
+              "model": "MS06/N1-D",
+              "storey": 1,
+              "outlets": [
+                [
+                  1,
+                  "Room 1"
+                ],
+                [
+                  2,
+                  "Room 2"
+                ],
+                [
+                  3,
+                  "Room 3"
+                ],
+                [
+                  4,
+                  "Room 4"
+                ],
+                [
+                  5,
+                  "Room 5"
+                ],
+                [
+                  6,
+                  "Room 6"
+                ]
+              ]
+            },
+            {
+              "model": "MS08/N1-D",
+              "storey": 1,
+              "outlets": [
+                [
+                  1,
+                  "Room 7"
+                ],
+                [
+                  2,
+                  "Room 8"
+                ],
+                [
+                  3,
+                  "Room 9"
+                ],
+                [
+                  4,
+                  "Room 10"
+                ],
+                [
+                  5,
+                  "Room 11"
+                ],
+                [
+                  6,
+                  "Room 12"
+                ],
+                [
+                  7,
+                  "Room 13"
+                ],
+                [
+                  8,
+                  "Room 14"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "refused": []
+}

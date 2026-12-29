@@ -40,6 +40,8 @@ What the package brings:
   [below](#the-documents-of-makers).
 - **How much cooling every room needs,** by the climate of the plot and by what the house is made
   of, and what better windows or more insulation would save: [below](#the-cooling).
+- **Air conditioners chosen for the house,** every one with its place: up to three ways, to be seen
+  on the plan before you take one: [below](#the-air-conditioners).
 - **SikkatuCAD beside it.** One button opens the house in SikkatuCAD, and what you make there
   comes back by itself: [below](#sikkatucad).
 - **The house in an answer.** Where the model writes `<sikkatu project="NAME"></sikkatu>` on a
@@ -180,6 +182,48 @@ the menu **⋮** of the screen. From then on:
   house changes the screen says that the numbers are of the house as it was.
 
 Without the internet a guess by the square metre can be had, and it is called a guess everywhere.
+
+## The air conditioners
+
+Once the rooms have their loads, the house its frame, and you have confirmed the documents of a maker,
+say "choose the air conditioners", or press the button under the rooms.
+
+- **Every room gets the smallest unit that is enough** for its own worst hour with a tenth in reserve,
+  for all of the heat and for the part of it that warms the air. A unit too strong cools a room at
+  once, stops, and leaves it damp. The numbers are those of the maker's table for your air inside and
+  outside, not those of its cover.
+- **Every machine has its place.** Units out of sight hang over a lowered ceiling, and the ceiling of a
+  room stays at 2.5 m, that of a strip along one wall at 2.3 m. Wall units keep clear of beams, doors
+  and windows. The boxes that switch the units (MS) go over a corridor or a bathroom, never over a bed.
+  The outdoor unit stands by a wall with the room around it the maker asks for, first of all where it
+  is heard least at the windows.
+- **The night is reckoned by itself.** No outdoor unit can work as weakly as one likes: the smallest of
+  the large series stops at about a third of its power. When the bedrooms alone are cooled, such a
+  unit runs and stops by turns, and they get now cooler, now warmer and damper. Sikkatu holds what
+  your bedrooms need at night against the least the unit can do and says so before you buy it. Where
+  you have the documents of a small series as well, the bedrooms get a small system of their own.
+- **There are up to three ways to choose from:** out of sight or on the walls, one system for the house
+  or one for every storey. Each of them says what speaks against it: a bedroom louder than it should
+  be, a small room with much refrigerant about, a ceiling lower than you wanted.
+- **You are offered what your documents have.** Every kind of indoor unit has a manual of its own:
+  with that of the wall units alone nothing can be hidden, and Sikkatu says which one to add. The
+  boxes that switch the units and the rules of the pipes are as a rule in the manual of the outdoor
+  unit: ask for it to be read for them as well. A size of which a manual leaves something out is
+  passed over, and the others are chosen from. How much free ground an outdoor unit needs is mostly
+  only drawn; where Sikkatu does not know the drawing it leaves what is usual and asks you to compare.
+- **Look before you take.** **Show on the plan** draws the machines of a way on the plan, and the
+  numbers under it try the other places of the outdoor unit. **Take this one** writes them into the
+  project; touch a machine on the plan, and the screen says what it is. Whatever you take later goes in
+  the place of the first.
+- **Say what you want otherwise:** another kind of unit in a room, or none; two systems for two parts of
+  the house; where in the yard the outdoor unit is to stand.
+
+A small house may need less than the smallest outdoor unit of a series gives. Sikkatu says so with the
+numbers and takes no units your rooms do not need to fill the gap: look for the documents of a smaller
+series then.
+
+The pipes, their sizes and the refrigerant come next. Until then their length is taken from place to
+place, along the walls.
 
 ## SikkatuCAD
 

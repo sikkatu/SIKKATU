@@ -1360,7 +1360,7 @@ pub(crate) fn through(
 }
 
 /// Whether a room is cooled where nobody has said it.
-fn usually_cooled(s: &Space) -> bool {
+pub(crate) fn usually_cooled(s: &Space) -> bool {
     #[derive(serde::Deserialize)]
     struct File {
         cooled: Vec<RoomKind>,

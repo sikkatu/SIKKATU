@@ -366,6 +366,7 @@ fn mcp_tools_equal_registry() {
         "sketch.remove.base",
         "sketch.replace.base",
         "struct.derive.local",
+        "vrf.apply.blob",
     ];
     let mut left_out = Vec::new();
     let mut many_types = Vec::new();

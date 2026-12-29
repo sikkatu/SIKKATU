@@ -132,6 +132,12 @@ impl Packs for OnDisk {
             is_name(name).then(|| read_pack(&self.0, name).ok())?
         })
     }
+
+    fn json(&self, model: &Project, name: &str) -> Option<Value> {
+        let own = model.mep.inputs.packs.iter().find(|p| p.pack == name)?;
+        let (pack, _) = is_name(name).then(|| read_pack(&self.0, name).ok())??;
+        (pack.sha256() == own.sha256).then(|| serde_json::from_str(&pack.text()).ok())?
+    }
 }
 
 fn pack_of(op: &str, ctx: &OpCtx, name: &str) -> Result<(Pack, Review), CallError> {

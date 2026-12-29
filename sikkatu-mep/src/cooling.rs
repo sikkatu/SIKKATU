@@ -12,13 +12,13 @@ use sikkatu_model::cooling::{
     ClimateOf, CoolingLoads, Load, LoadsMode, RoomLoad, Saving, WarmRoom, Watts, WindowSun,
     WorstHour,
 };
-use sikkatu_model::mep::{basis, Tone};
+use sikkatu_model::mep::{basis, MepInputs, Tone};
 use sikkatu_model::walls::made;
-use sikkatu_model::{content_hash, Hemisphere, Project, Sha256Hex};
+use sikkatu_model::{content_hash, Hemisphere, Project, Sha256Hex, SpcId};
 
 use crate::heat::climate::{apart_km, Climate, DayKind};
 use crate::heat::data::data;
-use crate::heat::house::{Given, House, NoHouse, Taken};
+use crate::heat::house::{usually_cooled, Given, House, NoHouse, Taken};
 use crate::heat::loads::{reckon, Found, Heat, Hour};
 use crate::inputs::{IndoorSaid, Said, ShellSaid};
 
@@ -57,10 +57,38 @@ fn numbers() -> &'static Value {
     })
 }
 
+/// The house without what its heat does not depend on: the papers of the makers, where the
+/// machines stand and where the water comes, which units the user wants. A word about those leaves
+/// the loads as they are (PR 8.5).
+fn for_heat(p: &Project) -> Project {
+    let mut of = p.clone();
+    let said = std::mem::take(&mut of.mep.inputs);
+    of.mep.inputs = MepInputs {
+        indoor: said.indoor,
+        cool_rooms: said.cool_rooms,
+        fixtures: said.fixtures,
+        shell: said.shell,
+        gas_hob: said.gas_hob,
+        ..MepInputs::default()
+    };
+    let rooms = &p.arch.spaces;
+    let usual = |id: &SpcId| {
+        rooms
+            .iter()
+            .find(|s| &s.id == id)
+            .is_some_and(usually_cooled)
+    };
+    let rooms = &mut of.mep.inputs.cool_rooms;
+    rooms.iter_mut().for_each(|c| c.unit = None);
+    // That a room is cooled as rooms of its kind are says nothing new.
+    rooms.retain(|c| c.t_c.is_some() || c.cool.value != usual(&c.room));
+    of
+}
+
 /// The hash of all the loads of a house come from: its rooms, walls, frame and windows, what the
-/// user has said, the climate, and the numbers of the program.
+/// user has said of its heat, the climate, and the numbers of the program.
 pub fn made_from(p: &Project, snow: bool, climate: Option<&Climate>) -> Option<Sha256Hex> {
-    let of = basis(p).ok()?;
+    let of = basis(&for_heat(p)).ok()?;
     let s = &p.design_settings;
     let all = json!({
         "house": of,
@@ -110,7 +138,7 @@ fn load(h: &Hour) -> Load {
 }
 
 /// Which way a window looks, by its normal in the axes of the project and the north of it.
-fn side(out: [f64; 3], north: (f64, f64)) -> &'static str {
+pub(crate) fn side(out: [f64; 3], north: (f64, f64)) -> &'static str {
     let (nx, ny) = north;
     let (e, n) = (out[0] * ny - out[1] * nx, out[0] * nx + out[1] * ny);
     let turn = libm::atan2(e, n).to_degrees().rem_euclid(360.0);
@@ -286,6 +314,7 @@ pub fn detailed(p: &Project, c: &Climate, given: &Given) -> Result<CoolingLoads,
                 people: of.places,
                 load: load(&r.worst),
                 with_house: watts(&r.with_house),
+                night_w: r.night.map(whole).to_vec(),
             }
         })
         .collect();
@@ -356,6 +385,7 @@ pub fn specific(p: &Project, given: &Given) -> Result<CoolingLoads, NoHouse> {
                 people: r.places,
                 load: one(w),
                 with_house: w,
+                night_w: Vec::new(),
             }
         })
         .collect();

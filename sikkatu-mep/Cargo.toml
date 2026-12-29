@@ -9,6 +9,7 @@ description = "Building services: what they are designed by, with the limits of 
 sikkatu-geom.workspace = true
 sikkatu-model.workspace = true
 sikkatu-norms.workspace = true
+sikkatu-vendor.workspace = true
 libm = "0.2"
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }

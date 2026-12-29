@@ -107,7 +107,7 @@ fn print_help() {
         "  vendor-check --live --config FILE --profile P --pdf PATH --kind KIND [--compare PACK]\n                           a document of the owner read by a live model, compared with a pack"
     );
     println!(
-        "  mep-check [--only loads] [--update]\n                           the cooling loads of the houses of tests/mep/loads/ against those another program has found"
+        "  mep-check [--only loads|vrf] [--update]\n                           the cooling loads of the houses of tests/mep/loads/ and the air conditioners of those of\n                           tests/mep/vrf/ against what another program has found"
     );
     println!(
         "  pile-check               the capacity of piles against a real report and tests/pile/"

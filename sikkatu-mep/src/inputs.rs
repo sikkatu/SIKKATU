@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use sikkatu_model::lang::{object, ByLang, TextFile};
 use sikkatu_model::mep::{
     CoolRoom, FixtureKind, GlassKind, HotWater, Indoor, MepInputs, Plant, RoomFixtures,
-    SewerOutlet, Shell, Tone, WaterInlet,
+    SewerOutlet, Shell, Tone, UnitForm, WaterInlet,
 };
 use sikkatu_model::{Fact, Mm, OpeningType, Project, Real, Side, Source, SpcId, Xy, Xyz};
 use sikkatu_norms::Source as Cited;
@@ -170,6 +170,10 @@ pub struct CoolSaid {
     /// Degrees Celsius, where it is to be other than in the rest of the house.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub t_c: Option<f64>,
+    /// The indoor unit wanted there: `duct` (out of sight over the ceiling), `cassette` (in the
+    /// ceiling), `wall`, `floor`, `ceiling` (under it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<UnitForm>,
 }
 
 /// What stands in a room, in place of what usually does.
@@ -542,11 +546,19 @@ impl Said {
             put(&mut to.t_heat_h, d.t_heat_h.map(Real), source);
         }
         for c in &self.cool_rooms {
-            inputs.cool_rooms.retain(|x| x.room != c.room);
+            let at = inputs.cool_rooms.iter().position(|x| x.room == c.room);
+            // Of a room that is cooled what was said before stays: who asks for another unit has
+            // not taken back how warm it is to be.
+            let before = at.map(|i| inputs.cool_rooms.remove(i));
+            let before = before.filter(|b| b.cool.value && c.cool);
+            let (mut t_c, mut unit) = before.map_or((None, None), |b| (b.t_c, b.unit));
+            put(&mut t_c, c.t_c.map(Real), source);
+            put(&mut unit, c.unit, source);
             inputs.cool_rooms.push(CoolRoom {
                 room: c.room.clone(),
                 cool: fact(c.cool, source),
-                t_c: c.t_c.map(|t| fact(Real(t), source)),
+                t_c,
+                unit,
             });
         }
         for f in &self.fixtures {

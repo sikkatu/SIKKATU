@@ -99,11 +99,13 @@ const SCREENS: &str = include_str!("operit/screens.js");
 const HOUSE: &str = include_str!("operit/house.ui.js");
 const CARD: &str = include_str!("operit/card.ui.js");
 const MAIN: &str = include_str!("operit/main.js");
+/// The picture of the project, turned to fit a square: the plugin has it in the lists of Operit.
+const MARK: &[u8] = include_bytes!("../../assets/sikkatu-mark.png");
 
 /// After these operations there is something new to see: the model is told how to show it. What
 /// is said of the whole house is shown in three dimensions, by a look of `out.publish`
 /// (PR 6.10); a plan as it is.
-const SHOWN: [(&str, Option<&str>); 12] = [
+const SHOWN: [(&str, Option<&str>); 13] = [
     ("arch.edit_batch", None),
     ("arch.move_wall", None),
     ("arch.resize_room", None),
@@ -116,6 +118,7 @@ const SHOWN: [(&str, Option<&str>); 12] = [
     ("roof.run", Some("roof")),
     ("solve.run", Some("used")),
     ("struct.derive", Some("house")),
+    ("vrf.apply", None),
 ];
 
 /// The texts of a tool for its rules: it is read with the package and is never called.
@@ -583,6 +586,7 @@ fn kit(cards: bool, program: Option<&[u8]>) -> String {
 fn manifest(program: Option<&[u8]>, version: &str) -> Value {
     let program = program
         .map(|_| json!({"key": "program", "path": "program.gz", "mime": "application/gzip"}));
+    let mark = json!({"key": "mark", "path": "mark.png", "mime": "image/png"});
     json!({
         "schema_version": 1,
         "toolpkg_id": ARCHIVE,
@@ -597,7 +601,8 @@ fn manifest(program: Option<&[u8]>, version: &str) -> Value {
         "subpackages": PACKAGES.iter().map(|p| {
             json!({"id": p.name, "entry": format!("{}.js", p.name), "enabled_by_default": true})
         }).collect::<Vec<Value>>(),
-        "resources": program.into_iter().collect::<Vec<_>>(),
+        "logo": "mark",
+        "resources": program.into_iter().chain([mark]).collect::<Vec<_>>(),
     })
 }
 
@@ -622,6 +627,7 @@ pub fn archive(
         ("screens.js".into(), SCREENS.into()),
         ("house.ui.js".into(), HOUSE.into()),
         ("card.ui.js".into(), CARD.into()),
+        ("mark.png".into(), MARK.into()),
     ]);
     files.extend(
         notices
@@ -638,7 +644,7 @@ pub fn archive(
     }
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, bytes) in files {
-        let how = if name.ends_with(".gz") {
+        let how = if name.ends_with(".gz") || name.ends_with(".png") {
             CompressionMethod::Stored
         } else {
             CompressionMethod::Deflated

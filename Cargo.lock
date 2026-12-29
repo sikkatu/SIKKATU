@@ -3151,6 +3151,7 @@ dependencies = [
  "sikkatu-geom",
  "sikkatu-model",
  "sikkatu-norms",
+ "sikkatu-vendor",
  "zip",
 ]
 
@@ -4007,6 +4008,7 @@ dependencies = [
  "sikkatu-docs",
  "sikkatu-ifc",
  "sikkatu-llm",
+ "sikkatu-mep",
  "sikkatu-model",
  "sikkatu-norms",
  "sikkatu-ops",

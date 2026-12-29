@@ -37,7 +37,7 @@ const ENVELOPE: [&str; 3] = ["project", "reason", "dry_run"];
 
 /// The arguments a client is not asked for: Sikkatu puts them itself, and `project.list` takes
 /// no other directory from a server.
-const OWN: [(&str, &str); 9] = [
+const OWN: [(&str, &str); 10] = [
     ("design.iterate", "local"),
     ("design.run", "local"),
     ("design.set", "local"),
@@ -47,6 +47,7 @@ const OWN: [(&str, &str); 9] = [
     ("sketch.remove", "base"),
     ("sketch.replace", "base"),
     ("struct.derive", "local"),
+    ("vrf.apply", "blob"),
 ];
 
 /// A tool, as its calls need it.

@@ -62,6 +62,12 @@ enum Label {
     Pack,
     Locked,
     Made,
+    /// Of an indoor unit: what it looks like.
+    Form,
+    /// By what numbers it was chosen.
+    Needed,
+    Index,
+    Loads,
 }
 
 #[derive(Deserialize)]
@@ -184,6 +190,28 @@ impl Told<'_> {
         }
     }
 
+    /// What an indoor unit looks like, and the outlet of the box it hangs on.
+    fn form(&mut self, e: &Equipment) {
+        if let Some(form) = e.form {
+            self.say(Label::Form, crate::vrf::told::form(form));
+        }
+        if let Some(port) = &e.port {
+            let name = element_name(self.p, port.of.as_str());
+            self.say(Label::Joined, format!("{name}, {}", port.n));
+        }
+    }
+
+    /// By what numbers an air conditioner was chosen, and by what loads.
+    fn chosen(&mut self, e: &Equipment) {
+        let Some(c) = &e.chosen else { return };
+        self.say(Label::Needed, crate::vrf::told::chosen(c));
+        self.say(Label::Index, crate::vrf::told::index(c));
+        let loads = self.p.mep.by_loads.as_ref();
+        if let Some(text) = loads.and_then(crate::vrf::told::by_loads) {
+            self.say(Label::Loads, text);
+        }
+    }
+
     fn pack(&mut self, pack: Option<&String>) {
         if let Some(pack) = pack {
             self.say(Label::Pack, pack);
@@ -235,7 +263,7 @@ fn net_name(p: &Project, id: &NetId) -> String {
 }
 
 /// What a device is: of a valve what it does.
-fn device_word(e: &Equipment) -> String {
+pub(crate) fn device_word(e: &Equipment) -> String {
     match e.valve {
         Some(v) => word(&words().valve, v),
         None => word(&words().equipment, e.kind),
@@ -335,9 +363,11 @@ pub fn explain(p: &Project, id: &str) -> Option<Vec<String>> {
     };
     if let Some(e) = m.equipment.iter().find(|e| e.id.as_str() == id) {
         t.what(&device_word(e), e.model.as_ref(), id);
+        t.form(e);
         t.room(e.room.as_ref());
         t.stands(e.pos_mm, e.size_mm);
         t.ports(id, &e.ports);
+        t.chosen(e);
         t.pack(e.pack.as_ref());
         t.ends(e.locked, e.origin.as_ref());
     } else if let Some(x) = m.fixtures.iter().find(|x| x.id.as_str() == id) {

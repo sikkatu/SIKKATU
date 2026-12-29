@@ -889,6 +889,17 @@
               }
             }
           },
+          "low_kw": {
+            "$ref": "#/$defs/value",
+            "description": "Least it gives without stopping, kW",
+            "properties": {
+              "v": {
+                "maximum": 100,
+                "minimum": 0.3,
+                "type": "number"
+              }
+            }
+          },
           "max_indoor": {
             "$ref": "#/$defs/value",
             "description": "Indoor units, at most",

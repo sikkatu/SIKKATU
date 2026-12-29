@@ -37,6 +37,7 @@ use crate::schema::{SchemaCheck, SCHEMA};
 use crate::structure::{
     ContinuityCheck, LateralCheck, LoadPathCheck, PilesCheck, StaleLoadsCheck, StaleStructCheck,
 };
+use crate::vrf::VrfCheck;
 
 /// Why a check did not run.
 pub const BLOCKED_BY_SCHEMA: &str = "blocked-by-schema";
@@ -178,6 +179,7 @@ impl Suite {
                 Box::new(VendorCheck),
                 Box::new(MepInputCheck),
                 Box::new(LoadsCheck),
+                Box::new(VrfCheck),
                 Box::new(StaleMepCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),

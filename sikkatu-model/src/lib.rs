@@ -45,6 +45,7 @@ pub mod terrace;
 pub mod things;
 pub mod units;
 pub mod validate;
+pub mod vrf;
 pub mod walls;
 
 pub use canonical::{

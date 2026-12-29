@@ -6,7 +6,8 @@
 //! stages `input` and `summary`) and `plan-review` (`plan` and `edit`); PR 3.9
 //! `geology-from-report`, for the state `geology-draft` (a draft of `geology.read` waits
 //! in `inputs/geology.draft.json`, whatever the stage); PR 4.2 `structure`, for the stages
-//! `edit`, where the frame is the next step, and `structure`.
+//! `edit`, where the frame is the next step, and `structure`; PR 8.5 `design-vrf`, for the
+//! state `cooling` (somebody has asked how much cooling the rooms need).
 //!
 //! The files are also what an outside agent reads (`GET /skills` of the HTTP server, PR
 //! 6.7; the prompts of MCP), so they are here, where both the dialogue and the servers
@@ -16,7 +17,7 @@
 use std::sync::OnceLock;
 
 /// The skill files, compiled in: `(name, text)`.
-pub const SKILL_FILES: [(&str, &str); 5] = [
+pub const SKILL_FILES: [(&str, &str); 6] = [
     (
         "brief-dialog",
         include_str!("../../data/skills/brief-dialog.md"),
@@ -24,6 +25,10 @@ pub const SKILL_FILES: [(&str, &str); 5] = [
     (
         "call-protocol",
         include_str!("../../data/skills/call-protocol.md"),
+    ),
+    (
+        "design-vrf",
+        include_str!("../../data/skills/design-vrf.md"),
     ),
     (
         "geology-from-report",
@@ -36,10 +41,11 @@ pub const SKILL_FILES: [(&str, &str); 5] = [
     ("structure", include_str!("../../data/skills/structure.md")),
 ];
 
-/// The states of a project a skill may be for besides the stages: `geology-draft`, a
-/// draft of a report waiting for the answers of the user (`geology_draft` of
-/// `project.status`).
-pub const STATES: [&str; 1] = ["geology-draft"];
+/// The states of a project a skill may be for besides the stages: `cooling`, the loads of
+/// the rooms are there (`cooling` of `project.status`), so its air conditioners can be
+/// chosen; `geology-draft`, a draft of a report waiting for the answers of the user
+/// (`geology_draft`).
+pub const STATES: [&str; 2] = ["cooling", "geology-draft"];
 
 /// What a skill is for that no stage of a project brings to the dialogue: a program that
 /// calls Sikkatu from outside (PR 6.7).
@@ -159,6 +165,10 @@ mod tests {
         );
         assert_eq!(with("structure"), ["geology-from-report", "structure"]);
         assert_eq!(names("structure"), ["structure"]);
+        // So do the loads of the rooms.
+        let cooled = for_state("structure", &["cooling"]);
+        let cooled: Vec<&str> = cooled.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(cooled, ["design-vrf", "structure"]);
         // What an outside program has to know never goes to the dialogue.
         assert_eq!(names(CLIENT), ["call-protocol"]);
         assert!(crate::Stage::parse(CLIENT).is_none() && !STATES.contains(&CLIENT));

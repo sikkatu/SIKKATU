@@ -98,7 +98,7 @@ pub const PLAN_CHANGING: [&str; 5] = [
 ];
 
 /// Arguments the dialogue fills itself; the model does not see them.
-const HIDDEN: [(&str, &str); 8] = [
+const HIDDEN: [(&str, &str); 9] = [
     // The answer to the variants is what the user wrote: a file, not words of the model.
     ("answer.read", "data"),
     ("answer.read", "blob"),
@@ -108,6 +108,7 @@ const HIDDEN: [(&str, &str); 8] = [
     ("sketch.add", "base"),
     ("sketch.remove", "base"),
     ("sketch.replace", "base"),
+    ("vrf.apply", "blob"),
 ];
 
 /// How the line of a call begins (`chat.call_*` of `data/messages_ru.json`): such lines
@@ -357,11 +358,17 @@ fn call_line(r: &Reply) -> String {
     }
 }
 
-/// What an edit of the plan says of the roof it has laid (`arch.fit_roof`, PR 5.7). These are words
-/// for the user already: they go to them as they are, and the model tells none of them again.
-fn said_of_roof(r: &Reply) -> Option<String> {
-    let answer = r.result.as_ref().filter(|_| r.op == "arch.edit_batch")?;
-    answer["roof"].as_str().map(str::to_string)
+/// What an operation has put in words for the user already: of the roof an edit of the plan has
+/// laid (`arch.fit_roof`, PR 5.7), of the cooling the rooms need, of the air conditioners there are
+/// to choose from (PR 8.5). They go to the user as they are, and the model tells none of them
+/// again.
+fn said_for_user(r: &Reply) -> Option<String> {
+    let name = match r.op.as_str() {
+        "arch.edit_batch" => "roof",
+        "mep.loads" | "vrf.select" => "told",
+        _ => return None,
+    };
+    r.result.as_ref()?[name].as_str().map(str::to_string)
 }
 
 fn note(r: &Reply) -> CallNote {
@@ -664,10 +671,10 @@ impl<'a> Chat<'a> {
     }
 
     /// The system part: the template and the skills of the stage and of the states of
-    /// the project (`geology-draft` while a draft of a report waits).
-    fn system(&self, stage: &str, draft: bool) -> String {
+    /// the project (`geology-draft` while a draft of a report waits, `cooling` once the rooms
+    /// have their loads).
+    fn system(&self, stage: &str, states: &[&str]) -> String {
         let mut s = self.prompt.body.trim_end().to_string();
-        let states: &[&str] = if draft { &["geology-draft"] } else { &[] };
         let skills = for_state(stage, states);
         if !skills.is_empty() {
             s.push_str("\n\n");
@@ -1068,8 +1075,14 @@ impl<'a> Chat<'a> {
         context.push(format!("<words>\n{words}\n</words>"));
         let mut messages = history;
         messages.push(Message::user(context.join("\n")));
-        let mut draft = status["geology_draft"].as_bool().unwrap_or(false);
-        let mut system = self.system(&stage, draft);
+        let mut states: Vec<&str> = Vec::new();
+        if status["cooling"].is_object() {
+            states.push("cooling");
+        }
+        if status["geology_draft"] == true {
+            states.push("geology-draft");
+        }
+        let mut system = self.system(&stage, &states);
 
         // 3. The steps of the model.
         let mut refiner: Option<Refiner> = None;
@@ -1170,7 +1183,7 @@ impl<'a> Chat<'a> {
                 let reason = Some(truncate(words, sikkatu_ops::dispatch::REASON_MAX));
                 let r = dispatch(&self.call(&c.op, args, reason), &self.env(Actor::Agent));
                 lines.push(call_line(&r));
-                lines.extend(said_of_roof(&r));
+                lines.extend(said_for_user(&r));
                 notes.push(note(&r));
                 results.push(result_value(&r));
                 answers.insert(c.op.clone(), answer_of(&r));
@@ -1188,10 +1201,16 @@ impl<'a> Chat<'a> {
                 if r.ok && r.effect != Some(sikkatu_ops::Effect::Read) {
                     seen = Seen::default();
                 }
-                // A draft of a report read now: its skill speaks from the next step on.
-                if r.ok && c.op == "geology.read" && !draft {
-                    draft = true;
-                    system = self.system(&stage, draft);
+                // A draft of a report read now, the loads of the rooms: the skill for them
+                // speaks from the next step on.
+                let brings = match c.op.as_str() {
+                    "geology.read" => Some("geology-draft"),
+                    "mep.loads" => Some("cooling"),
+                    _ => None,
+                };
+                if let Some(state) = brings.filter(|s| r.ok && !states.contains(s)) {
+                    states.push(state);
+                    system = self.system(&stage, &states);
                 }
                 if r.ok && (c.op == "plan.generate" || c.op == "plan.from_sketch") {
                     last_run = r
@@ -1921,6 +1940,42 @@ pub(crate) mod tests {
         assert!(sent.contains(crate::private::HIDDEN), "{sent}");
         // What is not the location still goes: the depth of a borehole, the setbacks.
         assert!(sent.contains("end_mm"), "{sent}");
+    }
+
+    /// What an operation has in words for the user already is shown as it is (PR 8.5); once the
+    /// rooms have their loads, the skill of the air conditioners speaks, in that turn and later.
+    #[test]
+    fn the_loads_go_to_the_user_in_words_and_bring_their_skill() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c10");
+        let guess = json!({"mode": "specific"}).to_string();
+        let (mut chat, _script) = scripted_chat(
+            &root,
+            vec![
+                step(json!({"say": "", "calls": [{"op": "mep.loads", "args": guess}]})),
+                step(json!({"say": "Shall I choose the units?"})),
+                step(json!({"say": "Good."})),
+            ],
+        );
+        std::fs::copy(
+            repo("tests/fixtures/house-b/project.json"),
+            root.join("project.json"),
+        )
+        .unwrap();
+        let skill = "[design-vrf]";
+        let calls = || -> Vec<bool> {
+            let sent = std::fs::read_to_string(root.join(sikkatu_llm::LLM_JSONL)).unwrap();
+            sent.lines().map(|l| l.contains(skill)).collect()
+        };
+        let lines = chat.turn("How much cooling do we need?").unwrap();
+        let loads = by_user(&root, "mep.loads", json!({"mode": "specific"}));
+        let told = loads.result.unwrap()["told"].as_str().unwrap().to_string();
+        assert!(told.lines().count() > 1, "{told}");
+        assert!(lines.contains(&told), "{lines:?}");
+        assert_eq!(lines.iter().filter(|l| **l == told).count(), 1);
+        assert_eq!(calls(), [false, true]);
+        chat.turn("Later.").unwrap();
+        assert_eq!(calls(), [false, true, true]);
     }
 
     /// `plan.apply` without a run takes the run whose variants the user saw, not the

@@ -832,6 +832,28 @@ fn check_mep(p: &Project, out: &mut Vec<Issue>) {
                 "an indoor unit hangs on an outlet, nothing else does",
             );
         }
+        if e.form.is_some() && e.kind != EquipmentKind::Idu {
+            let at = format!("equipment/{i}/form");
+            wrong(id, at, "an indoor unit has a look, nothing else does");
+        }
+        let by_load = matches!(e.kind, EquipmentKind::Odu | EquipmentKind::Idu);
+        if e.chosen.is_some() && !by_load {
+            let at = format!("equipment/{i}/chosen");
+            wrong(
+                id,
+                at,
+                "air conditioners are chosen by the heat they take out",
+            );
+        }
+        let Some(c) = &e.chosen else { continue };
+        if by_load && c.of_system.is_some() != (e.kind == EquipmentKind::Odu) {
+            let at = format!("equipment/{i}/chosen/of_system");
+            wrong(id, at, "an outdoor unit is chosen for all that hangs on it");
+        }
+        if c.index.0 <= 0.0 || c.gives_w <= 0 || c.need_w < 0 {
+            let at = format!("equipment/{i}/chosen");
+            wrong(id, at, "what is chosen has a size and takes out heat");
+        }
     }
     for (i, n) in p.mep.nets.iter().enumerate() {
         if n.charge_kg

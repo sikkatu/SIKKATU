@@ -281,6 +281,23 @@ pub struct Missing {
     pub need: Vec<String>,
 }
 
+/// Whether a record of the part `items` is a set of several units. The papers tell of both in one
+/// table, and what of a set is not there its units have.
+pub fn is_set(pack: &Pack, r: &Record) -> bool {
+    let several = |c: &Record| {
+        let modules = c.get("modules").and_then(|v| v.v.as_array());
+        number(c, "units").is_some_and(|n| n > 1.0) || modules.is_some_and(|m| m.len() > 1)
+    };
+    let model = |r: &Record| r.get("model").map(|v| v.v.clone());
+    let hp = number(r, "hp");
+    let sets = pack.records("combinations");
+    let alone = || sets.iter().any(|c| !several(c) && number(c, "hp") == hp);
+    sets.iter().filter(|c| several(c)).any(|c| match model(c) {
+        Some(own) => Some(own) == model(r),
+        None => hp.is_some() && number(c, "hp") == hp && !alone(),
+    })
+}
+
 pub fn missing(pack: &Pack) -> Missing {
     let spec = pack.kind.spec();
     let mut out = Missing::default();
@@ -289,7 +306,8 @@ pub fn missing(pack: &Pack) -> Missing {
         if records.is_empty() && part.need {
             out.need.push(name.to_string());
         }
-        for r in records {
+        let whole = |r: &&Record| name != "items" || !is_set(pack, r);
+        for r in records.iter().filter(whole) {
             let key = key_of(part, r);
             for (field, f) in part.fields.iter().filter(|(_, f)| f.need) {
                 let has = r.contains_key(field)
@@ -488,5 +506,42 @@ mod tests {
         assert_eq!(missing(&pack(Kind::Tank, "items", &[])).need, ["items"]);
         let m = missing(&pack(Kind::VrfOutdoor, "items", &[]));
         assert!(m.need.contains(&"length".to_string()));
+    }
+
+    /// A set of two units in the table of the units: what it weighs its units say. A single unit of
+    /// as many horse powers is one all the same.
+    #[test]
+    fn a_set_among_the_units_is_asked_for_nothing() {
+        let unit = |model: &str, hp: i64| vec![("model", json!(model)), ("hp", json!(hp))];
+        let set = |model: Option<&str>, hp: i64, of: Json| {
+            let model = model.map(|m| ("model", json!(m)));
+            let own = [("hp", json!(hp)), ("modules", of)];
+            model.into_iter().chain(own).collect::<Vec<_>>()
+        };
+        let weighs = |sets: &[Vec<(&'static str, Json)>]| {
+            let (a, b) = (unit("MV6-R280", 10), unit("MV6-R560", 20));
+            let mut p = pack(Kind::VrfOutdoor, "items", &[&a, &b]);
+            let sets: Vec<&[(&'static str, Json)]> = sets.iter().map(|s| &s[..]).collect();
+            let other = pack(Kind::VrfOutdoor, "combinations", &sets);
+            for (name, records) in other.parts {
+                if name == "combinations" {
+                    let own = p.parts.iter_mut().find(|(n, _)| *n == name);
+                    own.unwrap().1 = records;
+                }
+            }
+            let need = missing(&p).need;
+            need.iter().filter(|p| p.ends_with("weight_kg")).count()
+        };
+        let one = set(Some("MV6-R280"), 10, json!([10]));
+        assert_eq!(weighs(&[]), 2);
+        assert_eq!(weighs(std::slice::from_ref(&one)), 2);
+        assert_eq!(
+            weighs(&[one.clone(), set(Some("MV6-R560"), 20, json!([10, 10]))]),
+            1
+        );
+        // The sets have no names of their own.
+        assert_eq!(weighs(&[one.clone(), set(None, 20, json!([10, 10]))]), 1);
+        let alone = set(None, 20, json!([20]));
+        assert_eq!(weighs(&[one, set(None, 20, json!([10, 10])), alone]), 2);
     }
 }

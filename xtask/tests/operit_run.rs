@@ -1214,6 +1214,13 @@ fn the_climate_of_the_plot_is_brought() {
         v["result"]["house"]["total_w"],
         expected["house"]["total_w"]
     );
+    // Its air conditioners are chosen in a house that stands, and this one is a box (PR 8.5).
+    let e = engine.refused("vrf_select", json!({"project": "dom"}));
+    let e: Value = serde_json::from_str(&e).unwrap();
+    assert_eq!(e["error"]["code"], "checks-blocked", "{e}");
+    // That is how to do it: the skill is a tool of the other package.
+    let v = engine.done("skill", json!({"name": "design-vrf"}));
+    assert!(v.to_string().contains("vrf.select"), "{v}");
 }
 
 /// A package with a newer program ends the server of the old one and starts its own.

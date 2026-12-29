@@ -153,12 +153,18 @@ fn operit_archive_holds_what_it_names() {
     let ids: Vec<&Value> = packages.iter().map(|p| &p["id"]).collect();
     assert_eq!(ids, ["sikkatu", "sikkatu_services"]);
     assert!(!ids.contains(&&manifest["toolpkg_id"]));
-    let resource = &manifest["resources"][0];
-    assert_eq!(resource["key"], "program");
+    let resources = list(&manifest["resources"]);
+    let keys: Vec<&Value> = resources.iter().map(|r| &r["key"]).collect();
+    assert_eq!(keys, ["program", "mark"]);
     let entries = packages.iter().map(|p| &p["entry"]);
-    for file in entries.chain([&manifest["main"], &resource["path"]]) {
+    let paths = resources.iter().map(|r| &r["path"]);
+    for file in entries.chain([&manifest["main"]]).chain(paths) {
         assert!(names.contains(file.as_str().unwrap()), "{file}");
     }
+    // Operit shows a picture of up to half a megabyte beside the name.
+    assert_eq!(&manifest["logo"], keys[1]);
+    let mark = files.iter().find(|(n, _)| n == "mark.png").unwrap();
+    assert!(mark.1.starts_with(b"\x89PNG") && mark.1.len() < 512 * 1024);
     // What a script loads is there as well.
     for (name, bytes) in files.iter().filter(|(n, _)| n.ends_with(".js")) {
         let source = std::str::from_utf8(bytes).unwrap();
@@ -175,7 +181,8 @@ fn operit_archive_holds_what_it_names() {
 
     let without = unpacked(archive(None, &[], "1.2.3").unwrap());
     let manifest: Value = serde_json::from_str(&text(&without, "manifest.json")).unwrap();
-    assert_eq!(manifest["resources"], json!([]));
+    let left: Vec<&Value> = list(&manifest["resources"]);
+    assert!(left.len() == 1 && left[0]["key"] == "mark");
     assert!(without.iter().all(|(n, _)| n != "program.gz"));
 }
 

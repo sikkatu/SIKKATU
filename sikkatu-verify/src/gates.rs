@@ -13,6 +13,7 @@
 use sikkatu_model::{sort_issues, Code, Issue, Project, Severity};
 
 use crate::check::Scope;
+use crate::mep::MEP_INPUT;
 use crate::schema::SCHEMA;
 use crate::structure::{STALE_LOADS, STALE_STRUCT};
 use crate::suite::SuiteRun;
@@ -48,6 +49,10 @@ const STRUCT_INPUT: &[&str] = &[
     "continuity",
     "piles",
 ];
+
+/// What the air conditioners are chosen by; the makers' data and the loads stand beside the model,
+/// and the operation looks at them itself (PR 8.5).
+const CHOICE: &[&str] = &["schema", "input", "plan", MEP_INPUT];
 
 /// The gates before operations.
 pub const GATES: &[Gate] = &[
@@ -116,6 +121,21 @@ pub const GATES: &[Gate] = &[
         but: &[],
         codes: &[],
         clean: &[],
+    },
+    Gate {
+        // How much room there is over a ceiling is told by the frame of the house as it is.
+        op: "vrf.select",
+        needs: Needs::Checks(CHOICE),
+        but: &[],
+        codes: &[],
+        clean: &[STALE_STRUCT],
+    },
+    Gate {
+        op: "vrf.apply",
+        needs: Needs::Checks(CHOICE),
+        but: &[],
+        codes: &[],
+        clean: &[STALE_STRUCT],
     },
     Gate {
         op: "export.all",

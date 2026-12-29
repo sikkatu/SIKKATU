@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.20.0",
+  "title": "Sikkatu project.json, schema 1.21.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -637,6 +637,24 @@
         "currency"
       ]
     },
+    "ByLoads": {
+      "description": "The loads the air conditioners were chosen by (`mep.loads`): who has the model alone sees\nwhether they were final (schema 1.21, PR 8.5).",
+      "type": "object",
+      "properties": {
+        "made_from": {
+          "description": "The hash of what they were reckoned from.",
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "preliminary": {
+          "description": "They were a first guess, or by what nobody had said: nothing is ordered by them.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "made_from"
+      ]
+    },
     "Charge": {
       "description": "The refrigerant a system is filled up with on the site, kg: for its outdoor units, for its\nswitching boxes, for its liquid pipes.",
       "type": "object",
@@ -656,6 +674,110 @@
         "r1",
         "r2",
         "r3"
+      ]
+    },
+    "Chosen": {
+      "description": "By what numbers an air conditioner was chosen (schema 1.21, PR 8.5): what it has to take out,\nwhat it takes out at the air it works in, and how that was found. Every power is whole watts.",
+      "type": "object",
+      "properties": {
+        "gives_sensible_w": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "gives_w": {
+          "description": "What it takes out by the table of the maker, all that is told below reckoned with.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "index": {
+          "description": "Its index of capacity in the papers of its maker.",
+          "$ref": "#/$defs/Real"
+        },
+        "inside_c": {
+          "description": "The air of the rooms: warm so much, and so much with a wet bulb, °C.",
+          "$ref": "#/$defs/Real"
+        },
+        "need_sensible_w": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "need_w": {
+          "description": "What it has to take out, and of it what warms the air.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "of_system": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChosenSystem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wet_c": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "need_w",
+        "gives_w",
+        "inside_c",
+        "wet_c"
+      ]
+    },
+    "ChosenSystem": {
+      "description": "The same of the outdoor unit of a system, all its modules together.",
+      "type": "object",
+      "properties": {
+        "equal_m": {
+          "description": "The way to the farthest indoor unit with its bends and joints as if it were straight, m,\nand how far the outdoor unit stands over the lowest of them, or under the highest.",
+          "$ref": "#/$defs/Real"
+        },
+        "keeps": {
+          "description": "So much of it is left at the end of the pipes.",
+          "$ref": "#/$defs/Real"
+        },
+        "outside_c": {
+          "description": "The air outside, °C.",
+          "$ref": "#/$defs/Real"
+        },
+        "ratio_pct": {
+          "description": "The indexes of the indoor units over its own, per cent, and how many units there are.",
+          "$ref": "#/$defs/Real"
+        },
+        "table_w": {
+          "description": "What the table of the maker gives before the pipes take their part.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "units": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "up_m": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "outside_c",
+        "ratio_pct",
+        "units",
+        "table_w",
+        "keeps",
+        "equal_m",
+        "up_m"
       ]
     },
     "ColId": {
@@ -745,6 +867,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "description": "The indoor unit the user wants there (schema 1.21, PR 8.5).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_UnitForm"
             },
             {
               "type": "null"
@@ -1013,6 +1146,28 @@
       "description": "A device.",
       "type": "object",
       "properties": {
+        "chosen": {
+          "description": "By what numbers it was chosen (schema 1.21, PR 8.5).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Chosen"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "form": {
+          "description": "Of an indoor unit: what it looks like (schema 1.21, PR 8.5).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitForm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "id": {
           "$ref": "#/$defs/EqpId"
         },
@@ -1030,7 +1185,7 @@
           ]
         },
         "net": {
-          "description": "The net whose source it is, of an outdoor unit or a tank.",
+          "description": "The net whose source it is, of an outdoor unit or a tank; of a switching box and an\nindoor unit the one they are on, which is known before its pipes are laid (PR 8.5).",
           "anyOf": [
             {
               "$ref": "#/$defs/NetId"
@@ -1092,7 +1247,7 @@
           ]
         },
         "rot_deg": {
-          "description": "How far it is turned, counter-clockwise from above.",
+          "description": "How far it is turned, counter-clockwise from above. The front of an air conditioner, where\nthe air of an indoor unit leaves it and an outdoor one is opened, looks along −y before it\nis turned.",
           "$ref": "#/$defs/Deg"
         },
         "size_mm": {
@@ -1577,6 +1732,23 @@
         },
         "value": {
           "$ref": "#/$defs/Tone"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_UnitForm": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/UnitForm"
         }
       },
       "additionalProperties": false,
@@ -3539,6 +3711,17 @@
       "description": "The building services.",
       "type": "object",
       "properties": {
+        "by_loads": {
+          "description": "The loads the air conditioners were chosen by (schema 1.21, PR 8.5).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ByLoads"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "derived_from": {
           "description": "What they were designed from; left out until something is designed.",
           "anyOf": [
@@ -6421,6 +6604,36 @@
           "description": "Dark grey, brown, dark red, black.",
           "type": "string",
           "const": "dark"
+        }
+      ]
+    },
+    "UnitForm": {
+      "description": "What an indoor unit looks like and where it hangs (schema 1.21, PR 8.5).",
+      "oneOf": [
+        {
+          "description": "On a wall, under the ceiling.",
+          "type": "string",
+          "const": "wall"
+        },
+        {
+          "description": "Out of sight over a lowered ceiling: only its grille is seen.",
+          "type": "string",
+          "const": "duct"
+        },
+        {
+          "description": "In the ceiling: only its panel is seen.",
+          "type": "string",
+          "const": "cassette"
+        },
+        {
+          "description": "By a wall, on the floor or low over it.",
+          "type": "string",
+          "const": "floor"
+        },
+        {
+          "description": "Under the ceiling, in sight.",
+          "type": "string",
+          "const": "ceiling"
         }
       ]
     },

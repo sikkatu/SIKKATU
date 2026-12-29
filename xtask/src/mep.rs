@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What the building services are designed by, held against numbers found another way:
-//! `cargo xtask mep-check [--only loads]` (PR 8.4; the rows after it add their kinds).
+//! `cargo xtask mep-check [--only loads|vrf]` (PR 8.4; the rows after it add their kinds).
 //!
 //! * `loads`: the houses `ld01` to `ld04` of `tests/mep/loads/`, from a closed box to a flat with a
 //!   wing, a kitchen on gas and a bedroom kept cooler than the rest, by two weather stations made
 //!   up for the tests. `mep.climate` takes the file of the station, `mep.loads` reckons. The heat of
-//!   the house and of every room, what warms the air and what damps it, and each part of it are
-//!   within one per cent of `expected.json`, which another program has found another way
-//!   (`SOURCE.md`); the worst hours are the same. The file of the loads is `loads.json` byte for
-//!   byte, on every machine and at the second time; `project.json` stays as it was.
+//!   the house and of every room, what warms the air and what damps it, each part of it, and what
+//!   a room needs at night are within one per cent of `expected.json`, which another program has
+//!   found another way (`SOURCE.md`); the worst hours are the same. The file of the loads is
+//!   `loads.json` byte for byte, on every machine and at the second time; `project.json` stays as
+//!   it was.
+//!
+//! * `vrf` (PR 8.5): [`crate::vrf`].
 //!
 //! `--update` writes `loads.json` anew (not in CI); nothing here writes `expected.json`.
 
@@ -146,7 +149,15 @@ pub fn loads_differ(ours: &Value, theirs: &Value) -> (Vec<String>, f64) {
     for r in list(theirs, "rooms") {
         let what = r["name"].as_str().unwrap_or_default().to_string();
         match named(&rooms, &r["name"]) {
-            Some(own) => out.extend(load_differs(&what, &own["load"], &r)),
+            Some(own) => {
+                out.extend(load_differs(&what, &own["load"], &r));
+                let (nights, others) = (list(&own, "night_w"), list(&r, "night_w"));
+                let watts = |v: &Value| v.as_f64().unwrap_or(f64::NAN);
+                let near = |(a, b): (&Value, &Value)| (watts(a) - watts(b)).abs() <= may(watts(b));
+                if nights.len() != 12 || !nights.iter().zip(&others).all(near) {
+                    out.push(format!("{what}: at night {nights:?} and not {others:?}"));
+                }
+            }
             None => out.push(format!("no room {what}")),
         }
     }
@@ -204,7 +215,7 @@ fn loads(root: &Path, update: bool) -> Result<(), usize> {
 }
 
 /// The kinds there are, in the order they run.
-const KINDS: [&str; 1] = ["loads"];
+const KINDS: [&str; 2] = ["loads", "vrf"];
 
 pub fn run(args: &[String]) -> i32 {
     let mut only: Option<&str> = None;
@@ -225,6 +236,7 @@ pub fn run(args: &[String]) -> i32 {
     for kind in KINDS.iter().filter(|k| only.is_none_or(|o| o == **k)) {
         failed += match *kind {
             "loads" => loads(&root, update).err().unwrap_or_default(),
+            "vrf" => crate::vrf::vrf(&root, update),
             _ => 0,
         };
     }

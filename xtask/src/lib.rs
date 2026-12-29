@@ -31,6 +31,7 @@ pub mod tablet;
 pub mod trace;
 pub mod vendor;
 pub mod verify_golden;
+pub mod vrf;
 
 use std::path::{Path, PathBuf};
 

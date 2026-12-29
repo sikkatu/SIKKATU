@@ -1,0 +1,343 @@
+{
+  "packs": [
+    "midea-v6r-vrf-outdoor",
+    "midea-v6r-vrf-ms",
+    "midea-v6r-vrf-design",
+    "midea-mi2-t2-vrf-indoor"
+  ],
+  "loads": {
+    "made_from": "0000000000000000000000000000000000000000000000000000000000000000",
+    "mode": "detailed",
+    "t_c": 24,
+    "rh_pct": 50,
+    "people": 4,
+    "climate": {
+      "station": "Made up",
+      "wmo": "000000",
+      "doc": "made up for the tests",
+      "edition": "1",
+      "clause": "1",
+      "percent": 2,
+      "outside_c": 36.4
+    },
+    "house": {
+      "sensible_w": 34900,
+      "latent_w": 14000,
+      "total_w": 48900,
+      "when": {
+        "month": 4,
+        "hour": 16
+      }
+    },
+    "rooms": [
+      {
+        "id": "spc-1",
+        "name": "Room 1",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2700,
+          "latent_w": 1120,
+          "total_w": 3820,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2573,
+          "latent_w": 1067
+        }
+      },
+      {
+        "id": "spc-2",
+        "name": "Room 2",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2360,
+          "latent_w": 940,
+          "total_w": 3300,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2249,
+          "latent_w": 896
+        }
+      },
+      {
+        "id": "spc-3",
+        "name": "Room 3",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2720,
+          "latent_w": 1140,
+          "total_w": 3860,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2592,
+          "latent_w": 1086
+        }
+      },
+      {
+        "id": "spc-4",
+        "name": "Room 4",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2380,
+          "latent_w": 950,
+          "total_w": 3330,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2268,
+          "latent_w": 905
+        }
+      },
+      {
+        "id": "spc-5",
+        "name": "Room 5",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2740,
+          "latent_w": 1160,
+          "total_w": 3900,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2611,
+          "latent_w": 1106
+        }
+      },
+      {
+        "id": "spc-6",
+        "name": "Room 6",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2400,
+          "latent_w": 960,
+          "total_w": 3360,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2287,
+          "latent_w": 915
+        }
+      },
+      {
+        "id": "spc-7",
+        "name": "Room 7",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2760,
+          "latent_w": 1180,
+          "total_w": 3940,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2630,
+          "latent_w": 1125
+        }
+      },
+      {
+        "id": "spc-8",
+        "name": "Room 8",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2420,
+          "latent_w": 970,
+          "total_w": 3390,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2306,
+          "latent_w": 924
+        }
+      },
+      {
+        "id": "spc-9",
+        "name": "Room 9",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2780,
+          "latent_w": 1200,
+          "total_w": 3980,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2649,
+          "latent_w": 1144
+        }
+      },
+      {
+        "id": "spc-10",
+        "name": "Room 10",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2440,
+          "latent_w": 980,
+          "total_w": 3420,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2325,
+          "latent_w": 934
+        }
+      },
+      {
+        "id": "spc-11",
+        "name": "Room 11",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2800,
+          "latent_w": 1220,
+          "total_w": 4020,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2668,
+          "latent_w": 1163
+        }
+      },
+      {
+        "id": "spc-12",
+        "name": "Room 12",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2460,
+          "latent_w": 990,
+          "total_w": 3450,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2344,
+          "latent_w": 944
+        }
+      },
+      {
+        "id": "spc-13",
+        "name": "Room 13",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2820,
+          "latent_w": 1240,
+          "total_w": 4060,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2688,
+          "latent_w": 1182
+        }
+      },
+      {
+        "id": "spc-14",
+        "name": "Room 14",
+        "kind": "bedroom",
+        "m2": 26.0,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2480,
+          "latent_w": 1000,
+          "total_w": 3480,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2364,
+          "latent_w": 953
+        }
+      }
+    ]
+  }
+}

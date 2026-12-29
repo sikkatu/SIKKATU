@@ -1,0 +1,192 @@
+{
+  "project": "tests/fixtures/house-b/project.json",
+  "packs": [
+    "midea-v6r-vrf-outdoor",
+    "midea-v6r-vrf-ms",
+    "midea-v6r-vrf-design",
+    "midea-mi2-t2-vrf-indoor",
+    "midea-mi2-q4c-vrf-indoor",
+    "midea-mi2-g-vrf-indoor"
+  ],
+  "loads": {
+    "made_from": "0000000000000000000000000000000000000000000000000000000000000000",
+    "mode": "detailed",
+    "t_c": 24,
+    "rh_pct": 55,
+    "people": 4,
+    "climate": {
+      "station": "Made up",
+      "wmo": "000000",
+      "doc": "made up for the tests",
+      "edition": "1",
+      "clause": "1",
+      "percent": 2,
+      "outside_c": 34.6
+    },
+    "house": {
+      "sensible_w": 9350,
+      "latent_w": 2550,
+      "total_w": 11900,
+      "when": {
+        "month": 4,
+        "hour": 16
+      }
+    },
+    "rooms": [
+      {
+        "id": "spc-1",
+        "name": "Гостиная",
+        "kind": "living",
+        "m2": 24.3,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2650,
+          "latent_w": 700,
+          "total_w": 3350,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2375,
+          "latent_w": 627
+        }
+      },
+      {
+        "id": "spc-2",
+        "name": "Кухня",
+        "kind": "kitchen",
+        "m2": 11.9,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 1560,
+          "latent_w": 650,
+          "total_w": 2210,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 1398,
+          "latent_w": 582
+        }
+      },
+      {
+        "id": "spc-7",
+        "name": "Гостевая спальня",
+        "kind": "bedroom",
+        "m2": 11.9,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 980,
+          "latent_w": 260,
+          "total_w": 1240,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 878,
+          "latent_w": 233
+        }
+      },
+      {
+        "id": "spc-8",
+        "name": "Спальня 1",
+        "kind": "bedroom",
+        "m2": 11.9,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 1330,
+          "latent_w": 320,
+          "total_w": 1650,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 1192,
+          "latent_w": 287
+        }
+      },
+      {
+        "id": "spc-9",
+        "name": "Спальня 2",
+        "kind": "bedroom",
+        "m2": 12.1,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 1190,
+          "latent_w": 290,
+          "total_w": 1480,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 1066,
+          "latent_w": 260
+        }
+      },
+      {
+        "id": "spc-10",
+        "name": "Спальня 3",
+        "kind": "bedroom",
+        "m2": 11.9,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 1500,
+          "latent_w": 320,
+          "total_w": 1820,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 1344,
+          "latent_w": 287
+        }
+      },
+      {
+        "id": "spc-15",
+        "name": "Спальня 4",
+        "kind": "bedroom",
+        "m2": 11.9,
+        "t_c": 24,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 1240,
+          "latent_w": 290,
+          "total_w": 1530,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 1111,
+          "latent_w": 260
+        }
+      }
+    ]
+  }
+}

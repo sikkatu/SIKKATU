@@ -57,6 +57,9 @@ let others = null;
 let level = given.has('look') ? (isSheet(given.get('look')) ? SHEETS : SOLID) : '';
 /** The variant of the plan that is looked at, instead of the house itself. */
 let variant = null;
+/** The way to cool the house whose machines are on the plan now: its run, its id, and which of
+    its places the first outdoor unit stands in. */
+let cooler = null;
 let tab = 'brief';
 /** The room that was touched, or the side of the plot, which has its number in `edge`. */
 let room = null;
@@ -502,6 +505,7 @@ async function show(now) {
       el('section', { id: 'lists' }),
     );
     [level, variant, room] = [level === SOLID || level === SHEETS ? level : '', null, null];
+    cooler = null;
     asking = false;
     makers.leave();
     pictures.clear();
@@ -510,8 +514,12 @@ async function show(now) {
   const choosing = house.stage === 'plan' && house.variants?.of.length;
   if (choosing && (!variant || variant.run !== run)) variant = { run, id: house.variants.of[0].id };
   if (variant && (variant.run !== run || (before?.stage === 'plan' && !choosing))) variant = null;
+  const ways = house.vrf.ways?.run;
+  if (cooler && (cooler.run !== ways || variant)) cooler = null;
   const more = choosing && before?.variants?.run !== run;
   if (other || more || before.stage !== house.stage) tab = more ? 'rooms' : TAB_OF[house.stage];
+  // Ways to cool the house that have just come are looked at first.
+  if (!other && ways && before.vrf.ways?.run !== ways) tab = 'rooms';
   // The first plan is what is looked at then, no more the plot alone.
   if (!other && !before.storeys.length && house.storeys.length) level = house.storeys[0].id;
   if (level === SHEETS) drawings.now ||= given.get('look');
@@ -664,6 +672,7 @@ async function menu() {
     line('bigger', words.new_house, begin),
     // What the systems of a house are chosen by is found once there is a plan.
     house?.storeys.length > 0 && line('cold', words.cooling.ask, () => sayWord('cooling')),
+    house?.cooling?.fresh && line('cold', words.vrf.ask, () => sayWord('vrf')),
     house?.storeys.length > 0 && line('find', words.packs.find, () => sayWord('makers')),
     all.map(one),
     deleted && undo(deleted),
@@ -901,8 +910,9 @@ const pictures = new Map();
 const storeysNow = () =>
   variant ? house.variants.of.find((v) => v.id === variant.id).storeys : house.storeys;
 
-/** The names in the path of a picture. */
-function pathOf(l, v = variant) {
+/** The names in the path of a picture; `c`: with the air conditioners of a way to cool the house
+    that is looked at. */
+function pathOf(l, v = variant, c = cooler) {
   if (l === PACKS) {
     const { doc, page } = makers.leaf || {};
     return doc ? at('view', 'page', house.name, makers.now, doc, page) : '';
@@ -910,6 +920,7 @@ function pathOf(l, v = variant) {
   if (l === SHEETS) return at('view', 'sheet', house.name, ...drawings.open().path.split('/'));
   if (v) return at('view', 'picture', house.name, v.run, v.id, l);
   if (l === FOUNDATION || l === PLOT) return at('view', 'picture', house.name, l);
+  if (c) return at('view', 'picture', house.name, c.run, c.id, c.place, l);
   return at('view', 'picture', house.name, 'storey', l);
 }
 
@@ -924,7 +935,7 @@ async function read(path, anew) {
 /** Reads what a touch may ask for next, so that it is there at once. */
 async function readPictures() {
   const of = tag;
-  const paths = house.storeys.map((s) => pathOf(s.id, null));
+  const paths = house.storeys.map((s) => pathOf(s.id, null, null));
   if (house.foundation) paths.push(pathOf(FOUNDATION, null));
   if (house.plot) paths.push(pathOf(PLOT, null));
   for (const v of house.stage === 'plan' ? house.variants?.of || [] : []) {
@@ -932,7 +943,7 @@ async function readPictures() {
   }
   for (const path of paths) {
     if (of !== tag) return;
-    const ofRun = path.includes('/plan-');
+    const ofRun = path.includes('/plan-') || path.includes('/mep-');
     await read(path, !ofRun && path !== pathOf(level)).catch(() => {});
   }
 }
@@ -1290,6 +1301,11 @@ function touch(e) {
     toast(fill(words.pile, { id, n: tonnes(q.kn), most: tonnes(q.allow_kn) }));
     return mark([id]);
   }
+  const machine = !variant && !cooler && house.vrf.has?.each[id];
+  if (machine) {
+    toast(machine);
+    return mark([id]);
+  }
   const thing = house.things.find((t) => t.id === id);
   if (thing) {
     toast(heavy(thing));
@@ -1440,7 +1456,10 @@ const LISTS = {
       el('span', { text: fill(words.area, { n: number(storey.area_m2) }) }),
     );
     const why = chosen && el('div', { text: chosen.explain });
-    return [why, sum, ...rooms.map(one), all && total(all), ...(variant ? [] : cold())];
+    const own = [sum, ...rooms.map(one), all && total(all), ...(variant ? [] : cold())];
+    const choice = variant ? [] : coolers();
+    // What waits for the user's choice goes first.
+    return house.vrf.ways && !house.vrf.has && !variant ? [...choice, ...own] : [why, ...own, ...choice];
   },
 
   findings() {
@@ -1576,6 +1595,63 @@ function cold() {
   const text = fill(kw, { n: number(cooling.kw) });
   const sum = el('div', { class: 'two' }, el('b', { text: whole }), el('b', { text }));
   return [sum, ...cooling.text.map((line_) => el('div', { text: line_ }))];
+}
+
+/** The ways to cool the house one may choose from, and the air conditioners it has. */
+function coolers() {
+  const { vrf: { ways, has }, cooling } = house;
+  const w = words.vrf;
+  const small = (text) => el('small', { text });
+  const saying = (look, text, name, values) =>
+    el('button', { class: look, text, disabled: said > 0, onclick: () => sayWord(name, values) });
+  const more = (text, all) =>
+    all.length > 0 &&
+    el('details', {}, el('summary', {}, el('span', { text })), all.map((line_) => el('small', { text: line_ })));
+  const way = (c) => {
+    const shown = cooler?.id === c.id;
+    const look = (place) => {
+      cooler = place > 0 ? { run: ways.run, id: c.id, place } : null;
+      lists();
+      picture();
+    };
+    const pressed = {
+      class: 'also',
+      'aria-pressed': String(shown),
+      text: w.show,
+      onclick: () => look(shown ? 0 : 1),
+    };
+    // Where the outdoor unit goes is seen on the plan, so it is chosen there too.
+    const spots = Array.from({ length: c.places }, (_, i) => i + 1).map((n) =>
+      el('button', { class: 'chip', 'aria-pressed': String(cooler?.place === n), text: String(n), onclick: () => look(n) }),
+    );
+    const place = (shown && cooler.place) || 1;
+    const taken = { ...c, run: ways.run, where: c.places > 1 ? fill(w.where, { n: place }) : '' };
+    const against = c.notes.filter((n) => n.warns);
+    const rest = c.notes.filter((n) => !n.warns).map((n) => n.text);
+    return el(
+      'div',
+      { class: 'cools' },
+      el('b', { text: c.title }),
+      c.lines.map(small),
+      against.map((n) => el('small', { class: 'warns', text: n.text })),
+      more(w.rooms, [...c.rooms, ...rest]),
+      shown && spots.length > 1 && el('div', { class: 'row spots' }, small(w.place), spots),
+      el('div', { class: 'row' }, saying('go', w.take, 'vrf_take', taken), el('button', pressed)),
+    );
+  };
+  const out = [];
+  if (has) {
+    const old = !has.fresh && el('small', { class: 'warns', text: w.old });
+    out.push(el('div', { class: 'cools' }, el('b', { text: w.has }), has.lines.map(small), old, more(w.rooms, has.rooms)));
+  }
+  if (ways) {
+    const head = el('div', { class: 'cools' }, el('b', { text: w.ways }), ways.by.map(small));
+    out.push(head, ...ways.candidates.map(way), more(w.refused, ways.refused));
+  } else if (cooling?.fresh) {
+    const ask_ = saying(has ? 'also' : 'go', has ? w.again : w.ask, 'vrf');
+    out.push(el('div', {}, !has && small(w.none), el('div', { class: 'row' }, ask_)));
+  }
+  return out;
 }
 
 /** The room that was touched, as it is in the house now; none when it is there no more. */

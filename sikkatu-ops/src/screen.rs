@@ -57,6 +57,14 @@ pub enum Shown<'a> {
         candidate: &'a str,
         level: &'a str,
     },
+    /// A storey of the house as it is with the air conditioners of a run of `vrf.select`, its
+    /// first outdoor unit in the place of this number, from 1 (PR 8.5).
+    Cooled {
+        run: &'a str,
+        candidate: &'a str,
+        place: usize,
+        level: &'a str,
+    },
     /// What the house stands on.
     Foundation,
     /// The plot with the house in it.
@@ -102,6 +110,17 @@ pub fn picture(root: &Path, shown: Shown) -> Result<Option<String>, CallError> {
             let all = file.as_ref().and_then(|f| f["candidates"].as_array());
             let one = all.and_then(|a| a.iter().find(|c| c["id"] == candidate));
             one.map_or(Ok(None), |c| draw::storey(c, level).map_err(internal))
+        }
+        Shown::Cooled {
+            run,
+            candidate,
+            place,
+            level,
+        } => {
+            let with = crate::vrf::as_if_applied(&model, root, run, candidate, place);
+            with.map_or(Ok(None), |m| {
+                draw::storey(&draw::house(&m), level).map_err(internal)
+            })
         }
     }
 }
@@ -193,6 +212,8 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
         "packs": crate::packs::packs(root, &model),
         // How much cooling the rooms need (PR 8.4).
         "cooling": worked.cooling.as_ref().map(|c| crate::cooling::shown_of(&model, c)),
+        // The ways to cool it there are to choose from, and the machines it has (PR 8.5).
+        "vrf": crate::vrf::house_of(root, &model),
         "files": files(root, &model, &worked)?,
         "changes": changes(root),
         // Whether a report on the soil is read and waits for what the user says to it.

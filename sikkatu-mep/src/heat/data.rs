@@ -175,6 +175,14 @@ pub struct People {
     pub night: [f64; 2],
 }
 
+impl People {
+    /// Whether they are asleep at `t` of the clock.
+    pub fn asleep(&self, t: f64) -> bool {
+        let [from, to] = self.night;
+        t >= from || t < to
+    }
+}
+
 /// The hours of a day something goes by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "snake_case")]

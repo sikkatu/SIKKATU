@@ -24,4 +24,4 @@ roof is cut into cells of a centimetre and gone through minute by minute, day af
 days repeat; SIKKATU solves the same day by its harmonics, without steps in time. The sun is that of
 pvlib 0.16.2, the light of the sky by its table of Perez, the shadows are cut out of the faces by
 shapely 2.2.0. The two were 0.16 per cent apart at the most, and no part of the heat by more than a
-watt.
+watt. What a room needs at night (`night_w`, PR 8.5) is 0.4 per cent apart at the most.

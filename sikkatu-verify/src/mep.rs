@@ -10,7 +10,8 @@
 //!   is told so when he asks for the scope `mep`.
 //! * `loads` (PR 8.4): how much cooling the rooms need is reckoned by the climate of the plot,
 //!   for the house as it is, and by what the user has said of it. The loads stand beside the
-//!   model (`mep.loads`): a house has the check from the first of them.
+//!   model (`mep.loads`): a house has the check from the first of them. By what loads its air
+//!   conditioners were chosen is in the model (PR 8.5).
 
 use std::collections::BTreeMap;
 
@@ -43,6 +44,9 @@ struct Texts {
     loads_guess: String,
     loads_stale: String,
     loads_taken: String,
+    /// The air conditioners were chosen by other loads, or by preliminary ones.
+    loads_other: String,
+    loads_early: String,
     /// What was taken as usual, by the names of `taken` in the file of the loads.
     taken: BTreeMap<String, String>,
 }
@@ -210,11 +214,14 @@ impl Check for LoadsCheck {
     }
 
     fn skip(&self, ctx: &CheckCtx) -> Option<&'static str> {
-        ctx.cooling.is_none().then_some(NO_COOLING)
+        let none = ctx.cooling.is_none() && ctx.model.mep.by_loads.is_none();
+        none.then_some(NO_COOLING)
     }
 
     fn run(&self, ctx: &CheckCtx) -> CheckReport {
         let issues = ctx.cooling.and_then(|l| preliminary(l, ctx.cooling_now));
+        // What the machines were chosen by is in the model: a release sees it without the loads.
+        let issues = issues.or_else(|| chosen_by(ctx));
         CheckReport {
             check: LOADS,
             scope: Scope::Mep,
@@ -223,6 +230,25 @@ impl Check for LoadsCheck {
             stats: BTreeMap::new(),
         }
     }
+}
+
+/// Whether the machines of the house were chosen by its loads as they are, and those were final.
+fn chosen_by(ctx: &CheckCtx) -> Option<Issue> {
+    let by = ctx.model.mep.by_loads.as_ref()?;
+    let other = ctx.cooling.is_some_and(|l| l.made_from != by.made_from);
+    let t = texts();
+    let detail = match (other, by.preliminary) {
+        (true, _) => &t.loads_other,
+        (false, true) => &t.loads_early,
+        (false, false) => return None,
+    };
+    let words = [("detail", detail.clone())];
+    let issue = Issue::new(Code::MepLoadsPreliminary, Vec::new(), &words);
+    Some(
+        issue
+            .with_data("chosen", json!(true))
+            .with_data("stale", json!(other)),
+    )
 }
 
 /// Why no machine is ordered by these loads yet: they are a guess, of another house, or by what

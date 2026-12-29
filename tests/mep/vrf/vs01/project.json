@@ -1,0 +1,722 @@
+{
+  "meta": {
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "title": "vs01",
+    "schema_version": "1.21.0",
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "engine_version": "0.0.0",
+    "norm_package": "sp-ru",
+    "next_id": {
+      "lvl": 2,
+      "mat": 2,
+      "opn": 13,
+      "otp": 3,
+      "spc": 8,
+      "wal": 11,
+      "wtp": 3
+    }
+  },
+  "site": {
+    "north_angle_deg": {
+      "value": 0,
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "the top of the sheet is north"
+      }
+    }
+  },
+  "geology": {
+    "boreholes": [],
+    "piles": [],
+    "shallow": [],
+    "recommendations": []
+  },
+  "hazards": {},
+  "brief": {
+    "program": [],
+    "features": [],
+    "assumptions": [],
+    "open_questions": []
+  },
+  "levels": [
+    {
+      "id": "lvl-1",
+      "name": "Storey 1",
+      "elevation_mm": 0,
+      "height_mm": 3600,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    }
+  ],
+  "grid": [],
+  "lib": {
+    "materials": [
+      {
+        "id": "mat-1",
+        "kind": "masonry",
+        "grade": "block",
+        "norm_class": "D1200",
+        "density_kg_m3": 1200,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "sections": [],
+    "wall_types": [
+      {
+        "id": "wtp-1",
+        "name": "Outside wall",
+        "thickness_mm": 200,
+        "material": "mat-1",
+        "infill_gap": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wtp-2",
+        "name": "Partition",
+        "thickness_mm": 100,
+        "material": "mat-1",
+        "infill_gap": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "opening_types": [
+      {
+        "id": "otp-1",
+        "name": "Window 1800",
+        "kind": "window",
+        "width_mm": 1800,
+        "height_mm": 1400,
+        "sill_mm": 900,
+        "material": "pvc",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "otp-2",
+        "name": "Door 900",
+        "kind": "door",
+        "width_mm": 900,
+        "height_mm": 2100,
+        "sill_mm": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ]
+  },
+  "arch": {
+    "spaces": [
+      {
+        "id": "spc-1",
+        "level": "lvl-1",
+        "kind": "living",
+        "name": "Room A",
+        "contour": [
+          [
+            0,
+            0
+          ],
+          [
+            8000,
+            0
+          ],
+          [
+            8000,
+            10000
+          ],
+          [
+            0,
+            10000
+          ]
+        ],
+        "net_area_m2": 76.93,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-2",
+        "level": "lvl-1",
+        "kind": "office",
+        "name": "Room B",
+        "contour": [
+          [
+            8000,
+            0
+          ],
+          [
+            13000,
+            0
+          ],
+          [
+            13000,
+            4000
+          ],
+          [
+            8000,
+            4000
+          ]
+        ],
+        "net_area_m2": 18.86,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-3",
+        "level": "lvl-1",
+        "kind": "office",
+        "name": "Room C",
+        "contour": [
+          [
+            13000,
+            0
+          ],
+          [
+            18000,
+            0
+          ],
+          [
+            18000,
+            4000
+          ],
+          [
+            13000,
+            4000
+          ]
+        ],
+        "net_area_m2": 18.86,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-4",
+        "level": "lvl-1",
+        "kind": "living",
+        "name": "Room D",
+        "contour": [
+          [
+            18000,
+            0
+          ],
+          [
+            26000,
+            0
+          ],
+          [
+            26000,
+            10000
+          ],
+          [
+            18000,
+            10000
+          ]
+        ],
+        "net_area_m2": 76.93,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-5",
+        "level": "lvl-1",
+        "kind": "office",
+        "name": "Room E",
+        "contour": [
+          [
+            13000,
+            6000
+          ],
+          [
+            18000,
+            6000
+          ],
+          [
+            18000,
+            10000
+          ],
+          [
+            13000,
+            10000
+          ]
+        ],
+        "net_area_m2": 18.86,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-6",
+        "level": "lvl-1",
+        "kind": "office",
+        "name": "Room F",
+        "contour": [
+          [
+            8000,
+            6000
+          ],
+          [
+            13000,
+            6000
+          ],
+          [
+            13000,
+            10000
+          ],
+          [
+            8000,
+            10000
+          ]
+        ],
+        "net_area_m2": 18.86,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-7",
+        "level": "lvl-1",
+        "kind": "corridor",
+        "name": "Corridor",
+        "contour": [
+          [
+            8000,
+            4000
+          ],
+          [
+            18000,
+            4000
+          ],
+          [
+            18000,
+            6000
+          ],
+          [
+            8000,
+            6000
+          ]
+        ],
+        "net_area_m2": 18.81,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "walls": [
+      {
+        "id": "wal-1",
+        "level": "lvl-1",
+        "a": [
+          0,
+          0
+        ],
+        "b": [
+          26000,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3600,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-2",
+        "level": "lvl-1",
+        "a": [
+          26000,
+          0
+        ],
+        "b": [
+          26000,
+          10000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3600,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-3",
+        "level": "lvl-1",
+        "a": [
+          26000,
+          10000
+        ],
+        "b": [
+          0,
+          10000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3600,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-4",
+        "level": "lvl-1",
+        "a": [
+          0,
+          10000
+        ],
+        "b": [
+          0,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3600,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-5",
+        "level": "lvl-1",
+        "a": [
+          8000,
+          0
+        ],
+        "b": [
+          8000,
+          10000
+        ],
+        "type": "wtp-2",
+        "height_mm": 3600,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-6",
+        "level": "lvl-1",
+        "a": [
+          18000,
+          0
+        ],
+        "b": [
+          18000,
+          10000
+        ],
+        "type": "wtp-2",
+        "height_mm": 3600,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-7",
+        "level": "lvl-1",
+        "a": [
+          8000,
+          4000
+        ],
+        "b": [
+          18000,
+          4000
+        ],
+        "type": "wtp-2",
+        "height_mm": 3600,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-8",
+        "level": "lvl-1",
+        "a": [
+          8000,
+          6000
+        ],
+        "b": [
+          18000,
+          6000
+        ],
+        "type": "wtp-2",
+        "height_mm": 3600,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-9",
+        "level": "lvl-1",
+        "a": [
+          13000,
+          0
+        ],
+        "b": [
+          13000,
+          4000
+        ],
+        "type": "wtp-2",
+        "height_mm": 3600,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-10",
+        "level": "lvl-1",
+        "a": [
+          13000,
+          6000
+        ],
+        "b": [
+          13000,
+          10000
+        ],
+        "type": "wtp-2",
+        "height_mm": 3600,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "openings": [
+      {
+        "id": "opn-1",
+        "host": "wal-4",
+        "kind": "window",
+        "offset_mm": 4100,
+        "width_mm": 1800,
+        "sill_mm": 900,
+        "head_mm": 2300,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-2",
+        "host": "wal-1",
+        "kind": "window",
+        "offset_mm": 9600,
+        "width_mm": 1800,
+        "sill_mm": 900,
+        "head_mm": 2300,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-3",
+        "host": "wal-1",
+        "kind": "window",
+        "offset_mm": 14600,
+        "width_mm": 1800,
+        "sill_mm": 900,
+        "head_mm": 2300,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-4",
+        "host": "wal-2",
+        "kind": "window",
+        "offset_mm": 4100,
+        "width_mm": 1800,
+        "sill_mm": 900,
+        "head_mm": 2300,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-5",
+        "host": "wal-3",
+        "kind": "window",
+        "offset_mm": 9600,
+        "width_mm": 1800,
+        "sill_mm": 900,
+        "head_mm": 2300,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-6",
+        "host": "wal-3",
+        "kind": "window",
+        "offset_mm": 14600,
+        "width_mm": 1800,
+        "sill_mm": 900,
+        "head_mm": 2300,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-7",
+        "host": "wal-5",
+        "kind": "door",
+        "offset_mm": 4550,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-8",
+        "host": "wal-6",
+        "kind": "door",
+        "offset_mm": 4550,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-9",
+        "host": "wal-7",
+        "kind": "door",
+        "offset_mm": 500,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-10",
+        "host": "wal-7",
+        "kind": "door",
+        "offset_mm": 8500,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-11",
+        "host": "wal-8",
+        "kind": "door",
+        "offset_mm": 500,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-12",
+        "host": "wal-8",
+        "kind": "door",
+        "offset_mm": 8500,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "stairs": [],
+    "roofs": []
+  },
+  "struct": {
+    "columns": [],
+    "beams": [],
+    "slabs": [],
+    "footings": [],
+    "piles": []
+  },
+  "loads": {
+    "cases": []
+  },
+  "design_settings": {}
+}

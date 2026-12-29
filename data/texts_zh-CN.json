@@ -474,6 +474,7 @@
         "客户的重物：重量按占地面积均匀计算，未检查支脚处的集中压力"
       ],
       "mep": [
+        "空调管道：管径、制冷剂充注量和冷凝水排放",
         "送风系统的风管和空气处理机组",
         "供暖",
         "电力、照明和弱电系统",
@@ -1231,11 +1232,12 @@
   },
   "mep_check": {"stale": "设计之后有变化的是：{list}", "inputs": {"inputs/local/climate.json": "地块的气候", "/site/north_angle_deg": "地块的正北方向"},
     "loads_guess": "是按面积估算的，没有按地块的气候计算", "loads_stale": "之后房屋、气候或输入数据有变化", "loads_taken": "按常见情况取的：{list}",
+    "loads_other": "空调是按另一组负荷选的：请重新选型", "loads_early": "空调是按初步负荷选的：请先确定负荷再重新选型", "vrf_ratio": "系统 {system}：室内机合计为室外机的 {pct}%，允许 {from}% 到 {to}%", "vrf_count": "系统 {system}：室内机 {n} 台，室外机最多接 {most} 台",
     "taken": {"indoor": "室内温度和湿度", "people": "居住人数", "walls": "墙体材料", "glass": "窗玻璃种类", "roof_insulation": "屋面保温层", "roof_tone": "屋顶颜色", "walls_tone": "外墙颜色"},
     "parts": {"arch": "房屋平面", "struct": "框架和基础", "lib": "材料、墙体和门窗类型", "packs": "厂家资料", "inputs": "输入数据"}},
   "mep": {
     "line": "{label}：{text}",
-    "labels": {"what": "这是什么", "net": "管网", "room": "房间", "under": "底面标高", "axis": "标高", "size": "尺寸", "length": "长度", "fall": "坡度", "joined": "已连接", "open": "未连接", "from": "起点", "to": "终点", "consists": "组成", "charge": "追加冷媒", "host": "位置", "middle": "中心", "serves": "穿过", "sleeve": "套管", "pack": "厂家资料", "locked": "已锁定", "made": "来源"},
+    "labels": {"what": "这是什么", "net": "管网", "room": "房间", "under": "底面标高", "axis": "标高", "size": "尺寸", "length": "长度", "fall": "坡度", "joined": "已连接", "open": "未连接", "from": "起点", "to": "终点", "consists": "组成", "charge": "追加冷媒", "host": "位置", "middle": "中心", "serves": "穿过", "sleeve": "套管", "pack": "厂家资料", "locked": "已锁定", "made": "来源", "form": "类型", "needed": "为什么选它", "index": "容量指数", "loads": "负荷"},
     "equipment": {"odu": "室外机", "idu": "室内机", "ms": "冷热切换盒", "hydro": "水力模块", "tank": "热水箱", "expansion": "膨胀罐", "pump": "水泵", "valve": "阀门", "manifold": "分水器", "air_inlet": "墙式进风口", "exhaust_fan": "排气扇", "hood": "抽油烟机"},
     "valve": {"isolating": "关断阀", "check": "止回阀", "pressure_relief": "安全阀", "pressure_reducing": "减压阀", "mixing": "混水阀", "air_release": "排气阀", "drain": "泄水阀"},
     "net": {"refrigerant": "冷媒", "condensate": "冷凝水排水", "cold_water": "冷水", "hot_water": "热水", "hot_recirc": "热水循环回水", "hydro_loop": "水力模块回路", "sewer": "排水", "exhaust_duct": "排风", "control": "控制线"},
@@ -1331,6 +1333,123 @@
     "climate": "气候数据来自 {station} 气象站，距地块 {km} 公里。",
     "climate_only": "气候数据来自 {station} 气象站。"
   },
+  "vrf": {
+    "forms": {
+      "wall": "壁挂机",
+      "duct": "风管机",
+      "cassette": "嵌入机",
+      "floor": "落地机",
+      "ceiling": "吊顶明装机"
+    },
+    "kinds": {
+      "duct_low": "薄型风管机",
+      "duct_medium": "风管机",
+      "cassette4_compact": "小型嵌入机",
+      "cassette4": "嵌入机",
+      "cassette2": "双向嵌入机",
+      "cassette1": "单向嵌入机",
+      "wall": "壁挂机",
+      "floor": "落地机",
+      "ceiling": "吊顶明装机"
+    },
+    "why": {
+      "no-papers": "{kind}：没有厂家文件",
+      "weak": "{kind}：制冷量不够",
+      "low": "{kind}：吊顶会降到 {would} 米，最低要 {least} 米",
+      "no-wall": "{kind}：没有空位"
+    },
+    "by": "按负荷选型：房屋需要 {kw} 千瓦冷量，室外 {out} °C，室内 {in} °C、湿度 {rh}%。",
+    "preliminary": "负荷是初步的：可以用来挑选，但还不能据此订货。",
+    "looks": {
+      "hidden": "机器藏在吊顶里，看不见",
+      "wall": "机器挂在墙上"
+    },
+    "splits": {
+      "one": "全屋一套系统",
+      "storeys": "每层一套系统",
+      "near": "两套系统，各管房屋的一部分",
+      "bedrooms": "卧室单独一套系统，其他房间另一套"
+    },
+    "title": "方案 {n}：{look}，{split}",
+    "outdoor": "{system}：室外机 {models}，能带走 {gives} 千瓦，需要 {need} 千瓦。室内机 {units} 台，配比 {ratio}%。",
+    "place": "室外机位置：{side}，离最近的窗 {m} 米，窗前 {db} dBA。",
+    "place_quiet": "室外机位置：{side}。",
+    "place_said": "室外机放在您指定的场地上。",
+    "other_places": "其他可放的位置：{list}。",
+    "other_place": "{n}：{side}，离窗 {m} 米",
+    "sides": {
+      "n": "北墙外",
+      "ne": "东北墙外",
+      "e": "东墙外",
+      "se": "东南墙外",
+      "s": "南墙外",
+      "sw": "西南墙外",
+      "w": "西墙外",
+      "nw": "西北墙外",
+      "": "外墙边"
+    },
+    "boxes": "MS切换装置：{list}。",
+    "box": "{model}，{room}，下方吊顶 {ceiling} 米",
+    "unit": "{name}：{form} {model}{n}，能带走 {gives} 千瓦，需要 {need} 千瓦{sound}{ceiling}",
+    "rooms": "各房间：{list}。",
+    "room": "{name}：{form}{n}，{gives} 千瓦",
+    "same_head": "所有方案都有：",
+    "refused_head": "行不通的：",
+    "times": " × {n}",
+    "sound": "，噪声 {low}–{high} dBA",
+    "strip": "，沿墙吊顶 {m} 米",
+    "ceiling": "，吊顶 {m} 米",
+    "notes": {
+      "noise_night": "{name}：最低风速 {db} dBA，睡眠标准是 {limit} dBA。",
+      "noise_day": "{name}：最低风速 {db} dBA，标准是 {limit} dBA。",
+      "oversized": "{name}：机器能带走房间所需的 {pct}%。它会更常停机，除湿也差一些，但没有更小的合适机型。",
+      "raised": "室外机要接至少 {least} 千瓦的室内机才能运行，而房间只需要 {index} 千瓦，所以有些机器选大了一档。",
+      "night": "夜间各卧室最多需要 {need} 千瓦，而这台室外机最低只能降到 {low} 千瓦。因此即使在最热的夜里它也会时开时停，运行时间约占 {run} %：卧室会忽凉忽热，而且变潮。",
+      "night_about": "夜间各卧室最多需要 {need} 千瓦，而这台室外机很可能降不到 {low} 千瓦以下：同类机组的认证数据就是如此。因此即使在最热的夜里它也会时开时停，运行时间约占 {run} %：卧室会忽凉忽热，而且变潮。",
+      "night_all": "夜间让其他房间也开着时，运行时间约占 {all} %。",
+      "night_all_on": "夜间让其他房间也开着时，它几乎不停机。",
+      "night_mild": "夜间这台室外机几乎不停机：各卧室最多需要 {need} 千瓦，它最低可降到 {low} 千瓦。最热的夜里运行时间约占 {run} %。",
+      "night_help": "要减少夜间启停：给卧室单独配一台更小的室外机，或在卧室装各自的分体空调。",
+      "other_form": "{name}：藏不进吊顶，改用别的机型。",
+      "other_form_low": "{name}：藏不进吊顶，吊顶会降到 {would} 米，最低要 {least} 米，改用别的机型。",
+      "wish_unmet": "{name}：您要的机型在这里装不下，改用别的。",
+      "wish_unmet_low": "{name}：您要的机型会让吊顶降到 {would} 米，最低要 {least} 米，改用别的。",
+      "yard_loud": "最近的窗前室外机噪声 {db} dBA，白天标准是 {limit} dBA。",
+      "yard_night": "最近的窗前室外机噪声 {db} dBA，夜间标准是 {limit} dBA：晚上请开静音模式。",
+      "tight": "厂家要求室外机周围留 {back} 米空地，房屋旁边没有这么多。",
+      "free_usual": "室外机周围需要留多少空地，在它的文件中没有读到：通常只画在图上。现在前面留了 {front} 米，后面留了 {back} 米：请与厂家文件中的图核对。",
+      "no_hidden": "已确认的文件中没有可以藏在吊顶上方的室内机。如果想要这种，需要风管机或嵌入式室内机的文件。",
+      "no_wall": "已确认的文件中没有装在墙上的室内机。如果想要这种，需要壁挂式室内机的文件。",
+      "no_ground": "房屋旁边没有放室外机的地方：请指出它放在哪里。",
+      "pad_small": "您指定的场地放不下室外机：需要 {w} × {d} 米。",
+      "gas": "{name}：如果全部制冷剂 {kg} 千克漏出，每立方米有 {kg_m3} 千克，限值 {limit}。需要门下留缝或装泄漏探测器。管道定好后会精确计算。",
+      "box_near": "MS切换装置到房间的管道不足 {m} 米，可能听到制冷剂的声音：那里的管道要包隔音层。",
+      "box_loud": "MS切换装置只能挂在“{name}”上方：它有嗡嗡声。",
+      "by_rooms": "每套系统的负荷按其各房间最不利时刻相加，留有余量。",
+      "no_design": "没有管道规则的文件：管长和制冷剂未核对。",
+      "much": "室外机比需要的大 {pct}%：厂家没有能接下全部房间的更小型号。"
+    },
+    "refused": {
+      "text": "行不通：{look}，{split}。{why}",
+      "small": "室内机合计 {index} 千瓦，最小的室外机至少要 {least} 千瓦。",
+      "capacity": "需要 {need_kw} 千瓦，最大的室外机只能带走 {best_kw} 千瓦。",
+      "idu-count": "室内机 {units} 台，室外机最多接 {most} 台。",
+      "combination": "室内机超过了最大的室外机能接的量。",
+      "beyond": "厂家的表格没有这么高的温度或这么长的管道。",
+      "no-units": "没有一台机器能装进任何房间。",
+      "ports": "没有 MS切换装置能接这些房间。",
+      "no-box": "这一层没有放 MS切换装置的地方。",
+      "farthest": "到最远的机器有 {value} 米管道，允许 {limit} 米。",
+      "ms-to-idu": "MS切换装置到房间有 {value} 米管道，允许 {limit} 米。",
+      "level-diff": "高差 {value} 米，允许 {limit} 米。"
+    },
+    "explain": {
+      "unit": "房间需要 {need} 千瓦冷量，其中 {need_dry} 千瓦用来降温。室内 {in} °C、湿球 {wet} °C 时，厂家表格给出 {gives} 和 {gives_dry} 千瓦",
+      "outdoor": "系统需要 {need} 千瓦。室外 {out} °C、配比 {ratio}% 时，厂家表格给出 {table} 千瓦，{equal} 米管道后剩 {keeps}%，即 {gives} 千瓦。室内机 {units} 台",
+      "index": "{index}，即厂家标的冷量，以百瓦计",
+      "preliminary": "按初步负荷：还不能订货"
+    }
+  },
   "vendor": {
     "on_page": "{text}（第{page}页）",
     "gone": "数据包文件不存在",
@@ -1390,6 +1509,7 @@
       "modules": "模块组合",
       "index": "能力指数",
       "cooling_kw": "制冷量",
+      "low_kw": "不停机的最小制冷量",
       "heating_kw": "制热量",
       "cooling_input_kw": "制冷输入功率",
       "heating_input_kw": "制热输入功率",
@@ -1580,7 +1700,7 @@
       "v": "V"
     },
     "suits": {
-      "midea-v6r": "可配套使用：美的V6R室外机（三管制）、MS切换装置、制热水的水力模块SMK-D140HHN1-3、第二代直流室内机（MI2）。"
+      "midea-v6r": "可配套使用：美的V6R室外机（三管制）、MS切换装置、制热水的水力模块SMK-D140HHN1-3、室内机：第二代直流机型（MI2）和V8系列。"
     },
     "subs": {
       "min": "最小",

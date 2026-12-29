@@ -19,6 +19,7 @@ use serde_json::{json, Value};
 use sikkatu_model::frame::{frame_rules, light_frame};
 use sikkatu_model::input::num;
 use sikkatu_model::lang::TextFile;
+use sikkatu_model::mep::{Equipment, EquipmentKind};
 use sikkatu_model::things::places;
 use sikkatu_model::units::poly;
 use sikkatu_model::{FootingKind, GridAxis, Project, Space, Xy};
@@ -32,7 +33,7 @@ const AIR: f64 = 150.0;
 
 /// The groups from the lowest up, each with its colour of lines, of what is filled, and the
 /// width of a line in mm. The letters go last, over everything.
-const GROUPS: [(&str, &str, &str, u32); 12] = [
+const GROUPS: [(&str, &str, &str, u32); 13] = [
     ("AXIS", "#9aa4b2", "none", 14),
     ("MARK", "#9aa4b2", "#ffffff", 14),
     ("ROOF", "#b0b8c4", "none", 16),
@@ -45,6 +46,7 @@ const GROUPS: [(&str, &str, &str, u32); 12] = [
     ("WINDOW", "#2f7fb8", "none", 20),
     ("DRAIN", "#d9730d", "#d9730d", 12),
     ("PILE", "#1d2329", "#ffffff", 24),
+    ("MACHINE", "#0f766e", "#ccebe6", 16),
 ];
 
 /// One figure: of which group and element it is, whether it is filled, and its path.
@@ -63,6 +65,17 @@ struct Svg {
     id: Option<String>,
     /// The box around everything drawn so far: `[x0, y0, x1, y1]` of the plan.
     around: Option<[f64; 4]>,
+    /// The boxes of the rooms, and of the machines over them that their names keep clear of.
+    rooms: Vec<[f64; 4]>,
+    machines: Vec<[f64; 4]>,
+}
+
+/// The box around `points`: `[x0, y0, x1, y1]`.
+fn box_of(points: impl IntoIterator<Item = [f64; 2]>) -> [f64; 4] {
+    let far = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    points.into_iter().fold(far, |[x0, y0, x1, y1], [x, y]| {
+        [x0.min(x), y0.min(y), x1.max(x), y1.max(y)]
+    })
 }
 
 /// A point of the plan on the screen, whole millimetres.
@@ -100,6 +113,31 @@ fn path(pts: impl IntoIterator<Item = [f64; 2]>, closed: bool) -> String {
 }
 
 impl Svg {
+    /// How high the name of a room stands when it is meant for `at`: the nearest height where no
+    /// machine is under it, if the room has one.
+    fn clear(&self, lines: &[String], [x, y]: [f64; 2], height: f64) -> f64 {
+        let most = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0);
+        let wide = 0.3 * height * most as f64;
+        let high = 0.625 * height * lines.len() as f64;
+        let room = |b: &&[f64; 4]| b[0] < x && x < b[2] && b[1] < y && y < b[3];
+        let Some(room) = self.rooms.iter().find(room) else {
+            return y;
+        };
+        let free = |y: &f64| {
+            let over = |b: &[f64; 4]| {
+                x - wide < b[2] && x + wide > b[0] && y - high < b[3] && y + high > b[1]
+            };
+            !self.machines.iter().any(over)
+        };
+        let inside = |y: &f64| y - high > room[1] + AIR && y + high < room[3] - AIR;
+        if free(&y) {
+            return y;
+        }
+        let steps = (1..=24).map(|i| i as f64 * AIR);
+        let near = steps.flat_map(|d| [y - d, y + d]);
+        near.filter(inside).find(free).unwrap_or(y)
+    }
+
     /// Makes room for `points`.
     fn reach(&mut self, points: &[[f64; 2]]) {
         for &[x, y] in points {
@@ -208,6 +246,7 @@ impl Pen for Svg {
     }
 
     fn label(&mut self, lines: &[String], [x, y]: [f64; 2], height: f64, layer: &str) {
+        let y = self.clear(lines, [x, y], height);
         let step = 1.25 * height;
         let up = (lines.len() as f64 - 1.0) / 2.0 * step - 0.35 * height;
         let x = x.round() as i64;
@@ -242,8 +281,50 @@ impl Pen for Svg {
     }
 }
 
-/// The house of `p` as a variant of a plan has it, for [`storey`], and the heavy things of the
-/// user where they stand.
+/// The air conditioners of a house (PR 8.5): what of the plan each of them takes, corner by
+/// corner, and the lines that tell them apart: which way the air of an indoor unit goes, the cross
+/// of a box over the ceiling. An outdoor unit is on the plan of the lowest storey.
+fn machines(p: &Project) -> Vec<Value> {
+    let one = |e: &Equipment| {
+        let [w, d, high] = e.size_mm?.map(|v| v.0 as f64);
+        let at = [e.pos_mm.0 .0 as f64, e.pos_mm.1 .0 as f64];
+        let turn = e.rot_deg.0.to_radians();
+        let (sin, cos) = (libm::sin(turn), libm::cos(turn));
+        let of = |x: f64, y: f64| {
+            let q = [at[0] + x * cos - y * sin, at[1] + x * sin + y * cos];
+            q.map(|v| (v * 10.0).round() / 10.0)
+        };
+        let (w, d) = (w / 2.0, d / 2.0);
+        let corners = [of(-w, -d), of(w, -d), of(w, d), of(-w, d)];
+        let lines = match e.kind {
+            // The front looks along −y before it is turned: the air goes there.
+            EquipmentKind::Idu => {
+                let far = -d - 450.0;
+                let head = far + 160.0;
+                vec![
+                    [of(0.0, -d), of(0.0, far)],
+                    [of(-130.0, head), of(0.0, far)],
+                    [of(130.0, head), of(0.0, far)],
+                ]
+            }
+            EquipmentKind::Ms => vec![[of(-w, -d), of(w, d)], [of(-w, d), of(w, -d)]],
+            EquipmentKind::Odu => vec![[of(-w, -d + 120.0), of(w, -d + 120.0)]],
+            _ => return None,
+        };
+        // The storey its middle is in; what stands on the ground is by the lowest one.
+        let middle = e.pos_mm.2 .0 + (high / 2.0) as i64;
+        let inside = p.levels.iter().rfind(|l| l.elevation_mm.0 <= middle);
+        let level = match e.kind {
+            EquipmentKind::Odu => p.levels.first(),
+            _ => inside.or(p.levels.first()),
+        };
+        Some(json!({"id": e.id, "level": level?.id, "corners": corners, "lines": lines}))
+    };
+    p.mep.equipment.iter().filter_map(one).collect()
+}
+
+/// The house of `p` as a variant of a plan has it, for [`storey`], the heavy things of the user
+/// where they stand, and its air conditioners.
 pub fn house(p: &Project) -> Value {
     let around = around(&p.arch.spaces, &p.grid);
     let things: Vec<Value> = places(p)
@@ -261,6 +342,7 @@ pub fn house(p: &Project) -> Value {
         "arch": p.arch,
         "footprint": around.map(|v| v.round() as i64),
         "things": things,
+        "machines": machines(p),
     })
 }
 
@@ -308,7 +390,31 @@ pub fn storey(house: &Value, level: &str) -> Result<Option<String>, String> {
     under.push_str("</g>");
     let frame = light_frame(&v.levels, &v.grid, &v.arch, &frame_rules());
     let word = |k: &str| words().get(k).cloned().unwrap_or_default();
-    let mut pen = Svg::default();
+    let point = |v: &Value| [0, 1].map(|i| v[i].as_f64().unwrap_or(0.0));
+    let points =
+        |v: &Value| -> Vec<[f64; 2]> { v.as_array().into_iter().flatten().map(point).collect() };
+    let machines = house["machines"].as_array().into_iter().flatten();
+    let machines: Vec<_> = machines
+        .filter(|m| m["level"] == level)
+        .map(|m| {
+            let lines = m["lines"].as_array().into_iter().flatten();
+            (
+                m["id"].as_str(),
+                points(&m["corners"]),
+                lines.map(points).collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+    let rooms = v.arch.spaces.iter().filter(|s| s.level == l.id);
+    let corners = |s: &Space| box_of(s.contour.iter().map(|q| [q.0 .0 as f64, q.1 .0 as f64]));
+    let mut pen = Svg {
+        rooms: rooms.map(corners).collect(),
+        machines: machines
+            .iter()
+            .map(|(_, body, lines)| box_of(body.iter().chain(lines.iter().flatten()).copied()))
+            .collect(),
+        ..Svg::default()
+    };
     let same = |p: [f64; 2]| p;
     let top = at + 1 == v.levels.len();
     draw_storey(&mut pen, &v, l, &same, &frame.columns, top, &word);
@@ -318,6 +424,13 @@ pub fn storey(house: &Value, level: &str) -> Result<Option<String>, String> {
         let (a, b) = ([at(0), at(1)], [at(2), at(3)]);
         pen.element(t["id"].as_str());
         pen.solid(&[a, [b[0], a[1]], b, [a[0], b[1]]], "THING");
+    }
+    for (id, body, lines) in &machines {
+        pen.element(*id);
+        pen.solid(body, "MACHINE");
+        for l in lines {
+            pen.polyline(l, false, "MACHINE");
+        }
     }
     Ok(Some(pen.page(&under)))
 }

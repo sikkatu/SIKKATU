@@ -474,6 +474,7 @@
         "las cosas pesadas del cliente: cada una carga de manera uniforme en todo su lugar, no se revisa la presión de sus patas en puntos"
       ],
       "mep": [
+        "los tubos del aire acondicionado: sus diámetros, el refrigerante y el desagüe",
         "los ductos de la ventilación de suministro y las unidades manejadoras de aire",
         "la calefacción",
         "la fuerza, el alumbrado y los sistemas de baja tensión",
@@ -1231,11 +1232,12 @@
   },
   "mep_check": {"stale": "después de diseñarlas cambió: {list}", "inputs": {"inputs/local/climate.json": "el clima del terreno", "/site/north_angle_deg": "dónde queda el norte del terreno"},
     "loads_guess": "se calcularon por superficie y no por el clima del terreno", "loads_stale": "después cambiaron la casa, el clima o los datos de entrada", "loads_taken": "se tomó lo habitual: {list}",
+    "loads_other": "el aire acondicionado se eligió con otras cargas: elígelo de nuevo", "loads_early": "el aire acondicionado se eligió con cargas preliminares: calcúlalas en definitiva y elige de nuevo", "vrf_ratio": "sistema {system}: los equipos interiores suman {pct} % del exterior, se permite de {from} a {to} %", "vrf_count": "sistema {system}: {n} equipos interiores, el exterior acepta {most} como máximo",
     "taken": {"indoor": "temperatura y humedad en los cuartos", "people": "cuántas personas viven ahí", "walls": "de qué son los muros", "glass": "el vidrio de las ventanas", "roof_insulation": "aislante del techo", "roof_tone": "color del techo", "walls_tone": "color de los muros"},
     "parts": {"arch": "la planta de la casa", "struct": "la estructura y la cimentación", "lib": "los materiales, los tipos de muros y ventanas", "packs": "los datos de los fabricantes", "inputs": "los datos de entrada"}},
   "mep": {
     "line": "{label}: {text}",
-    "labels": {"what": "Qué es", "net": "Red", "room": "Cuarto", "under": "Nivel inferior", "axis": "Nivel", "size": "Medida", "length": "Longitud", "fall": "Pendiente", "joined": "Conectado", "open": "Sin conectar", "from": "Inicio", "to": "Fin", "consists": "Consta de", "charge": "Refrigerante por agregar", "host": "Dónde", "middle": "Centro", "serves": "Para", "sleeve": "Camisa", "pack": "Datos del fabricante", "locked": "Bloqueado", "made": "De dónde viene"},
+    "labels": {"what": "Qué es", "net": "Red", "room": "Cuarto", "under": "Nivel inferior", "axis": "Nivel", "size": "Medida", "length": "Longitud", "fall": "Pendiente", "joined": "Conectado", "open": "Sin conectar", "from": "Inicio", "to": "Fin", "consists": "Consta de", "charge": "Refrigerante por agregar", "host": "Dónde", "middle": "Centro", "serves": "Para", "sleeve": "Camisa", "pack": "Datos del fabricante", "locked": "Bloqueado", "made": "De dónde viene", "form": "Tipo", "needed": "Por qué este", "index": "Índice de capacidad", "loads": "Cargas"},
     "equipment": {"odu": "unidad exterior", "idu": "unidad interior", "ms": "caja de conmutación MS", "hydro": "módulo hidrónico", "tank": "tanque de agua caliente", "expansion": "tanque de expansión", "pump": "bomba", "valve": "válvula", "manifold": "múltiple de distribución", "air_inlet": "entrada de aire en el muro", "exhaust_fan": "extractor de aire", "hood": "campana de cocina"},
     "valve": {"isolating": "llave de paso", "check": "válvula de retención", "pressure_relief": "válvula de seguridad", "pressure_reducing": "válvula reductora de presión", "mixing": "válvula mezcladora", "air_release": "purgador de aire", "drain": "llave de vaciado"},
     "net": {"refrigerant": "refrigerante", "condensate": "desagüe de condensados", "cold_water": "agua fría", "hot_water": "agua caliente", "hot_recirc": "retorno de agua caliente", "hydro_loop": "circuito del módulo hidrónico", "sewer": "drenaje", "exhaust_duct": "extracción de aire", "control": "línea de control"},
@@ -1331,6 +1333,123 @@
     "climate": "Clima según la estación meteorológica {station}, a {km} km del terreno.",
     "climate_only": "Clima según la estación meteorológica {station}."
   },
+  "vrf": {
+    "forms": {
+      "wall": "equipo de pared",
+      "duct": "equipo de ducto",
+      "cassette": "casete",
+      "floor": "equipo de piso",
+      "ceiling": "equipo colgado del techo"
+    },
+    "kinds": {
+      "duct_low": "equipo de ducto delgado",
+      "duct_medium": "equipo de ducto",
+      "cassette4_compact": "casete chico",
+      "cassette4": "casete",
+      "cassette2": "casete de dos vías",
+      "cassette1": "casete de una vía",
+      "wall": "equipo de pared",
+      "floor": "equipo de piso",
+      "ceiling": "equipo colgado del techo"
+    },
+    "why": {
+      "no-papers": "{kind}: no hay documento del fabricante",
+      "weak": "{kind}: no tiene la potencia necesaria",
+      "low": "{kind}: el plafón bajaría a {would} m, lo mínimo es {least} m",
+      "no-wall": "{kind}: no hay lugar libre"
+    },
+    "by": "Elegido según las cargas: la casa necesita {kw} kW de frío, {out} °C afuera, {in} °C y {rh} % de humedad en los cuartos.",
+    "preliminary": "Las cargas son preliminares: sirven para elegir, todavía no para comprar.",
+    "looks": {
+      "hidden": "equipos que no se ven, sobre el plafón",
+      "wall": "equipos en las paredes"
+    },
+    "splits": {
+      "one": "un sistema para toda la casa",
+      "storeys": "un sistema en cada piso",
+      "near": "dos sistemas, cada uno para su parte de la casa",
+      "bedrooms": "las recámaras con su propio sistema y los demás cuartos con otro"
+    },
+    "title": "Opción {n}: {look}, {split}",
+    "outdoor": "{system}: afuera {models}, quita {gives} kW, se necesitan {need} kW. Equipos interiores {units}, relación de carga {ratio} %.",
+    "place": "Lugar del equipo exterior: {side}, a {m} m de la ventana más cercana, {db} dBA en esa ventana.",
+    "place_quiet": "Lugar del equipo exterior: {side}.",
+    "place_said": "El equipo exterior está en el terreno que usted indicó.",
+    "other_places": "Otros lugares para él: {list}.",
+    "other_place": "{n}: {side}, a {m} m de una ventana",
+    "sides": {
+      "n": "junto al muro norte",
+      "ne": "junto al muro noreste",
+      "e": "junto al muro este",
+      "se": "junto al muro sureste",
+      "s": "junto al muro sur",
+      "sw": "junto al muro suroeste",
+      "w": "junto al muro oeste",
+      "nw": "junto al muro noroeste",
+      "": "junto a un muro exterior"
+    },
+    "boxes": "Cajas MS: {list}.",
+    "box": "{model}, {room}, plafón debajo a {ceiling} m",
+    "unit": "{name}: {form} {model}{n}, quita {gives} kW, se necesitan {need} kW{sound}{ceiling}",
+    "rooms": "En los cuartos: {list}.",
+    "room": "{name}: {form}{n}, {gives} kW",
+    "same_head": "En todas las opciones:",
+    "refused_head": "Lo que no salió:",
+    "times": " × {n}",
+    "sound": ", ruido {low}–{high} dBA",
+    "strip": ", plafón a lo largo del muro a {m} m",
+    "ceiling": ", plafón a {m} m",
+    "notes": {
+      "noise_night": "{name}: {db} dBA en la velocidad más silenciosa, la norma para dormir es {limit} dBA.",
+      "noise_day": "{name}: {db} dBA en la velocidad más silenciosa, la norma es {limit} dBA.",
+      "oversized": "{name}: el equipo quita {pct} % de lo que necesita el cuarto. Se apaga más seguido y seca menos el aire, pero no hay uno más chico que sirva.",
+      "raised": "El equipo exterior funciona con equipos interiores de {least} kW o más, y a los cuartos les bastan {index} kW. Por eso algunos equipos se tomaron más fuertes.",
+      "night": "De noche las recámaras necesitan cuando mucho {need} kW, y este equipo exterior no puede trabajar por debajo de {low} kW. Por eso, aun en la noche más calurosa arranca y para, y trabaja cerca del {run} % del tiempo: las recámaras quedan a ratos más frescas, a ratos más calientes y húmedas.",
+      "night_about": "De noche las recámaras necesitan cuando mucho {need} kW, y este equipo exterior difícilmente puede trabajar por debajo de {low} kW: otros parecidos no pueden, según sus certificados. Por eso, aun en la noche más calurosa arranca y para, y trabaja cerca del {run} % del tiempo: las recámaras quedan a ratos más frescas, a ratos más calientes y húmedas.",
+      "night_all": " Si de noche se dejan encendidos los demás cuartos, trabaja cerca del {all} % del tiempo.",
+      "night_all_on": " Si de noche se dejan encendidos los demás cuartos, casi no para.",
+      "night_mild": "De noche este equipo exterior casi no para: las recámaras necesitan hasta {need} kW y puede bajar hasta {low} kW. En la noche más calurosa trabaja cerca del {run} % del tiempo.",
+      "night_help": "Contra los paros de noche ayuda un equipo exterior más chico, propio de las recámaras, o un minisplit en cada una.",
+      "other_form": "{name}: no se pudo ocultar el equipo, se tomó otro.",
+      "other_form_low": "{name}: no se pudo ocultar el equipo: el plafón bajaría a {would} m, lo mínimo es {least} m. Se tomó otro.",
+      "wish_unmet": "{name}: el equipo que pidió no cabe aquí. Se tomó otro.",
+      "wish_unmet_low": "{name}: el equipo que pidió bajaría el plafón a {would} m, lo mínimo es {least} m. Se tomó otro.",
+      "yard_loud": "En la ventana más cercana el equipo exterior se oye a {db} dBA, la norma de día es {limit} dBA.",
+      "yard_night": "En la ventana más cercana el equipo exterior se oye a {db} dBA, la norma de noche es {limit} dBA: de noche use el modo silencioso.",
+      "tight": "El fabricante pide {back} m libres alrededor del equipo exterior, junto a la casa no hay tanto.",
+      "free_usual": "En los documentos del equipo exterior no se pudo leer cuánto espacio libre necesita: por lo general solo está dibujado. Se dejaron {front} m al frente y {back} m atrás: compárelo con el dibujo en el documento del fabricante.",
+      "no_hidden": "En los documentos confirmados no hay equipos que se escondan sobre el plafón. Si los quiere, hacen falta los documentos de equipos de ducto o de cassette.",
+      "no_wall": "En los documentos confirmados no hay equipos de pared. Si los quiere, hacen falta los documentos de equipos de pared.",
+      "no_ground": "Junto a la casa no hay lugar para el equipo exterior: indique dónde va.",
+      "pad_small": "El equipo exterior no cabe en el terreno que usted indicó: necesita {w} × {d} m.",
+      "gas": "{name}: si sale todo el refrigerante, {kg} kg, habría {kg_m3} kg por metro cúbico, el límite es {limit}. Se necesita un hueco bajo la puerta o un detector de fugas. Se calcula con exactitud cuando se tiendan los tubos.",
+      "box_near": "De la caja MS a los cuartos hay menos de {m} m de tubo y el refrigerante se puede oír: ahí el tubo va con aislante acústico.",
+      "box_loud": "La caja MS tuvo que ir sobre el cuarto «{name}»: zumba.",
+      "by_rooms": "La carga de cada sistema se tomó con margen: la suma de las peores horas de sus cuartos.",
+      "no_design": "No hay documento con las reglas de los tubos: no se revisaron sus largos ni el refrigerante.",
+      "much": "El equipo exterior es {pct} % más fuerte de lo necesario: el fabricante no tiene uno más chico que acepte todos los cuartos."
+    },
+    "refused": {
+      "text": "No salió: {look}, {split}. {why}",
+      "small": "Los equipos interiores suman {index} kW, el equipo exterior más chico necesita {least} kW o más.",
+      "capacity": "Se necesitan {need_kw} kW, el equipo exterior más fuerte quita {best_kw} kW.",
+      "idu-count": "Hay {units} equipos interiores, uno exterior acepta {most} como máximo.",
+      "combination": "Hay más equipos interiores de los que acepta el equipo exterior más grande.",
+      "beyond": "Las tablas del fabricante no llegan a tanto calor o a tubos tan largos.",
+      "no-units": "Ningún equipo cabe en ningún cuarto.",
+      "ports": "Ninguna caja MS acepta esos cuartos.",
+      "no-box": "En el piso no hay lugar para una caja MS.",
+      "farthest": "Hay {value} m de tubo hasta el equipo más lejano, se permiten {limit} m.",
+      "ms-to-idu": "Hay {value} m de tubo de la caja MS a un cuarto, se permiten {limit} m.",
+      "level-diff": "La diferencia de alturas es de {value} m, se permiten {limit} m."
+    },
+    "explain": {
+      "unit": "el cuarto necesita {need} kW de frío, {need_dry} kW de ellos para enfriar el aire. Con {in} °C en el cuarto y {wet} °C de bulbo húmedo la tabla del fabricante da {gives} y {gives_dry} kW",
+      "outdoor": "el sistema necesita {need} kW. Con {out} °C afuera y una relación de carga de {ratio} % la tabla del fabricante da {table} kW, {equal} m de tubos dejan {keeps} %, o sea {gives} kW. Equipos interiores: {units}",
+      "index": "{index}, tantos cientos de vatios de frío según el fabricante",
+      "preliminary": "con cargas preliminares: todavía no se debe comprar"
+    }
+  },
   "vendor": {
     "on_page": "{text} (pág. {page})",
     "gone": "falta el archivo del paquete",
@@ -1390,6 +1509,7 @@
       "modules": "Módulos",
       "index": "Índice de capacidad",
       "cooling_kw": "Capacidad de enfriamiento",
+      "low_kw": "Lo menos que da sin parar",
       "heating_kw": "Capacidad de calefacción",
       "cooling_input_kw": "Consumo al enfriar",
       "heating_input_kw": "Consumo al calentar",
@@ -1580,7 +1700,7 @@
       "v": "V"
     },
     "suits": {
-      "midea-v6r": "Funcionan juntos: unidades exteriores Midea V6R (tres tubos), cajas MS, el módulo hidráulico SMK-D140HHN1-3 para agua caliente y unidades interiores DC de segunda generación (MI2)."
+      "midea-v6r": "Funcionan juntos: unidades exteriores Midea V6R (tres tubos), cajas MS, el módulo hidráulico SMK-D140HHN1-3 para agua caliente y unidades interiores DC de segunda generación (MI2) o de la serie V8."
     },
     "subs": {
       "min": "desde",

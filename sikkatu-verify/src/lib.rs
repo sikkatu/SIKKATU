@@ -45,6 +45,7 @@ pub mod structure;
 pub mod suite;
 pub mod sun;
 mod terrace;
+pub mod vrf;
 pub mod walk;
 pub mod whole;
 
@@ -81,3 +82,4 @@ pub use suite::{
     not_verified, rules_of, skipped_lines, verify, verify_in, verify_text, Input, Score, Skipped,
     Suite, SuiteRun, VerifyReport, BLOCKED_BY_SCHEMA,
 };
+pub use vrf::{VrfCheck, VRF};

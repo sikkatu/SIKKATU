@@ -21,7 +21,7 @@ use crate::units::{Deg, Mm, Real, Xy, Xyz};
 use crate::walls::{WallLayer, WallsSaid};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.20.0";
+pub const SCHEMA_VERSION: &str = "1.21.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";

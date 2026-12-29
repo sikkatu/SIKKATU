@@ -57,6 +57,7 @@ pub mod tools;
 pub mod trace;
 pub mod util;
 pub mod vendor;
+pub mod vrf;
 pub mod walls;
 
 pub use call::{

@@ -309,6 +309,11 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
     if let Some(c) = &worked.cooling {
         out["cooling"] = json!({"run": c.run, "mode": c.loads.mode, "fresh": c.fresh()});
     }
+    // The air conditioners there are to choose from for the house as it stands (PR 8.5).
+    if let Some(c) = crate::vrf::choice_of(ctx.root, model) {
+        let ids: Vec<&String> = c.choice.candidates.iter().map(|c| &c.id).collect();
+        out["vrf"] = json!({"run": c.run, "candidates": ids});
+    }
     // The sizes and the concrete of the frame a person has fixed (PR 5.3).
     let set = &model.design_settings;
     if !set.sizes.is_empty() || set.concrete.is_some() {

@@ -474,6 +474,7 @@
         "the heavy things of the client: each weighs evenly on the whole of its place, the pressure of its legs at points is not checked"
       ],
       "mep": [
+        "the pipes of the air conditioners: their sizes, the refrigerant and the drain of the water",
         "the ducts of supply ventilation and air handling units",
         "heating",
         "power, lighting and low-voltage systems",
@@ -1231,11 +1232,12 @@
   },
   "mep_check": {"stale": "since they were designed these have changed: {list}", "inputs": {"inputs/local/climate.json": "the climate of the plot", "/site/north_angle_deg": "where the north of the plot is"},
     "loads_guess": "they are by floor area and not by the climate of the plot", "loads_stale": "the house, the climate or the inputs have changed since", "loads_taken": "taken as usual: {list}",
+    "loads_other": "the air conditioners were chosen by other loads: choose them again", "loads_early": "the air conditioners were chosen by preliminary loads: reckon them for good and choose again", "vrf_ratio": "system {system}: the indoor units come to {pct} % of the outdoor one, {from} to {to} % are allowed", "vrf_count": "system {system}: {n} indoor units, the outdoor one takes {most} at most",
     "taken": {"indoor": "temperature and humidity in the rooms", "people": "how many people live there", "walls": "what the walls are of", "glass": "the glass of the windows", "roof_insulation": "insulation of the roof", "roof_tone": "colour of the roof", "walls_tone": "colour of the walls"},
     "parts": {"arch": "the plan of the house", "struct": "the frame and the foundation", "lib": "the materials, the types of walls and windows", "packs": "the data of the makers", "inputs": "what they are designed by"}},
   "mep": {
     "line": "{label}: {text}",
-    "labels": {"what": "What it is", "net": "Net", "room": "Room", "under": "Underside at", "axis": "Level", "size": "Size", "length": "Length", "fall": "Fall", "joined": "Joined", "open": "Joined to nothing", "from": "From", "to": "To", "consists": "Made of", "charge": "Refrigerant to add", "host": "Where", "middle": "Its middle", "serves": "For", "sleeve": "Sleeve", "pack": "Data of the maker", "locked": "Locked", "made": "Made by"},
+    "labels": {"what": "What it is", "net": "Net", "room": "Room", "under": "Underside at", "axis": "Level", "size": "Size", "length": "Length", "fall": "Fall", "joined": "Joined", "open": "Joined to nothing", "from": "From", "to": "To", "consists": "Made of", "charge": "Refrigerant to add", "host": "Where", "middle": "Its middle", "serves": "For", "sleeve": "Sleeve", "pack": "Data of the maker", "locked": "Locked", "made": "Made by", "form": "Kind", "needed": "Why this one", "index": "Capacity index", "loads": "Loads"},
     "equipment": {"odu": "outdoor unit", "idu": "indoor unit", "ms": "MS switching box", "hydro": "hydro module", "tank": "hot water tank", "expansion": "expansion vessel", "pump": "pump", "valve": "valve", "manifold": "manifold", "air_inlet": "air inlet in the wall", "exhaust_fan": "extract fan", "hood": "cooker hood"},
     "valve": {"isolating": "shut-off valve", "check": "check valve", "pressure_relief": "safety valve", "pressure_reducing": "pressure reducing valve", "mixing": "mixing valve", "air_release": "air vent", "drain": "drain valve"},
     "net": {"refrigerant": "refrigerant", "condensate": "condensate drain", "cold_water": "cold water", "hot_water": "hot water", "hot_recirc": "hot water return", "hydro_loop": "loop of the hydro module", "sewer": "sewer", "exhaust_duct": "extract air", "control": "control line"},
@@ -1331,6 +1333,123 @@
     "climate": "Climate by the weather station {station}, {km} km from the plot.",
     "climate_only": "Climate by the weather station {station}."
   },
+  "vrf": {
+    "forms": {
+      "wall": "wall unit",
+      "duct": "ducted unit",
+      "cassette": "cassette",
+      "floor": "floor unit",
+      "ceiling": "ceiling-hung unit"
+    },
+    "kinds": {
+      "duct_low": "slim ducted unit",
+      "duct_medium": "ducted unit",
+      "cassette4_compact": "small cassette",
+      "cassette4": "cassette",
+      "cassette2": "two-way cassette",
+      "cassette1": "one-way cassette",
+      "wall": "wall unit",
+      "floor": "floor unit",
+      "ceiling": "ceiling-hung unit"
+    },
+    "why": {
+      "no-papers": "{kind}: no document of a maker",
+      "weak": "{kind}: not strong enough",
+      "low": "{kind}: the ceiling would come down to {would} m, the least is {least} m",
+      "no-wall": "{kind}: no free place"
+    },
+    "by": "Chosen by the loads: the house needs {kw} kW of cooling, {out} °C outside, {in} °C and {rh} % humidity in the rooms.",
+    "preliminary": "The loads are preliminary: good to choose by, too early to order by.",
+    "looks": {
+      "hidden": "units out of sight, over the ceiling",
+      "wall": "units on the walls"
+    },
+    "splits": {
+      "one": "one system for the whole house",
+      "storeys": "a system for every storey",
+      "near": "two systems, each for its part of the house",
+      "bedrooms": "the bedrooms on a system of their own, the other rooms on another"
+    },
+    "title": "Option {n}: {look}, {split}",
+    "outdoor": "{system}: outside {models}, takes out {gives} kW, needed {need} kW. Indoor units {units}, load ratio {ratio} %.",
+    "place": "Place of the outdoor unit: {side}, {m} m from the nearest window, {db} dBA at that window.",
+    "place_quiet": "Place of the outdoor unit: {side}.",
+    "place_said": "The outdoor unit stands on the ground you have named.",
+    "other_places": "Other places for it: {list}.",
+    "other_place": "{n}: {side}, {m} m from a window",
+    "sides": {
+      "n": "by the north wall",
+      "ne": "by the north-east wall",
+      "e": "by the east wall",
+      "se": "by the south-east wall",
+      "s": "by the south wall",
+      "sw": "by the south-west wall",
+      "w": "by the west wall",
+      "nw": "by the north-west wall",
+      "": "by an outer wall"
+    },
+    "boxes": "MS boxes: {list}.",
+    "box": "{model}, {room}, ceiling under it at {ceiling} m",
+    "unit": "{name}: {form} {model}{n}, takes out {gives} kW, needed {need} kW{sound}{ceiling}",
+    "rooms": "In the rooms: {list}.",
+    "room": "{name}: {form}{n}, {gives} kW",
+    "same_head": "In every option:",
+    "refused_head": "What did not work out:",
+    "times": " × {n}",
+    "sound": ", {low}–{high} dBA",
+    "strip": ", ceiling along the wall at {m} m",
+    "ceiling": ", ceiling at {m} m",
+    "notes": {
+      "noise_night": "{name}: {db} dBA at the quietest speed, the norm for sleep is {limit} dBA.",
+      "noise_day": "{name}: {db} dBA at the quietest speed, the norm is {limit} dBA.",
+      "oversized": "{name}: the unit takes out {pct} % of what the room needs. It stops more often and dries the air less, but there is no weaker one that fits.",
+      "raised": "The outdoor unit runs with indoor units of {least} kW or more on it, while {index} kW are enough for the rooms. So some units are taken stronger.",
+      "night": "At night the bedrooms need no more than {need} kW, and this outdoor unit cannot work weaker than at {low} kW. So even on the hottest night it runs and stops by turns, at work about {run} % of the time: the bedrooms get now cooler, now warmer and damper.",
+      "night_about": "At night the bedrooms need no more than {need} kW, and this outdoor unit can hardly work weaker than at {low} kW: others like it cannot, by their certificates. So even on the hottest night it runs and stops by turns, at work about {run} % of the time: the bedrooms get now cooler, now warmer and damper.",
+      "night_all": " With the other rooms left on at night it is at work about {all} % of the time.",
+      "night_all_on": " With the other rooms left on at night it hardly stops.",
+      "night_mild": "At night this outdoor unit hardly stops: the bedrooms need up to {need} kW, and it can work as weakly as {low} kW. On the hottest night it is at work about {run} % of the time.",
+      "night_help": "What helps against the stops at night: a smaller outdoor unit of their own for the bedrooms, or split systems of their own in them.",
+      "other_form": "{name}: the unit could not be hidden, another one is taken.",
+      "other_form_low": "{name}: the unit could not be hidden: the ceiling would come down to {would} m, the least is {least} m. Another one is taken.",
+      "wish_unmet": "{name}: the unit you asked for does not fit here. Another one is taken.",
+      "wish_unmet_low": "{name}: the unit you asked for would bring the ceiling down to {would} m, the least is {least} m. Another one is taken.",
+      "yard_loud": "At the nearest window the outdoor unit is heard at {db} dBA, the norm by day is {limit} dBA.",
+      "yard_night": "At the nearest window the outdoor unit is heard at {db} dBA, the norm by night is {limit} dBA: switch it to the quiet mode for the night.",
+      "tight": "The maker asks for {back} m of free ground round the outdoor unit, there is not so much by the house.",
+      "free_usual": "How much free ground the outdoor unit needs could not be read in its papers: it is usually only drawn there. {front} m were left before it and {back} m behind it: compare that with the drawing in the maker's document.",
+      "no_hidden": "The confirmed papers have no units that hide over the ceiling. If you want such ones, the documents of duct or cassette units are needed.",
+      "no_wall": "The confirmed papers have no units for a wall. If you want such ones, the documents of wall units are needed.",
+      "no_ground": "There is no place by the house for the outdoor unit: show where it is to stand.",
+      "pad_small": "The outdoor unit does not fit on the ground you have named: it needs {w} × {d} m.",
+      "gas": "{name}: if all the refrigerant, {kg} kg, came out, there would be {kg_m3} kg in a cubic metre, the limit is {limit}. A gap under the door or a leak detector is needed. It is reckoned exactly when the pipes are laid.",
+      "box_near": "There is less than {m} m of pipe from the MS box to the rooms, the refrigerant in it may be heard: the pipe is laid in sound insulation there.",
+      "box_loud": "The MS box had to be hung over the room “{name}”: it hums.",
+      "by_rooms": "The load of each system is taken with a margin: the worst hours of its rooms added up.",
+      "no_design": "There is no document with the rules of the pipes: their lengths and the refrigerant are not checked.",
+      "much": "The outdoor unit is {pct} % stronger than needed: the maker has no smaller one that takes all the rooms."
+    },
+    "refused": {
+      "text": "Did not work out: {look}, {split}. {why}",
+      "small": "The indoor units come to {index} kW, the smallest outdoor unit needs {least} kW or more.",
+      "capacity": "{need_kw} kW are needed, the strongest outdoor unit takes out {best_kw} kW.",
+      "idu-count": "There are {units} indoor units, an outdoor one takes {most} at most.",
+      "combination": "There are more indoor units than the largest outdoor one takes.",
+      "beyond": "The tables of the maker do not go to such heat or such long pipes.",
+      "no-units": "No unit fits into any room.",
+      "ports": "No MS box takes such rooms.",
+      "no-box": "There is no place for an MS box on the storey.",
+      "farthest": "It is {value} m of pipe to the farthest unit, {limit} m are allowed.",
+      "ms-to-idu": "It is {value} m of pipe from the MS box to a room, {limit} m are allowed.",
+      "level-diff": "The difference of heights is {value} m, {limit} m are allowed."
+    },
+    "explain": {
+      "unit": "the room needs {need} kW of cooling, {need_dry} kW of them to cool the air. At {in} °C in the room and {wet} °C by a wet bulb the table of the maker gives {gives} and {gives_dry} kW",
+      "outdoor": "the system needs {need} kW. At {out} °C outside and a load ratio of {ratio} % the table of the maker gives {table} kW, {equal} m of pipes leave {keeps} %, that is {gives} kW. Indoor units: {units}",
+      "index": "{index}, as many hundreds of watts of cooling by the maker",
+      "preliminary": "by preliminary loads: too early to order"
+    }
+  },
   "vendor": {
     "on_page": "{text} (p. {page})",
     "gone": "the file of the pack is gone",
@@ -1390,6 +1509,7 @@
       "modules": "Modules",
       "index": "Capacity index",
       "cooling_kw": "Cooling capacity",
+      "low_kw": "Least it gives without stopping",
       "heating_kw": "Heating capacity",
       "cooling_input_kw": "Power input when cooling",
       "heating_input_kw": "Power input when heating",
@@ -1580,7 +1700,7 @@
       "v": "V"
     },
     "suits": {
-      "midea-v6r": "These work together: Midea V6R outdoor units (three pipes), MS boxes, the SMK-D140HHN1-3 hydro module for hot water and second-generation DC indoor units (MI2)."
+      "midea-v6r": "These work together: Midea V6R outdoor units (three pipes), MS boxes, the SMK-D140HHN1-3 hydro module for hot water and indoor units of the second DC generation (MI2) or of the V8 series."
     },
     "subs": {
       "min": "from",

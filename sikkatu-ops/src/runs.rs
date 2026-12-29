@@ -173,6 +173,8 @@ fn runs_list(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError
             ("roof", f.fresh)
         } else if let Some(c) = crate::cooling::loads_in(ctx.root, &run, model) {
             ("cooling", c.fresh())
+        } else if let Some(c) = crate::vrf::choice_in(ctx.root, &run, model) {
+            ("vrf", c.fresh)
         } else if let Some(file) = candidates(ctx.root, &run) {
             ("plan", now.fits(&file))
         } else {
@@ -201,6 +203,7 @@ pub enum RunPart {
     Iterations,
     Roof,
     Cooling,
+    Vrf,
     Candidates,
 }
 
@@ -493,6 +496,19 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
         let found = found.ok_or_else(|| op_failed(op, "runs-no-roof", &[]))?;
         return rafters_of(&found, &a.ids).map_err(internal);
     }
+    let of_vrf = |r: &String| crate::vrf::choice_in(ctx.root, r, model).is_some();
+    if a.part == RunPart::Vrf || a.run.as_ref().is_some_and(of_vrf) {
+        let found = match &a.run {
+            Some(run) => crate::vrf::choice_in(ctx.root, run, model),
+            None => crate::vrf::choice_of(ctx.root, model),
+        };
+        let found = found.ok_or_else(|| op_failed(op, "runs-no-vrf", &[]))?;
+        let mut out = crate::vrf::in_words(model, &found.choice).map_err(internal)?;
+        out["run"] = json!(found.run);
+        out["fresh"] = json!(found.fresh);
+        out["candidates"] = rows(out["candidates"].take(), &a.ids).into();
+        return Ok(out);
+    }
     let of_cooling = |r: &String| r.starts_with(LOADS_PREFIX);
     if a.part == RunPart::Cooling || a.run.as_ref().is_some_and(of_cooling) {
         let found = match &a.run {
@@ -548,6 +564,7 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
         | RunPart::Iterations
         | RunPart::Roof
         | RunPart::Cooling
+        | RunPart::Vrf
         | RunPart::Candidates => (
             "summary",
             serde_json::to_value(&r.summary).map_err(internal)?,

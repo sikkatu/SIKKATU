@@ -1,0 +1,171 @@
+{
+  "packs": [
+    "midea-v6r-vrf-outdoor",
+    "midea-v6r-vrf-ms",
+    "midea-v6r-vrf-design",
+    "midea-mi2-t2-vrf-indoor"
+  ],
+  "pipes": [
+    60,
+    40
+  ],
+  "loads": {
+    "made_from": "0000000000000000000000000000000000000000000000000000000000000000",
+    "mode": "detailed",
+    "t_c": 25,
+    "rh_pct": 50.7,
+    "people": 4,
+    "climate": {
+      "station": "Made up",
+      "wmo": "000000",
+      "doc": "made up for the tests",
+      "edition": "1",
+      "clause": "1",
+      "percent": 2,
+      "outside_c": 33
+    },
+    "house": {
+      "sensible_w": 20400,
+      "latent_w": 13600,
+      "total_w": 34000,
+      "when": {
+        "month": 4,
+        "hour": 16
+      }
+    },
+    "rooms": [
+      {
+        "id": "spc-1",
+        "name": "Room A",
+        "kind": "living",
+        "m2": 76.93,
+        "t_c": 25,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 5781,
+          "latent_w": 3850,
+          "total_w": 9631,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 5665,
+          "latent_w": 3773
+        }
+      },
+      {
+        "id": "spc-2",
+        "name": "Room B",
+        "kind": "office",
+        "m2": 18.86,
+        "t_c": 25,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2781,
+          "latent_w": 1850,
+          "total_w": 4631,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2725,
+          "latent_w": 1813
+        }
+      },
+      {
+        "id": "spc-3",
+        "name": "Room C",
+        "kind": "office",
+        "m2": 18.86,
+        "t_c": 25,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2781,
+          "latent_w": 1850,
+          "total_w": 4631,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2725,
+          "latent_w": 1813
+        }
+      },
+      {
+        "id": "spc-4",
+        "name": "Room D",
+        "kind": "living",
+        "m2": 76.93,
+        "t_c": 25,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 4909,
+          "latent_w": 3267,
+          "total_w": 8176,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 4811,
+          "latent_w": 3202
+        }
+      },
+      {
+        "id": "spc-5",
+        "name": "Room E",
+        "kind": "office",
+        "m2": 18.86,
+        "t_c": 25,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2290,
+          "latent_w": 1523,
+          "total_w": 3813,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2244,
+          "latent_w": 1492
+        }
+      },
+      {
+        "id": "spc-6",
+        "name": "Room F",
+        "kind": "office",
+        "m2": 18.86,
+        "t_c": 25,
+        "fresh_m3_h": 30,
+        "people": 1,
+        "load": {
+          "sensible_w": 2290,
+          "latent_w": 1523,
+          "total_w": 3813,
+          "when": {
+            "month": 4,
+            "hour": 16
+          }
+        },
+        "with_house": {
+          "sensible_w": 2244,
+          "latent_w": 1492
+        }
+      }
+    ]
+  }
+}

@@ -87,7 +87,7 @@ fn bad_fixtures() {
         let name = p.to_string_lossy();
         let of_runs = [
             ".results", ".modal", ".design", ".rebar", ".rafters", ".vendor", ".terrace",
-            ".cooling",
+            ".cooling", ".vrf",
         ];
         let of_runs = of_runs.map(|e| format!("{e}.patch.json"));
         of_runs.iter().any(|e| name.ends_with(e)) || name.ends_with(".second.json")

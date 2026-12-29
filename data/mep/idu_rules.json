@@ -1,0 +1,32 @@
+{
+  "note": "Какой внутренний блок ставится в комнату (PR 8.5). reserve_pct — на столько блок берёт больше нагрузки комнаты, и всего тепла, и явного: нагрузка посчитана по климату, а не по самой жаркой неделе. oversized_pct — блок сильнее нужного во столько раз быстро остужает комнату, выключается и не успевает её осушить: об этом говорится. units_max — одинаковых блоков в комнате не больше. looks — порядок видов: hidden — блоков не видно, wall — на стенах; если первые виды в комнату не встают, берутся вторые. rooms — какие виды годятся комнате, сначала те, что ей лучше: в спальню — тихий канальный (воздух из решётки над стеной, а не с середины потолка), в гостиную — кассетный или канальный; высоконапорный канальный и подпотолочный шумят и дуют сильнее, чем нужно в доме, их нет. night — в такой комнате спят. sound_db — предел шума от кондиционера, дБА, днём и ночью.",
+  "documents": {
+    "sp51": {"doc": "СП 51.13330.2011 «Защита от шума»", "edition": "с изменениями № 1–4"},
+    "manual_s": {"doc": "ACCA Manual S", "edition": "2023"},
+    "daikin": {"doc": "Daikin VRV Reference Guide", "edition": "RG-PM-DVRV 09-22"},
+    "own": {"doc": "Sikkatu", "edition": "PR 8.5; нормами не задано"}
+  },
+  "reserve_pct": {"value": 10, "source": {"doc": "own", "clause": "как принято у подборщиков; Daikin и Midea запаса не требуют"}},
+  "oversized_pct": {"value": 130, "source": {"doc": "manual_s", "clause": "N1: с переменной скоростью — не больше 120–130 % нагрузки; Daikin, с. 13: слишком сильный блок хуже осушает"}},
+  "units_max": 3,
+  "sound_db": {"day": 35, "night": 25, "source": {"doc": "sp51", "clause": "таблица 1, поз. 9: жилые комнаты 40 дБА днём и 30 ночью; примечание 3: от систем вентиляции и кондиционирования на 5 дБА меньше"}},
+  "looks": {
+    "hidden": [["duct", "cassette"], ["wall", "floor", "ceiling"]],
+    "wall": [["wall"], ["duct", "cassette", "floor", "ceiling"]]
+  },
+  "forms": {
+    "wall": ["wall"],
+    "duct": ["duct_low", "duct_medium"],
+    "cassette": ["cassette4_compact", "cassette4", "cassette2", "cassette1"],
+    "floor": ["floor"],
+    "ceiling": ["ceiling"]
+  },
+  "rooms": {
+    "bedroom": {"night": true, "kinds": ["duct_low", "duct_medium", "cassette1", "cassette4_compact", "wall", "floor"]},
+    "office": {"kinds": ["duct_low", "duct_medium", "cassette4_compact", "cassette1", "cassette2", "wall", "floor"]},
+    "living": {"kinds": ["duct_low", "duct_medium", "cassette4_compact", "cassette4", "cassette2", "cassette1", "wall", "floor", "ceiling"]},
+    "dining": {"kinds": ["duct_low", "duct_medium", "cassette4_compact", "cassette4", "cassette2", "cassette1", "wall", "floor", "ceiling"]},
+    "kitchen": {"kinds": ["cassette4_compact", "cassette4", "cassette2", "cassette1", "duct_low", "duct_medium", "wall", "ceiling"]},
+    "other": {"kinds": ["duct_low", "duct_medium", "cassette4_compact", "cassette4", "cassette2", "cassette1", "wall", "floor", "ceiling"]}
+  }
+}

@@ -73,6 +73,8 @@ pub struct RoomLoad {
     pub worst: Hour,
     /// Its heat in the worst hour of the house.
     pub with_house: Heat,
+    /// The mean of its night, W, in every month: of the day of design that asks for more.
+    pub night: [f64; 12],
 }
 
 /// A room that is not cooled.
@@ -254,10 +256,8 @@ fn face(x: &super::house::Inner) -> At {
 
 /// How many of the people of a room are there at an hour: in a bedroom at night, elsewhere by day.
 fn there(d: &Data, r: &super::house::RoomIn, t: f64) -> f64 {
-    let [from, to] = d.people.night;
-    let night = t >= from || t < to;
     let sleeps = r.kind == sikkatu_model::RoomKind::Bedroom;
-    match sleeps == night {
+    match sleeps == d.people.asleep(t) {
         true => f64::from(r.places),
         false => 0.0,
     }
@@ -558,6 +558,8 @@ pub fn reckon(p: &Project, c: &Climate, given: &Given) -> Result<Found, NoHouse>
     let mut own: Vec<Option<(f64, Hour)>> = vec![None; h.rooms.len()];
     let mut most: Vec<f64> = vec![f64::NEG_INFINITY; h.rooms.len()];
     let mut by_month = [0.0f64; 12];
+    let mut nights = vec![[0.0f64; 12]; h.rooms.len()];
+    let asleep: Vec<usize> = (0..24).filter(|at| d.people.asleep(*at as f64)).collect();
     let mut lit: Option<(u32, Day)> = None;
     for day in &c.days {
         if lit.as_ref().is_none_or(|(m, _)| *m != day.month) {
@@ -575,6 +577,9 @@ pub fn reckon(p: &Project, c: &Climate, given: &Given) -> Result<Found, NoHouse>
                 *sum += v.max(0.0);
             }
             each.push(of);
+            let night = asleep.iter().map(|at| of[*at].max(0.0)).sum::<f64>();
+            let month = &mut nights[*i][(day.month.clamp(1, 12) - 1) as usize];
+            *month = month.max(night / asleep.len().max(1) as f64);
             let at = (0..24)
                 .max_by(|a, b| of[*a].total_cmp(&of[*b]))
                 .unwrap_or_default();
@@ -623,6 +628,7 @@ pub fn reckon(p: &Project, c: &Climate, given: &Given) -> Result<Found, NoHouse>
                 room: *i,
                 worst,
                 with_house,
+                night: nights[*i],
             })
         })
         .collect();
@@ -722,6 +728,30 @@ mod tests {
         assert_eq!((b.worst.heat, b.with_house), Default::default());
         assert!(b.worst.parts.is_empty() && a.with_house == f.worst.heat);
         assert!(f.worst.heat.total() > 500.0);
+    }
+
+    /// What a room needs at night is the mean of the hours people sleep, of the day of the month that
+    /// asks for more; a room that is cool by itself needs nothing then.
+    #[test]
+    fn a_night_is_the_mean_of_its_hours() {
+        let p = house("ld04");
+        let f = reckon(&p, &coast(), &Given::default()).unwrap();
+        let (_, days) = through(&p, &coast(), &Given::default()).unwrap();
+        for r in &f.rooms {
+            for month in 1..=12 {
+                let of = days.iter().filter(|d| d.month == month).map(|d| {
+                    let hours = (0..24).filter(|at| *at >= 22 || *at < 8);
+                    let parts = &d.rooms[r.room];
+                    let all = |at: usize| parts.values().map(|l| l[at].total()).sum::<f64>();
+                    hours.map(|at| all(at).max(0.0)).sum::<f64>() / 10.0
+                });
+                let most = of.fold(0.0, f64::max);
+                let own = r.night[month as usize - 1];
+                assert!((own - most).abs() < 1e-6, "{month}: {own} {most}");
+            }
+            assert!(r.night.iter().all(|w| *w < r.worst.heat.total()));
+        }
+        assert!(f.rooms.iter().any(|r| r.night[3] > 100.0));
     }
 
     /// The same house with its glass to the east has the most sun in its room before noon, with its

@@ -343,6 +343,15 @@ pub fn picture(calls: &Calls, name: &str, names: &[&str]) -> Result<Option<Answe
             candidate,
             level,
         },
+        [run, candidate, place, level] => match place.parse() {
+            Ok(place) => Shown::Cooled {
+                run,
+                candidate,
+                place,
+                level,
+            },
+            Err(_) => return Ok(None),
+        },
         _ => return Ok(None),
     };
     Ok(screen::picture(&root_of(calls, name)?, shown)?.map(drawing))

@@ -1,0 +1,377 @@
+{
+  "candidates": [
+    {
+      "look": "hidden",
+      "split": "one",
+      "systems": [
+        {
+          "outdoor": [
+            "MV6-R252WV2RN1"
+          ],
+          "index": 224,
+          "ratio_pct": 81.7,
+          "table_w": 16676,
+          "keeps": 0.9707,
+          "gives_w": 16188,
+          "need_w": 11900,
+          "units": [
+            {
+              "room": "Гостиная",
+              "model": "MI2-45Q4CDHN1",
+              "n": 1,
+              "index": 45.0,
+              "gives_w": 4485,
+              "gives_sensible_w": 3495
+            },
+            {
+              "room": "Кухня",
+              "model": "MI2-28Q4CDHN1",
+              "n": 1,
+              "index": 28.0,
+              "gives_w": 2792,
+              "gives_sensible_w": 2165
+            },
+            {
+              "room": "Гостевая спальня",
+              "model": "MI2-22T2DHN1",
+              "n": 1,
+              "index": 22.0,
+              "gives_w": 2077,
+              "gives_sensible_w": 1415
+            },
+            {
+              "room": "Спальня 1",
+              "model": "MI2-22Q4CDHN1",
+              "n": 1,
+              "index": 22.0,
+              "gives_w": 2192,
+              "gives_sensible_w": 1658
+            },
+            {
+              "room": "Спальня 2",
+              "model": "MI2-22T2DHN1",
+              "n": 1,
+              "index": 22.0,
+              "gives_w": 2077,
+              "gives_sensible_w": 1415
+            },
+            {
+              "room": "Спальня 3",
+              "model": "MI2-22Q4CDHN1",
+              "n": 1,
+              "index": 22.0,
+              "gives_w": 2192,
+              "gives_sensible_w": 1658
+            },
+            {
+              "room": "Спальня 4",
+              "model": "MI2-22T2DHN1",
+              "n": 1,
+              "index": 22.0,
+              "gives_w": 2077,
+              "gives_sensible_w": 1415
+            }
+          ],
+          "boxes": [
+            {
+              "model": "MS04/N1-D",
+              "storey": 1,
+              "outlets": [
+                [
+                  1,
+                  "Гостиная"
+                ],
+                [
+                  2,
+                  "Кухня"
+                ],
+                [
+                  3,
+                  "Гостевая спальня"
+                ]
+              ]
+            },
+            {
+              "model": "MS04/N1-D",
+              "storey": 2,
+              "outlets": [
+                [
+                  1,
+                  "Спальня 1"
+                ],
+                [
+                  2,
+                  "Спальня 2"
+                ],
+                [
+                  3,
+                  "Спальня 3"
+                ],
+                [
+                  4,
+                  "Спальня 4"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "look": "wall",
+      "split": "one",
+      "systems": [
+        {
+          "outdoor": [
+            "MV6-R252WV2RN1"
+          ],
+          "index": 224,
+          "ratio_pct": 111.16,
+          "table_w": 22588,
+          "keeps": 0.9669,
+          "gives_w": 21839,
+          "need_w": 11900,
+          "units": [
+            {
+              "room": "Гостиная",
+              "model": "MI2-71GDN1",
+              "n": 1,
+              "index": 71.0,
+              "gives_w": 6631,
+              "gives_sensible_w": 3577
+            },
+            {
+              "room": "Кухня",
+              "model": "MI2-36GDN1",
+              "n": 1,
+              "index": 36.0,
+              "gives_w": 3362,
+              "gives_sensible_w": 1901
+            },
+            {
+              "room": "Гостевая спальня",
+              "model": "MI2-22GDN1",
+              "n": 1,
+              "index": 22.0,
+              "gives_w": 2077,
+              "gives_sensible_w": 1245
+            },
+            {
+              "room": "Спальня 1",
+              "model": "MI2-28GDN1",
+              "n": 1,
+              "index": 28.0,
+              "gives_w": 2577,
+              "gives_sensible_w": 1648
+            },
+            {
+              "room": "Спальня 2",
+              "model": "MI2-28GDN1",
+              "n": 1,
+              "index": 28.0,
+              "gives_w": 2577,
+              "gives_sensible_w": 1648
+            },
+            {
+              "room": "Спальня 3",
+              "model": "MI2-36GDN1",
+              "n": 1,
+              "index": 36.0,
+              "gives_w": 3362,
+              "gives_sensible_w": 1901
+            },
+            {
+              "room": "Спальня 4",
+              "model": "MI2-28GDN1",
+              "n": 1,
+              "index": 28.0,
+              "gives_w": 2577,
+              "gives_sensible_w": 1648
+            }
+          ],
+          "boxes": [
+            {
+              "model": "MS04/N1-D",
+              "storey": 1,
+              "outlets": [
+                [
+                  1,
+                  "Гостиная"
+                ],
+                [
+                  2,
+                  "Кухня"
+                ],
+                [
+                  3,
+                  "Гостевая спальня"
+                ]
+              ]
+            },
+            {
+              "model": "MS04/N1-D",
+              "storey": 2,
+              "outlets": [
+                [
+                  1,
+                  "Спальня 1"
+                ],
+                [
+                  2,
+                  "Спальня 2"
+                ],
+                [
+                  3,
+                  "Спальня 3"
+                ],
+                [
+                  4,
+                  "Спальня 4"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "look": "wall",
+      "split": "storeys",
+      "systems": [
+        {
+          "outdoor": [
+            "MV6-R252WV2RN1"
+          ],
+          "index": 224,
+          "ratio_pct": 57.59,
+          "table_w": 11759,
+          "keeps": 0.9776,
+          "gives_w": 11495,
+          "need_w": 6800,
+          "units": [
+            {
+              "room": "Гостиная",
+              "model": "MI2-71GDN1",
+              "n": 1,
+              "index": 71.0,
+              "gives_w": 6631,
+              "gives_sensible_w": 3577
+            },
+            {
+              "room": "Кухня",
+              "model": "MI2-36GDN1",
+              "n": 1,
+              "index": 36.0,
+              "gives_w": 3362,
+              "gives_sensible_w": 1901
+            },
+            {
+              "room": "Гостевая спальня",
+              "model": "MI2-22GDN1",
+              "n": 1,
+              "index": 22.0,
+              "gives_w": 2077,
+              "gives_sensible_w": 1245
+            }
+          ],
+          "boxes": [
+            {
+              "model": "MS04/N1-D",
+              "storey": 1,
+              "outlets": [
+                [
+                  1,
+                  "Гостиная"
+                ],
+                [
+                  2,
+                  "Кухня"
+                ],
+                [
+                  3,
+                  "Гостевая спальня"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "outdoor": [
+            "MV6-R252WV2RN1"
+          ],
+          "index": 224,
+          "ratio_pct": 53.57,
+          "table_w": 10938,
+          "keeps": 0.9657,
+          "gives_w": 10564,
+          "need_w": 6480,
+          "units": [
+            {
+              "room": "Спальня 1",
+              "model": "MI2-28GDN1",
+              "n": 1,
+              "index": 28.0,
+              "gives_w": 2577,
+              "gives_sensible_w": 1648
+            },
+            {
+              "room": "Спальня 2",
+              "model": "MI2-28GDN1",
+              "n": 1,
+              "index": 28.0,
+              "gives_w": 2577,
+              "gives_sensible_w": 1648
+            },
+            {
+              "room": "Спальня 3",
+              "model": "MI2-36GDN1",
+              "n": 1,
+              "index": 36.0,
+              "gives_w": 3362,
+              "gives_sensible_w": 1901
+            },
+            {
+              "room": "Спальня 4",
+              "model": "MI2-28GDN1",
+              "n": 1,
+              "index": 28.0,
+              "gives_w": 2577,
+              "gives_sensible_w": 1648
+            }
+          ],
+          "boxes": [
+            {
+              "model": "MS04/N1-D",
+              "storey": 2,
+              "outlets": [
+                [
+                  1,
+                  "Спальня 1"
+                ],
+                [
+                  2,
+                  "Спальня 2"
+                ],
+                [
+                  3,
+                  "Спальня 3"
+                ],
+                [
+                  4,
+                  "Спальня 4"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "refused": [
+    {
+      "look": "hidden",
+      "split": "storeys",
+      "rule": "combination"
+    }
+  ]
+}
