@@ -838,6 +838,7 @@ pub(crate) fn roof_over(p: &mut Project) -> (Done, String) {
 pub fn fit_roof(p: &mut Project) -> (Done, String) {
     let same_rooms = sikkatu_model::rooms_inputs_hash(p).ok();
     let (done, said) = roof_over(p);
+    crate::terrace::drain(p);
     if same_rooms.is_some() && p.arch.rooms_from == same_rooms {
         p.arch.derived_from = sikkatu_model::plan_inputs_hash(p).ok();
     }
@@ -1123,6 +1124,7 @@ pub fn swap_rooms(p: &mut Project, a: &SpcId, b: &SpcId) -> Result<Done, EditErr
     // The drains of a terrace on a roof stand away from the windows below (PR 5.7).
     crate::terrace::drain(p);
     p.normalize();
+    p.number_openings();
     Ok(done)
 }
 

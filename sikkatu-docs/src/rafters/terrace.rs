@@ -243,10 +243,7 @@ impl<'a> Deck<'a> {
 
     /// The box of its contour.
     fn box_of(&self) -> [f64; 4] {
-        self.ring.iter().fold(
-            [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
-            |[a, b, c, d], [x, y]| [a.min(*x), b.min(*y), c.max(*x), d.max(*y)],
-        )
+        self.basin(&|_| true).box_of()
     }
 
     /// Whether a point is on its floor, between the faces of the walls and the parapets.
@@ -265,18 +262,28 @@ impl<'a> Deck<'a> {
         sky.drains.iter().filter(move |d| d.kind == kind)
     }
 
+    /// Its falls as they go to its drains.
+    fn basin<'d>(&'d self, clear: &'d dyn Fn(P2) -> bool) -> Basin<'d> {
+        let low = self
+            .sky
+            .drains
+            .iter()
+            .filter(|d| d.kind != DrainKind::Overflow);
+        Basin {
+            ring: &self.ring,
+            low: low.map(|d| [d.at.0 .0 as f64, d.at.1 .0 as f64]).collect(),
+            clear,
+        }
+    }
+
     /// The drains the falls go to.
     fn low(&self) -> Vec<P2> {
-        let all = self.sky.drains.iter();
-        all.filter(|d| d.kind != DrainKind::Overflow)
-            .map(|d| [d.at.0 .0 as f64, d.at.1 .0 as f64])
-            .collect()
+        self.basin(&|_| true).low
     }
 
     /// How far a point is from the nearest of them, by the longer way along x or along y.
     fn far(&self, q: P2) -> f64 {
-        let of = |d: &P2| (q[0] - d[0]).abs().max((q[1] - d[1]).abs());
-        self.low().iter().map(of).fold(f64::MAX, f64::min)
+        self.basin(&|_| true).far(q)
     }
 
     /// The top of the waterproofing over the level of its storey at a point; round a gully it is
@@ -334,13 +341,46 @@ impl<'a> Deck<'a> {
         own.next().map(|g| g.label.as_str())
     }
 
+    /// The lines its falls turn at.
+    fn creases(&self) -> Vec<[P2; 2]> {
+        self.basin(&|q| self.clear(q)).creases()
+    }
+
+    /// The parts of its floor that fall one way.
+    fn facets(&self) -> Vec<(P2, Vec<P2>)> {
+        self.basin(&|q| self.clear(q)).facets()
+    }
+}
+
+/// A terrace or a flat roof whose screed falls to its drains.
+pub struct Basin<'a> {
+    pub ring: &'a [P2],
+    pub low: Vec<P2>,
+    /// Whether a point is on it, off the walls.
+    pub clear: &'a dyn Fn(P2) -> bool,
+}
+
+impl Basin<'_> {
+    fn box_of(&self) -> [f64; 4] {
+        self.ring.iter().fold(
+            [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
+            |[a, b, c, d], [x, y]| [a.min(*x), b.min(*y), c.max(*x), d.max(*y)],
+        )
+    }
+
+    /// How far a point is from the nearest of the drains, by the longer way along x or along y.
+    pub fn far(&self, q: P2) -> f64 {
+        let of = |d: &P2| (q[0] - d[0]).abs().max((q[1] - d[1]).abs());
+        self.low.iter().map(of).fold(f64::MAX, f64::min)
+    }
+
     /// The lines its falls turn at: valleys from the drains at 45 degrees and the ridges between
     /// them, where the way to the nearest drain changes.
-    fn creases(&self) -> Vec<[P2; 2]> {
+    pub fn creases(&self) -> Vec<[P2; 2]> {
         const STEP: f64 = 25.0;
         const ASIDE: f64 = 20.0;
         const LEAST: f64 = 200.0;
-        let low = self.low();
+        let low = &self.low;
         let [x0, y0, x1, y1] = self.box_of();
         let mut through: Vec<(P2, P2)> = Vec::new();
         for (i, a) in low.iter().enumerate() {
@@ -365,7 +405,7 @@ impl<'a> Deck<'a> {
             let beside = [-way[1] * ASIDE, way[0] * ASIDE];
             let turns = |t: i64| -> i8 {
                 let q = plus(on, way, t as f64 * STEP);
-                if !self.clear(q) {
+                if !(self.clear)(q) {
                     return 0;
                 }
                 let of = |s: f64| self.far([q[0] + s * beside[0], q[1] + s * beside[1]]);
@@ -408,11 +448,11 @@ impl<'a> Deck<'a> {
 
     /// The parts of its floor that fall one way: which way, and the middles of their cells of 100 mm,
     /// those nearest to the middle of the part first.
-    fn facets(&self) -> Vec<(P2, Vec<P2>)> {
+    pub fn facets(&self) -> Vec<(P2, Vec<P2>)> {
         const CELL: f64 = 100.0;
         /// A part smaller than this has no arrow, m².
         const LEAST: usize = 90;
-        let low = self.low();
+        let low = &self.low;
         let [x0, y0, x1, y1] = self.box_of();
         let (n, m) = (
             ((x1 - x0) / CELL).ceil() as usize,
@@ -421,7 +461,7 @@ impl<'a> Deck<'a> {
         let at = |i: usize, j: usize| [x0 + (i as f64 + 0.5) * CELL, y0 + (j as f64 + 0.5) * CELL];
         // The drain a cell falls to and which way: 1 and 2 along x, 3 and 4 along y.
         let falls = |q: P2| -> Option<(usize, usize)> {
-            if !self.clear(q) {
+            if !(self.clear)(q) {
                 return None;
             }
             let way = |d: &P2| [d[0] - q[0], d[1] - q[1]];
@@ -563,8 +603,10 @@ const RIGHT: f64 = 12.0;
 const HEAD: f64 = 12.0;
 /// How far beyond a wall of the house its room is shown.
 const ROOM: f64 = 9.0;
-/// The strip under the plans, for the tables and the notes.
+/// The strip under the plans, for the tables: no lower than that, and higher where the notes need it.
 const STRIP: f64 = 84.0;
+/// The first row of a note under the one before it, and each other row, millimetres of paper.
+const NOTE: P2 = [4.4, 3.6];
 
 /// The box a terrace is drawn in, all its walls with their caps.
 fn body(d: &Deck) -> [f64; 4] {
@@ -605,12 +647,19 @@ fn size(d: &Deck, k: f64) -> P2 {
 /// The sheet with the plans of the terraces, as large as they have room for beside each other.
 pub fn plan(all: &[Deck], joints: &Joints) -> Result<Page, String> {
     let w = words();
+    // The notes stand over the title block.
+    let notes = notes(all);
+    let rows: f64 = notes
+        .iter()
+        .map(|n| NOTE[0] + NOTE[1] * (n.len() as f64 - 1.0))
+        .sum();
+    let under = STRIP.max(sheets().title_mm[1] + rows + 7.0);
     let fits = |format: &str, k: f64| -> bool {
         let [wide, high] = inner(format);
         let sizes: Vec<P2> = all.iter().map(|d| size(d, k)).collect();
         let long: f64 = sizes.iter().map(|s| s[0]).sum();
         let tall = sizes.iter().map(|s| s[1]).fold(0.0, f64::max);
-        long <= wide && tall + STRIP <= high
+        long <= wide && tall + under <= high
     };
     let mut found = ("A2", 100.0);
     'all: for format in ["A3", "A2"] {
@@ -640,7 +689,7 @@ pub fn plan(all: &[Deck], joints: &Joints) -> Result<Page, String> {
         draw(d, &mut p, at, marks, joints, &mut told);
         x += s[0] + gap;
     }
-    strip(all, &mut p, wide_mm);
+    strip(all, &notes, &mut p, [wide_mm, under]);
     Ok(Page {
         name: "terraces".into(),
         title: w.head("plan"),
@@ -658,15 +707,42 @@ pub fn inner(format: &str) -> P2 {
     [w - l - r - 4.0, h - b - u - 3.0]
 }
 
-/// The tables on the left under the plans, the notes over the title block.
-fn strip(all: &[Deck], p: &mut Paper, wide_mm: f64) {
+/// The notes to the plans, each in its rows as wide as the title block.
+fn notes(all: &[Deck]) -> Vec<Vec<String>> {
+    let (w, r) = (words(), terrace_rules());
+    let winter = all.iter().any(|d| d.drains(DrainKind::Gully).count() > 0);
+    let vars = [
+        ("pct", num(r.fall_pct)),
+        ("r", r.gully.within_mm.to_string()),
+        ("low", r.gully.lower_mm.to_string()),
+        ("mm", r.upstand.mm.to_string()),
+        ("grate", r.door.grate_mm.to_string()),
+        ("m", num(r.joints.each_mm as f64 / 1000.0)),
+        ("gap", r.joints.wide_mm.to_string()),
+    ];
+    let sill = [
+        ("mm", r.sill_mm.to_string()),
+        ("grate", r.door.grate_mm.to_string()),
+    ];
+    let drains = if winter { "gully" } else { "spout" };
+    let long = sheets().title_mm[0] - 6.0;
+    let keys = ["levels", drains, "upstand", "sill", "joints", "test"];
+    let one = |key: &str| {
+        let vars: Vars = if key == "sill" { &sill } else { &vars };
+        lines(&of(&w.notes, key, vars), long / style().letters_mm.usual)
+    };
+    keys.into_iter().map(one).collect()
+}
+
+/// The tables on the left under the plans, the notes over the title block; the sheet is so wide
+/// inside its frame, and the strip so high.
+fn strip(all: &[Deck], notes: &[Vec<String>], p: &mut Paper, [wide_mm, under]: P2) {
     let w = words();
-    let r = terrace_rules();
     let [l, b, _, _] = sheets().margins_mm;
     let title = sheets().title_mm;
     let k = p.scale;
     let room = wide_mm - title[0] - 4.0;
-    let top = b + STRIP - 4.0;
+    let top = b + under - 4.0;
     // What lies on the slab; one table where it is the same on all of them.
     let rows: Vec<Vec<[String; 2]>> = all.iter().map(layer_rows).collect();
     let mut layers = Table::new(
@@ -717,34 +793,12 @@ fn strip(all: &[Deck], p: &mut Paper, wide_mm: f64) {
     let at = |x: f64, y: f64| [(l + 3.0 + x) * k, y * k];
     layers.draw(p, at(0.0, top));
     water.draw(p, at(layers.wide() + 6.0, top));
-    // The notes, as many lines as there is room for over the title block.
-    let winter = all.iter().any(|d| d.drains(DrainKind::Gully).count() > 0);
-    let vars = [
-        ("pct", num(r.fall_pct)),
-        ("r", r.gully.within_mm.to_string()),
-        ("low", r.gully.lower_mm.to_string()),
-        ("mm", r.upstand.mm.to_string()),
-        ("grate", r.door.grate_mm.to_string()),
-        ("m", num(r.joints.each_mm as f64 / 1000.0)),
-        ("gap", r.joints.wide_mm.to_string()),
-    ];
-    let sill = [
-        ("mm", r.sill_mm.to_string()),
-        ("grate", r.door.grate_mm.to_string()),
-    ];
-    let drains = if winter { "gully" } else { "spout" };
     let high = style().letters_mm.usual;
-    let long = title[0] - 6.0;
     let mut y = top - 1.0;
     let x = wide_mm - title[0] + 2.0;
-    for (i, key) in ["levels", drains, "upstand", "sill", "joints", "test"]
-        .iter()
-        .enumerate()
-    {
-        let vars: Vars = if *key == "sill" { &sill } else { &vars };
-        let text = of(&w.notes, key, vars);
-        for (j, row) in lines(&text, long / high).iter().enumerate() {
-            y -= if j == 0 { 4.4 } else { 3.6 };
+    for (i, rows) in notes.iter().enumerate() {
+        for (j, row) in rows.iter().enumerate() {
+            y -= NOTE[usize::from(j > 0)];
             if j == 0 {
                 p.text(&format!("{}.", i + 1), at(x, y), high, Stand::Left, "TEXT");
             }
@@ -845,25 +899,9 @@ fn draw(
     let height = |v: f64| metres(d.level.elevation_mm.0 as f64 + v);
     for (q, name) in d.sky.drains.iter().zip(marks) {
         let c = [q.at.0 .0 as f64, q.at.1 .0 as f64];
-        let half = p.mm(1.8);
         let at = on(c);
         match q.kind {
-            DrainKind::Gully => {
-                p.circle(at, half, "STEEL", Ink::Cut);
-                p.line(
-                    plus(at, [-1.0, 0.0], half),
-                    plus(at, [1.0, 0.0], half),
-                    "STEEL",
-                    Ink::Thin,
-                );
-                p.line(
-                    plus(at, [0.0, -1.0], half),
-                    plus(at, [0.0, 1.0], half),
-                    "STEEL",
-                    Ink::Thin,
-                );
-                taken.take(plus(at, [-1.0, -1.0], half), plus(at, [1.0, 1.0], half));
-            }
+            DrainKind::Gully => gully(p, at, &mut taken),
             DrainKind::Spout | DrainKind::Overflow => {
                 let Some(e) = d.parapets.iter().find(|e| on_line(e, c)) else {
                     continue;
@@ -1003,6 +1041,26 @@ fn draw(
         })
         .collect();
     calls(p, &mut taken, &calls_of);
+}
+
+/// A gully from above.
+pub fn gully(p: &mut Paper, at: P2, taken: &mut Taken) {
+    let half = p.mm(1.8);
+    p.circle(at, half, "STEEL", Ink::Cut);
+    for way in [[1.0, 0.0], [0.0, 1.0]] {
+        p.line(
+            plus(at, way, -half),
+            plus(at, way, half),
+            "STEEL",
+            Ink::Thin,
+        );
+    }
+    taken.take(plus(at, [-1.0, -1.0], half), plus(at, [1.0, 1.0], half));
+}
+
+/// The beginning of the marks of the gullies.
+pub fn gully_mark() -> String {
+    mark(DrainKind::Gully)
 }
 
 /// The drain that lies the lowest.

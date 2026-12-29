@@ -356,7 +356,7 @@ fn the_file_for_a_program_that_draws() {
             .unwrap()
             .iter()
             .map(|f| f["path"].as_str().unwrap())
-            .filter(|f| !f.starts_with("schedules/"))
+            .filter(|f| f.starts_with("model."))
             .collect();
         let mut want = vec!["model.ifc", "model.loads.json"];
         if model(d).site.utm_origin.is_some() {
@@ -484,6 +484,6 @@ fn the_file_for_a_program_that_draws() {
     let m = ok("export.all", json!({}), dir.path());
     let files = m["files"].as_array().unwrap().iter();
     let files = files.filter_map(|f| f["path"].as_str());
-    let files: Vec<&str> = files.filter(|f| !f.starts_with("schedules/")).collect();
+    let files: Vec<&str> = files.filter(|f| f.starts_with("model.")).collect();
     assert_eq!(files, ["model.ifc", "model.kml"]);
 }

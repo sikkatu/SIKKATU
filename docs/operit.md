@@ -27,11 +27,12 @@ What the package brings:
   piles, after the analysis how much of the strength is taken and where it sags. **Rafters** takes
   the covering off the roof and colours every rafter by how much of its strength is taken. Touch a
   wall, a column, a pile or a rafter: the screen says what it carries, and you say what to change.
-- **The drawings to build the roof by,** tab **Drawings** of the same screen, as soon as the
-  rafters are worked out. Two fingers bring a sheet nearer. Touch the number of another sheet, or
-  the mark of a rafter, and you are there: where it lies, how it is cut, how it is joined, where
-  it is in the house. **All sheets** is one PDF of their true size, to print or to send to
-  whoever builds; one sheet can be had by itself.
+- **The drawings to build by,** tab **Drawings** of the same screen: those of the roof as soon as
+  the rafters are worked out; those of the whole house, its plans, sides and sections, its doors
+  and windows and its place on the plot, once its files are made. Two fingers bring a sheet
+  nearer. Touch the number of another sheet, or the mark of a rafter, and you are there: where it
+  lies, how it is cut, how it is joined, where it is in the house. **All sheets** is one PDF of
+  their true size, to print or to send to whoever builds; one sheet can be had by itself.
 - **The soil report in PDF, read for you.** Attach it as it came from the laboratory; Sikkatu
   asks you only about what does not agree in it: [below](#the-soil-report).
 - **The data of the equipment, from the documents of its makers.** Air conditioning that heats

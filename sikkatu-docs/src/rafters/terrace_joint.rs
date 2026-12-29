@@ -19,26 +19,72 @@ const SCALE: f64 = 10.0;
 
 /// Between two joints beside each other, millimetres of paper.
 const APART: f64 = 6.0;
+/// From a joint to the title block on its right, and under it.
+const BESIDE_TITLE: f64 = 5.0;
+const OVER_TITLE: f64 = 2.0;
 
 /// The joints the terraces have on their sheets, as many beside each other as there is room for.
-fn spread(all: &[Deck]) -> Vec<Vec<(&'static str, P2)>> {
-    let [wide_mm, _] = inner("A3");
-    let mut out: Vec<Vec<(&'static str, P2)>> = Vec::new();
-    let mut left = 0.0;
+fn spread(all: &[Deck]) -> Vec<Vec<(&'static str, Measured)>> {
+    let mut out: Vec<Vec<(&'static str, Measured)>> = Vec::new();
     for key in ["parapet", "sill", "gully", "spout", "overflow"] {
         let Some(m) = measured(all, key) else {
             continue;
         };
-        if m.size[0] > left {
-            out.push(Vec::new());
-            left = wide_mm;
-        }
-        left -= m.size[0] + APART;
-        if let Some(sheet) = out.last_mut() {
-            sheet.push((key, m.size));
+        let room = |own: &[(&str, Measured)]| {
+            let with: Vec<Measured> = own.iter().map(|o| o.1).chain([m]).collect();
+            places(&with).is_some()
+        };
+        match out.last_mut() {
+            Some(own) if room(own) => own.push((key, m)),
+            _ => out.push(vec![(key, m)]),
         }
     }
     out
+}
+
+/// How far on the sheet the upper left corner of a joint may be, from the left: the joint is inside
+/// the frame, and what of it goes lower than the title block begins is beside that.
+fn most(m: &Measured) -> f64 {
+    let [wide_mm, high_mm] = inner("A3");
+    let title = sheets().title_mm;
+    let over = high_mm - 2.0 - title[1] - OVER_TITLE;
+    let beside = wide_mm + 2.0 - title[0] - BESIDE_TITLE;
+    let low = m.parts.iter().filter(|p| p[1] > over);
+    low.map(|p| beside - p[0])
+        .fold(wide_mm - m.size[0], f64::min)
+}
+
+/// Where the joints of a sheet stand, from the left: with as much room between them as there is on
+/// the sheet, less where the title block is in the way; none when they are too many.
+fn places(own: &[Measured]) -> Option<Vec<f64>> {
+    let set = |first: f64, gap: f64| -> Vec<f64> {
+        let mut x = first;
+        let mut out = Vec::new();
+        for m in own {
+            out.push(x);
+            x += m.size[0] + gap;
+        }
+        out
+    };
+    let close = set(0.0, APART);
+    let room: Vec<f64> = own.iter().map(most).collect();
+    if close.iter().zip(&room).any(|(x, most)| *x > most + 1e-6) {
+        return None;
+    }
+    let free = inner("A3")[0] - own.iter().map(|m| m.size[0]).sum::<f64>();
+    let gap = free / own.len().max(1) as f64;
+    let even = set(gap / 2.0, gap);
+    // So much of the way from the one to the other.
+    let part = |i: usize| match even[i] > room[i] {
+        true => ((room[i] - close[i]) / (even[i] - close[i])).max(0.0),
+        false => 1.0,
+    };
+    let t = (0..own.len()).map(part).fold(1.0, f64::min);
+    if t == 1.0 {
+        return Some(even);
+    }
+    let all = close.iter().zip(&even);
+    Some(all.map(|(c, e)| c + (e - c) * t).collect())
 }
 
 /// The numbers of the joints after `last`, and the sheets they are on: the first of these is the
@@ -1307,16 +1353,16 @@ fn gully(b: &mut Board, d: &Deck, at: P2) {
 pub fn pages(all: &[Deck], joints: &Joints) -> Result<Vec<Page>, String> {
     let w = words();
     let [l, m, _, _] = sheets().margins_mm;
-    let [wide_mm, high_mm] = inner("A3");
+    let high_mm = inner("A3")[1];
     let mut out = Vec::new();
     for (i, own) in spread(all).into_iter().enumerate() {
         let mut p = Paper::new(SCALE)?;
-        let free = wide_mm - own.iter().map(|o| o.1[0]).sum::<f64>();
-        let gap = free / own.len().max(1) as f64;
-        let mut x = l + 2.0 + gap / 2.0;
-        for (key, size) in &own {
-            joint(all, &mut p, key, &joints[key].0, [x, m + high_mm - 2.0]);
-            x += size[0] + gap;
+        let sizes: Vec<Measured> = own.iter().map(|o| o.1).collect();
+        // One that is too wide for a sheet begins at its frame.
+        let at = places(&sizes).unwrap_or_else(|| vec![0.0; own.len()]);
+        for ((key, _), x) in own.iter().zip(at) {
+            let at = [l + 2.0 + x, m + high_mm - 2.0];
+            joint(all, &mut p, key, &joints[key].0, at);
         }
         let numbers: Vec<&str> = own.iter().map(|o| joints[o.0].0.as_str()).collect();
         let (first, last) = (numbers[0], numbers[numbers.len() - 1]);
@@ -1341,9 +1387,12 @@ pub fn pages(all: &[Deck], joints: &Joints) -> Result<Vec<Page>, String> {
 const HEAD: f64 = 14.0;
 
 /// What a joint takes on the paper.
+#[derive(Clone, Copy)]
 struct Measured {
     /// How wide and high it is with its notes and its head, millimetres of paper.
     size: P2,
+    /// How far right and how low its drawing goes, the notes on its left and those on its right.
+    parts: [P2; 3],
     /// Where its zero is from its upper left corner, and where its notes begin.
     zero: P2,
     column: P2,
@@ -1367,16 +1416,15 @@ fn measured(all: &[Deck], key: &str) -> Option<Measured> {
     let ([lo, hi], column) = (shape.box_of, shape.column);
     let left = lo[0].min(column[0] - long(&b.notes[0]));
     let right = hi[0].max(column[1] + long(&b.notes[1]));
-    let reach: Vec<P2> = b
-        .notes
-        .iter()
-        .filter_map(|n| note_reach(n, SCALE))
-        .collect();
+    let reach = [0, 1].map(|i| note_reach(&b.notes[i], SCALE).unwrap_or([lo[1]; 2]));
     let top = reach.iter().map(|r| r[0]).fold(hi[1], f64::max);
     let low = reach.iter().map(|r| r[1]).fold(lo[1], f64::min);
     let size = [(right - left) / SCALE, (top - low) / SCALE + HEAD];
+    let part = |to: f64, low: f64| [(to - left) / SCALE, (top - low) / SCALE + HEAD];
+    let (own, told) = (part(hi[0], lo[1]), reach.map(|r| r[1]));
     Some(Measured {
         size,
+        parts: [own, part(column[0], told[0]), part(right, told[1])],
         zero: [-left / SCALE, -top / SCALE - HEAD],
         column,
     })

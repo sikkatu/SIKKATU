@@ -17,7 +17,8 @@
 //! A house passes when every step works, the checks of the model find no error, the piles give
 //! back what lies on the house (within 0.1 %, and in the same place), the same way once more
 //! gives the same files byte for byte, every drawing of its release can be read
-//! ([`sikkatu_docs::legible`]) and its lists have all that its joints name, and with every
+//! ([`sikkatu_docs::legible`]), one can build by those of the house itself (`sheet-incomplete`, PR
+//! 6.4) and the lists of the roof have all that its joints name, and with every
 //! rectangle of its slabs cut into four the numbers stay within [`Finer::LIMITS`]. What the
 //! columns bring down is shown beside the same loads counted by hand: the check `results`
 //! judges that in every house. Then some of the houses go from their frame to their bars once
@@ -75,7 +76,7 @@ const PLAN: &str = "plan";
 const SIZES: &str = "sizes";
 /// The numbers of the houses.
 pub const KEPT: &str = "tests/solve/houses.tsv";
-const HEAD: [&str; 38] = [
+const HEAD: [&str; 39] = [
     "house",
     "run",
     "drawn",
@@ -114,6 +115,7 @@ const HEAD: [&str; 38] = [
     "order_m3",
     "forms_m2",
     "schedules",
+    "sheets",
 ];
 
 /// The time and the memory a step took.
@@ -277,9 +279,14 @@ fn unread(project: &Path) -> Result<Vec<String>, String> {
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or_default();
-        let faults = sikkatu_docs::legible::faults(&bytes).into_iter();
-        out.extend(faults.map(|f| format!("{name}: {f}")));
-        sheets.push((name.to_string(), bytes));
+        let mut faults = sikkatu_docs::legible::faults(&bytes);
+        // On a plan no line goes through a word; over a crowded roof a few may.
+        if name.starts_with("A-") {
+            faults.extend(sikkatu_docs::legible::struck(&bytes));
+        } else {
+            sheets.push((name.to_string(), bytes));
+        }
+        out.extend(faults.into_iter().map(|f| format!("{name}: {f}")));
     }
     out.extend(sikkatu_docs::rafters::unlisted(&sheets));
     Ok(out)
@@ -397,10 +404,12 @@ fn step(op: &str, project: &Path) -> Result<i32, String> {
     Ok(i32::from(!r.ok || errors > 0))
 }
 
-/// The errors in the answer of `verify.all`.
+/// The errors in the answer of `verify.all`; a sheet one cannot build by is one of ours.
 fn errors(report: &Value) -> usize {
     let issues = report["issues"].as_array().into_iter().flatten();
-    issues.filter(|i| i["severity"] == "error").count()
+    issues
+        .filter(|i| i["severity"] == "error" || i["code"] == "sheet-incomplete")
+        .count()
 }
 
 fn pair(v: &Option<[f64; 2]>) -> String {
@@ -466,6 +475,7 @@ pub fn row(name: &str, l: &Look) -> String {
         l.takes.order_m3.to_string(),
         l.takes.forms_m2.to_string(),
         format!("{} {}", l.takes.schedules, l.takes.written),
+        format!("{} {}", l.sheets.sheets, l.sheets.drawn),
     ]
     .join("\t")
 }
@@ -793,7 +803,7 @@ fn command(exe: &Path, a: &Asked) -> Result<i32, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::look::{Rafters, Takes};
+    use crate::look::{Rafters, Sheets, Takes};
 
     fn look() -> Look {
         Look {
@@ -854,6 +864,10 @@ mod tests {
                 schedules: 19,
                 written: "ghi".into(),
             },
+            sheets: Sheets {
+                sheets: 9,
+                drawn: "jkl".into(),
+            },
             unlike: Vec::new(),
             finer: Finer {
                 piles: 0.02,
@@ -894,7 +908,7 @@ mod tests {
         };
         let houses = [gone("house-a"), gone("mine")];
         let text = kept(&houses);
-        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.64 0.68 0.54 turns\t24 95.3 97.0\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7 0.1\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22\t2027\t23\t24\t3.6\troof-1\t1627\t0.913\t14 def\t39.87\t43.5\t300.52\t19 ghi";
+        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.64 0.68 0.54 turns\t24 95.3 97.0\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7 0.1\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22\t2027\t23\t24\t3.6\troof-1\t1627\t0.913\t14 def\t39.87\t43.5\t300.52\t19 ghi\t9 jkl";
         assert_eq!(text.lines().nth(1), Some(row));
         assert_eq!(text.lines().next().unwrap().split('\t').count(), HEAD.len());
         assert_eq!(other_than(&text, &houses), Vec::<String>::new());

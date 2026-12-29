@@ -21,7 +21,7 @@ use crate::units::{Deg, Mm, Real, Xy, Xyz};
 use crate::walls::{WallLayer, WallsSaid};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.21.0";
+pub const SCHEMA_VERSION: &str = "1.22.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -959,6 +959,12 @@ pub struct OpeningType {
     /// (schema 1.15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transfer_cm2: Option<Fact<Real>>,
+    /// The number in its mark on the drawings, by which it is ordered and built in; doors and
+    /// windows are counted each by themselves (schema 1.22). The counters are `door` and `window` of
+    /// `meta.next_id`: the number of a type that is gone is not given out again, until there is
+    /// another plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
 }
@@ -1137,7 +1143,7 @@ impl Paving {
     }
 }
 
-/// Where water leaves a terrace on a roof (schema 1.19).
+/// Where water leaves a terrace on a roof (schema 1.19) or a flat roof (schema 1.22).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Drain {
@@ -1152,7 +1158,8 @@ pub struct Drain {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum DrainKind {
-    /// In the roof, with a pipe down through the house.
+    /// In the roof, with a pipe down through the house; or, of a flat roof where no winter is, down
+    /// beside it, through the overhang.
     Gully,
     /// Through the parapet into a pipe outside.
     Spout,
@@ -1455,6 +1462,9 @@ pub struct Roof {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thickness_mm: Option<Mm>,
     pub planes: Vec<RoofPlane>,
+    /// Where the water of a flat roof goes (schema 1.22): the screed on it falls to these.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drains: Vec<Drain>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
 }
@@ -2510,5 +2520,26 @@ impl Project {
             things.sort_by(|a, b| a.id.cmp(&b.id));
         }
         self.mep.normalize();
+    }
+
+    /// Gives a number to every type of door and window that has none yet: whatever makes a plan or
+    /// changes one ends with it. In a plan from before there were numbers the drawings count the same
+    /// way.
+    pub fn number_openings(&mut self) {
+        let mut all: Vec<&mut OpeningType> = self.lib.opening_types.iter_mut().collect();
+        all.sort_by(|a, b| crate::ids::cmp_ids(a.id.as_str(), b.id.as_str()));
+        for t in all {
+            let counter = match t.kind {
+                OpeningKind::Door => crate::ids::MARK_COUNTERS[0],
+                OpeningKind::Window => crate::ids::MARK_COUNTERS[1],
+            };
+            let next = self.meta.next_id.entry(counter.to_string()).or_insert(1);
+            let mark = *t.mark.get_or_insert(*next);
+            *next = (*next).max(mark + 1);
+        }
+        let now = SchemaVersion::parse(SCHEMA_VERSION).expect("valid version");
+        if self.meta.schema_version.numbers() < now.numbers() {
+            self.meta.schema_version = now;
+        }
     }
 }

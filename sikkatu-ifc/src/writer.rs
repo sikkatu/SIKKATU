@@ -1446,6 +1446,9 @@ impl<'p> Writer<'p> {
             ("OverallHeight", f(height)),
             ("OverallWidth", f(width)),
         ];
+        if let Some(mark) = self.marks.and_then(|m| m.get(o.id.as_str())) {
+            attrs.push(("Tag", t(mark)));
+        }
         let (entity, pset, scheme, user) = match o.kind {
             OpeningKind::Door => {
                 let operation = map::door_operation(op, o.width_mm.0, hinge_low);

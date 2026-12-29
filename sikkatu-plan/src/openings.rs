@@ -1594,6 +1594,7 @@ fn finish(
                     u_w_m2k: None,
                     shgc: None,
                     transfer_cm2: None,
+                    mark: None,
                     origin: None,
                 }
             }
@@ -1629,6 +1630,7 @@ fn finish(
                     u_w_m2k: None,
                     shgc: None,
                     transfer_cm2: None,
+                    mark: None,
                     origin: None,
                 }
             }

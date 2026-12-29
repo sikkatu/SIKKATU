@@ -109,6 +109,7 @@ fn roof(kind: RoofKind, w: i64, d: i64, o: i64, tan: f64, edge: Option<(f64, i64
         overhang_mm: Mm(o),
         thickness_mm: None,
         planes,
+        drains: Vec::new(),
         origin: None,
     }
 }
@@ -227,6 +228,7 @@ impl Ell {
             overhang_mm: Mm(o),
             thickness_mm: None,
             planes: all.into_iter().map(plane).collect(),
+            drains: Vec::new(),
             origin: None,
         }
     }

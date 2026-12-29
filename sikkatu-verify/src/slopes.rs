@@ -448,6 +448,7 @@ mod tests {
             overhang_mm: Mm(0),
             thickness_mm: None,
             planes: planes.iter().map(plane).collect(),
+            drains: Vec::new(),
             origin: None,
         }
     }

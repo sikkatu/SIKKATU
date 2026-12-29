@@ -8,7 +8,13 @@
 //! `cargo xtask chain` asks it about every drawing of a release, and the tests about the sheets
 //! of roofs of any shape.
 
-use crate::paper::{sheets, wide, P2};
+use std::collections::BTreeMap;
+
+use serde::Serialize;
+use sikkatu_model::{sha256_hex, Sha256Hex};
+
+use crate::form::Stand;
+use crate::paper::{wide, P2};
 
 /// So much of the edge of a text may stand on another one, or beyond the frame, millimetres of
 /// paper: letters are not as wide as the widest of them.
@@ -18,6 +24,8 @@ const LEAST_MM: f64 = 0.25;
 pub(crate) struct Entity<'a> {
     pub(crate) kind: &'a str,
     pub(crate) groups: Vec<(i32, &'a str)>,
+    /// Whether it is of the picture of a dimension.
+    picture: bool,
 }
 
 impl<'a> Entity<'a> {
@@ -118,16 +126,98 @@ pub(crate) fn shown(text: &str) -> Vec<Entity<'_>> {
                 "SECTION" => section = e.text(2).unwrap_or_default(),
                 "BLOCK" => picture = e.text(2).is_some_and(|name| name.starts_with("*D")),
                 "ENDBLK" => picture = false,
-                _ if section == "ENTITIES" || section == "BLOCKS" && picture => out.push(e),
+                "ENDSEC" => {}
+                _ if section == "ENTITIES" => out.push(e),
+                _ if section == "BLOCKS" && picture => out.push(Entity { picture, ..e }),
                 _ => {}
             }
         }
         last = Some(Entity {
             kind: value,
             groups: Vec::new(),
+            picture: false,
         });
     }
     out
+}
+
+/// The text of a paragraph, its rows parted by `\P`: a long one is in pieces, the last of them by
+/// another number.
+pub(crate) fn paragraph(e: &Entity) -> String {
+    let pieces = e.groups.iter().filter(|g| g.0 == 3 || g.0 == 1);
+    pieces.map(|g| g.1).collect()
+}
+
+/// What a drawing holds (PR 6.4), for the list of a release: whoever reads the file back finds the
+/// same or has another drawing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Census {
+    /// How many entities of each kind there are on each layer.
+    pub layers: BTreeMap<String, BTreeMap<String, u64>>,
+    /// The hash of all its strings, the numbers of its dimensions among them: in the order of their
+    /// letters, a line for each.
+    pub texts: Sha256Hex,
+}
+
+impl Census {
+    /// Of entities by their layers and kinds, and of strings.
+    pub(crate) fn of<'a>(
+        all: impl Iterator<Item = (&'a str, &'a str)>,
+        mut texts: Vec<String>,
+    ) -> Census {
+        let mut layers: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
+        for (layer, kind) in all {
+            let own = layers.entry(layer.to_string()).or_default();
+            *own.entry(kind.to_string()).or_default() += 1;
+        }
+        texts.sort_unstable();
+        let lines: String = texts.iter().flat_map(|t| [t.as_str(), "\n"]).collect();
+        Census {
+            layers,
+            texts: sha256_hex(lines.as_bytes()),
+        }
+    }
+
+    /// What of it is otherwise in `found`: `DIM DIMENSION 57 / 56`.
+    pub(crate) fn unlike(&self, found: &Census) -> Vec<String> {
+        let counts = |c: &Census| -> BTreeMap<String, u64> {
+            let of = |(layer, own): (&String, &BTreeMap<String, u64>)| -> Vec<(String, u64)> {
+                own.iter()
+                    .map(|(kind, n)| (format!("{layer} {kind}"), *n))
+                    .collect()
+            };
+            c.layers.iter().flat_map(of).collect()
+        };
+        let (own, there) = (counts(self), counts(found));
+        let of = |all: &BTreeMap<String, u64>, k: &str| all.get(k).copied().unwrap_or(0);
+        let mut keys: Vec<&String> = own.keys().chain(there.keys()).collect();
+        keys.sort();
+        keys.dedup();
+        let unlike = keys.into_iter().filter(|k| of(&own, k) != of(&there, k));
+        let mut out: Vec<String> = unlike
+            .map(|k| format!("{k} {} / {}", of(&own, k), of(&there, k)))
+            .collect();
+        if self.texts != found.texts {
+            out.push("texts".to_string());
+        }
+        out
+    }
+}
+
+/// What the file of a drawing holds.
+pub fn census(dxf: &[u8]) -> Census {
+    let text = String::from_utf8_lossy(dxf);
+    let all = shown(&text);
+    let texts = all.iter().filter_map(|e| match e.kind {
+        "TEXT" => Some(e.text(1).unwrap_or_default().to_string()),
+        "MTEXT" => Some(paragraph(e)),
+        _ => None,
+    });
+    let own = all
+        .iter()
+        .filter(|e| !e.picture)
+        .map(|e| (e.layer(), e.kind));
+    Census::of(own, texts.collect())
 }
 
 /// The texts of a sheet, the numbers of its dimensions among them.
@@ -221,7 +311,7 @@ fn crossing([a, b]: [P2; 2], [c, d]: [P2; 2]) -> Option<P2> {
 /// The dimensions that measure something else than they say, or end at nothing: at no corner, no
 /// middle of a line, no centre, and nowhere an axis crosses a line.
 fn untrue(all: &[Entity]) -> Vec<String> {
-    let drawn = |e: &&Entity| !matches!(e.layer(), "FRAME" | "TITLE" | "TEXT" | "DIM");
+    let drawn = |e: &&Entity| !matches!(e.layer(), "FRAME" | "TITLE" | "PAPER" | "TEXT" | "DIM");
     let mut marks: Vec<P2> = Vec::new();
     let mut lines: Vec<([P2; 2], bool)> = Vec::new();
     for e in all.iter().filter(drawn) {
@@ -278,27 +368,65 @@ fn untrue(all: &[Entity]) -> Vec<String> {
     out
 }
 
+/// The words and the numbers something drawn goes through: a wall, an axis, the line of another
+/// size. One can still read them, so a sheet of a crowded roof may have a few; a plan has none.
+pub fn struck(dxf: &[u8]) -> Vec<String> {
+    let text = String::from_utf8_lossy(dxf);
+    let all = shown(&text);
+    let Some(stand) = Stand::of(&all) else {
+        return Vec::new();
+    };
+    let least = LEAST_MM * stand.scale;
+    let drawn = all
+        .iter()
+        .filter(|e| !matches!(e.layer(), "FRAME" | "TITLE" | "PAPER"));
+    let mut lines: Vec<(&str, [P2; 2])> = Vec::new();
+    for e in drawn.filter(|e| matches!(e.kind, "LINE" | "LWPOLYLINE")) {
+        let points = e.points();
+        let closed = e.kind == "LWPOLYLINE" && e.number(70) as i64 & 1 == 1;
+        let last = points.last().zip(points.first()).filter(|_| closed);
+        let sides = points.windows(2).map(|w| [w[0], w[1]]);
+        lines.extend(
+            sides
+                .chain(last.map(|(a, b)| [*a, *b]))
+                .map(|l| (e.layer(), l)),
+        );
+    }
+    let mut out = Vec::new();
+    for e in all.iter().filter(|e| e.kind == "TEXT") {
+        let room = e.room();
+        let mut on: Vec<&str> = lines
+            .iter()
+            .filter(|l| through(l.1, &room, least))
+            .map(|l| l.0)
+            .collect();
+        on.sort_unstable();
+        on.dedup();
+        if !on.is_empty() {
+            let [x, y] = room[0].map(|v| v.round());
+            let text = e.text(1).unwrap_or_default();
+            out.push(format!(
+                "\"{text}\" at {x}, {y} is struck by {}",
+                on.join(", ")
+            ));
+        }
+    }
+    out
+}
+
 /// What keeps a sheet from being read; empty for one that is in order. A file that is no sheet
 /// of ours, without a frame, says so.
 pub fn faults(dxf: &[u8]) -> Vec<String> {
     let text = String::from_utf8_lossy(dxf);
     let all = shown(&text);
-    // The edge of the paper, its frame, the title block: from the largest to the smallest.
-    let mut rings: Vec<[P2; 2]> = all
-        .iter()
-        .filter(|e| e.kind == "LWPOLYLINE" && e.layer() == "FRAME")
-        .map(|e| about(&e.points()))
-        .collect();
-    let wide_of = |[lo, hi]: &[P2; 2]| hi[0] - lo[0];
-    rings.sort_by(|a, b| wide_of(b).total_cmp(&wide_of(a)));
-    let [_, frame, title] = rings[..] else {
+    let Some(stand) = Stand::of(&all) else {
         return vec!["there is no frame".to_string()];
     };
-    let k = wide_of(&title) / sheets().title_mm[0];
+    let (frame, title, k) = (stand.frame, stand.title, stand.scale);
     let least = LEAST_MM * k;
     let mut out = Vec::new();
     for e in &all {
-        if matches!(e.layer(), "FRAME" | "TITLE") {
+        if matches!(e.layer(), "FRAME" | "TITLE" | "PAPER") {
             continue;
         }
         let points = e.points();
@@ -345,7 +473,7 @@ pub fn faults(dxf: &[u8]) -> Vec<String> {
             format!("\"{text}\" has the line under another text through it")
         }));
     }
-    let of_tables = |e: &&Entity| e.kind == "LINE" && e.layer() == "TITLE";
+    let of_tables = |e: &&Entity| e.kind == "LINE" && matches!(e.layer(), "TITLE" | "FRAME");
     let of_tables: Vec<[P2; 2]> = all
         .iter()
         .filter(of_tables)
@@ -375,7 +503,6 @@ mod tests {
             house: "a house".into(),
             name: "a sheet".into(),
             number: "R-01".into(),
-            of: "1 / 1".into(),
             scale: "1:10".into(),
             date: "01.01.2026".into(),
             units: "mm".into(),

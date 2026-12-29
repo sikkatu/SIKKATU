@@ -19,6 +19,7 @@ use sikkatu_docs::quantities::words::words;
 use sikkatu_docs::quantities::{bvbs, xlsx, Bill, OF_BARS, OF_CONCRETE};
 use sikkatu_ifc::{IfcOptions, Quantity, QuantityOf};
 use sikkatu_model::brought::Brought;
+use sikkatu_model::design::Design;
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::Forces;
 use sikkatu_model::results_file::ResultsFile;
@@ -276,6 +277,10 @@ impl Barred {
         &self.rebar
     }
 
+    pub(crate) fn design(&self) -> &Design {
+        &self.designed.design
+    }
+
     /// For the checks, with the frame of the roof as it stands.
     pub(crate) fn beside<'a>(&'a self, roof: Option<&'a Framed>) -> Beside<'a> {
         Beside {
@@ -470,12 +475,14 @@ pub(crate) fn dressed(
     roof: Option<&Framed>,
     rebar: sikkatu_ifc::Rebar,
 ) -> IfcOptions {
+    let mut marks = bill.marks();
+    marks.extend(sikkatu_docs::arch::opening_marks(model));
     IfcOptions {
         rebar,
         rafters: roof.map(|f| f.frame.clone()),
         quantities: measures(bill),
         bars: counted.drawn(model),
-        marks: bill.marks(),
+        marks,
         ground_mm: bill.ground_mm(),
     }
 }

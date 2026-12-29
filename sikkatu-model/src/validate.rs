@@ -312,7 +312,8 @@ fn check_ids(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
     // the brief), above every number in use.
     for prefix in p.meta.next_id.keys() {
         let known = crate::ids::PREFIXES.contains(&prefix.as_str())
-            || crate::ids::BRIEF_PREFIXES.contains(&prefix.as_str());
+            || crate::ids::BRIEF_PREFIXES.contains(&prefix.as_str())
+            || crate::ids::MARK_COUNTERS.contains(&prefix.as_str());
         if !known {
             let at = format!("/meta/next_id/{prefix}");
             out.push(schema(&[], &at, "unknown id prefix"));

@@ -78,7 +78,10 @@ cargo xtask refs-check --pr N.M
 ```
 
 `cargo test` compares the recorded frames of a roof too (`tests/rafters`); after a change of the
-choice of rafters `cargo xtask rafters-golden --update` writes them.
+choice of rafters `cargo xtask rafters-golden --update` writes them. So it does with the drawings
+of the samples (`tests/drawing`): after a change of a sheet `cargo xtask export-check --update`
+writes what they have, and `chain --update` the hash of the drawings of every house. Look at the
+sheets themselves before that: a hash says that one has changed, not that it can be read.
 
 The other jobs: `cargo deny check licenses sources`; `cargo deny check advisories` for the
 workspace and for every spike (known vulnerabilities; one of the workspace fails the run,

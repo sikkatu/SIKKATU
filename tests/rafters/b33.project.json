@@ -2,7 +2,7 @@
   "meta": {
     "uuid": "00000000-0000-4000-8000-000000000032",
     "title": "b33",
-    "schema_version": "1.21.0",
+    "schema_version": "1.22.0",
     "created_at": "2026-03-01T00:00:00Z",
     "updated_at": "2026-03-01T00:00:00Z",
     "engine_version": "0.0.0",
@@ -12,6 +12,7 @@
       "bem": 42,
       "bh": 5,
       "col": 17,
+      "door": 5,
       "ftg": 40,
       "grd": 14,
       "lvl": 3,
@@ -25,6 +26,7 @@
       "spc": 18,
       "str": 2,
       "wal": 55,
+      "window": 13,
       "wtp": 4
     }
   },
@@ -1968,6 +1970,7 @@
         "material": "pvc",
         "operation": "hinged",
         "depth_mm": 75,
+        "mark": 1,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -1983,6 +1986,7 @@
         "material": "wood",
         "operation": "hinged",
         "depth_mm": 74,
+        "mark": 2,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -1998,6 +2002,7 @@
         "material": "wood",
         "operation": "hinged",
         "depth_mm": 74,
+        "mark": 3,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2013,6 +2018,7 @@
         "material": "aluminium",
         "operation": "sliding",
         "depth_mm": 100,
+        "mark": 4,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2029,6 +2035,7 @@
         "operation": "sliding",
         "depth_mm": 100,
         "custom": true,
+        "mark": 1,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2045,6 +2052,7 @@
         "operation": "hinged",
         "depth_mm": 75,
         "custom": true,
+        "mark": 2,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2061,6 +2069,7 @@
         "operation": "sliding",
         "depth_mm": 100,
         "custom": true,
+        "mark": 3,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2077,6 +2086,7 @@
         "operation": "hinged",
         "depth_mm": 75,
         "custom": true,
+        "mark": 4,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2093,6 +2103,7 @@
         "operation": "hinged",
         "depth_mm": 75,
         "custom": true,
+        "mark": 5,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2109,6 +2120,7 @@
         "operation": "sliding",
         "depth_mm": 100,
         "custom": true,
+        "mark": 6,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2125,6 +2137,7 @@
         "operation": "hinged",
         "depth_mm": 75,
         "custom": true,
+        "mark": 7,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2141,6 +2154,7 @@
         "operation": "sliding",
         "depth_mm": 100,
         "custom": true,
+        "mark": 8,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2157,6 +2171,7 @@
         "operation": "sliding",
         "depth_mm": 100,
         "custom": true,
+        "mark": 9,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2173,6 +2188,7 @@
         "operation": "sliding",
         "depth_mm": 100,
         "custom": true,
+        "mark": 10,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2189,6 +2205,7 @@
         "operation": "sliding",
         "depth_mm": 100,
         "custom": true,
+        "mark": 11,
         "origin": {
           "op": 8,
           "rule": "plan.apply"
@@ -2205,6 +2222,7 @@
         "operation": "sliding",
         "depth_mm": 100,
         "custom": true,
+        "mark": 12,
         "origin": {
           "op": 8,
           "rule": "plan.apply"

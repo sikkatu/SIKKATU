@@ -54,7 +54,7 @@ use crate::edits::{is_users, passports, short};
 use crate::journal::Effect;
 use crate::lang::{of_project, Scope};
 use crate::lock::{lock_project, LockMode};
-use crate::ops::{files_of, op_failed, rules_error, safe_relative};
+use crate::ops::{drawings_of, files_of, op_failed, rules_error, safe_relative};
 use crate::plan::SHEET_FILE;
 use crate::quantities::{dressed, Counted};
 use crate::rafters::{roof_of, Framed};
@@ -379,6 +379,7 @@ fn drafted(
     let options = dressed(model, (&counted, &bill), roof, rebar);
     let mut made = files_of(op, model, analysis, &counted, &options)?;
     made.left_out.extend(counted.no_bars(rebar));
+    made.files.extend(drawings_of(model, &options)?);
     if let Some(late) = loads_late(op, model)? {
         made.files.retain(|f| f.path != MODEL_LOADS);
         made.left_out

@@ -47,6 +47,7 @@ fn roof(rings: &[Ring], z: impl Fn((i64, i64)) -> i64) -> Roof {
         overhang_mm: Mm(0),
         thickness_mm: None,
         planes: rings.iter().map(plane).collect(),
+        drains: Vec::new(),
         origin: None,
     }
 }

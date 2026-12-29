@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.21.0",
+  "title": "Sikkatu project.json, schema 1.22.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -1066,7 +1066,7 @@
       "additionalProperties": false
     },
     "Drain": {
-      "description": "Where water leaves a terrace on a roof (schema 1.19).",
+      "description": "Where water leaves a terrace on a roof (schema 1.19) or a flat roof (schema 1.22).",
       "type": "object",
       "properties": {
         "at": {
@@ -1086,7 +1086,7 @@
     "DrainKind": {
       "oneOf": [
         {
-          "description": "In the roof, with a pipe down through the house.",
+          "description": "In the roof, with a pipe down through the house; or, of a flat roof where no winter is, down\nbeside it, through the overhang.",
           "type": "string",
           "const": "gully"
         },
@@ -4365,6 +4365,15 @@
         "kind": {
           "$ref": "#/$defs/OpeningKind"
         },
+        "mark": {
+          "description": "The number in its mark on the drawings, by which it is ordered and built in; doors and\nwindows are counted each by themselves (schema 1.22). The counters are `door` and `window` of\n`meta.next_id`: the number of a type that is gone is not given out again, until there is\nanother plan.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "material": {
           "anyOf": [
             {
@@ -5033,6 +5042,13 @@
       "description": "A roof: shape and load only; the planes of its slopes with their corners (the\nunderside), and the thickness of the roof above them (schema 1.3; without it 250 mm,\na pitched roof on rafters). `overhang_mm` is how far the eaves reach beyond the axes of\nthe outside walls; beyond a gable the planes may reach less far. `slope_deg` is the slope\nof the middle, down to the eaves unless `edge` says otherwise.",
       "type": "object",
       "properties": {
+        "drains": {
+          "description": "Where the water of a flat roof goes (schema 1.22): the screed on it falls to these.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Drain"
+          }
+        },
         "edge": {
           "description": "The other slope along its eaves (schema 1.13).",
           "anyOf": [

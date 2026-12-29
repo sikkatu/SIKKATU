@@ -64,7 +64,21 @@ pub struct Shape {
     pub holes: Vec<Poly>,
 }
 
+impl From<Poly> for Shape {
+    fn from(outer: Poly) -> Shape {
+        Shape {
+            outer,
+            holes: Vec::new(),
+        }
+    }
+}
+
 impl Shape {
+    /// Its contours, the outer one first.
+    pub fn rings(&self) -> impl Iterator<Item = &Poly> {
+        std::iter::once(&self.outer).chain(&self.holes)
+    }
+
     /// Area in mm²: the outer contour minus the holes.
     pub fn area(&self) -> i128 {
         self.outer.area() - self.holes.iter().map(Poly::area).sum::<i128>()
@@ -136,6 +150,31 @@ pub fn intersection(a: &Poly, b: &Poly) -> Result<Region, GeomError> {
 /// Everything covered by `a` or `b`.
 pub fn union(a: &Poly, b: &Poly) -> Result<Region, GeomError> {
     boolean(a, b, OverlayRule::Union)
+}
+
+/// Everything covered by any of `of` and by none of `cut`, pieces with holes among them; nothing
+/// for none.
+pub fn joined(of: &[Shape], cut: &[Shape]) -> Result<Region, GeomError> {
+    let all = of.iter().chain(cut);
+    check_range(&all.flat_map(Shape::rings).collect::<Vec<_>>())?;
+    // A hole goes round the other way: a place is covered where the turns do not cancel out.
+    let contours = |shapes: &[Shape]| -> Vec<Vec<IPt>> {
+        let one = |s: &Shape| {
+            let holes = s.holes.iter().map(engine_contour).map(|mut h| {
+                h.reverse();
+                h
+            });
+            std::iter::once(engine_contour(&s.outer))
+                .chain(holes)
+                .collect::<Vec<_>>()
+        };
+        shapes.iter().flat_map(one).collect()
+    };
+    Ok(Region::from_engine(contours(of).overlay(
+        &contours(cut),
+        OverlayRule::Difference,
+        FillRule::NonZero,
+    )))
 }
 
 /// The part of `a` outside `b`.
@@ -321,6 +360,30 @@ mod tests {
         assert_eq!(intersection(&a, &b).unwrap().area(), 8_000_000);
         assert_eq!(union(&a, &b).unwrap().area(), 40_000_000);
         assert_eq!(difference(&a, &b).unwrap().area(), 16_000_000);
+    }
+
+    #[test]
+    fn pieces_with_holes_are_joined() {
+        let square =
+            |x: i64, y: i64, a: i64| poly(&[(x, y), (x + a, y), (x + a, y + a), (x, y + a)]);
+        let ring = Shape {
+            outer: square(0, 0, 100),
+            // Whichever way round it is told.
+            holes: vec![poly(&[(20, 20), (20, 80), (80, 80), (80, 20)])],
+        };
+        assert_eq!(
+            joined(std::slice::from_ref(&ring), &[]).unwrap().area(),
+            6400
+        );
+        // Another one covers a half of the hole and goes on over the ring.
+        let over = Shape::from(square(20, 20, 30));
+        let more = Shape::from(square(90, 90, 20));
+        let all = joined(&[ring.clone(), over.clone(), more], &[]).unwrap();
+        assert_eq!((all.area(), all.shapes.len()), (6400 + 900 + 300, 1));
+        // What is cut out may have a hole as well: what is in it stays.
+        let left = joined(&[over], &[ring]).unwrap();
+        assert_eq!(left.area(), 900);
+        assert!(joined(&[], &[]).unwrap().is_empty());
     }
 
     #[test]

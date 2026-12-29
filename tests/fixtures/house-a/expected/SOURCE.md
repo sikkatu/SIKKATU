@@ -1,7 +1,7 @@
-# The frame and the loads of house-a
+# The frame, the loads and the points of house-a
 
-Who: written with sikkatu in PR 4.2 (the frame) and PR 4.3 (the loads)
-Date: 2026-12-23
+Who: written with sikkatu in PR 4.2 (the frame), PR 4.3 (the loads) and PR 6.4 (the points)
+Date: 2026-12-23, the points 2026-12-29
 Source: the plan, the report and the local files of `house-a`; the rules of the plan of sikkatu for the frame, the sizes of `data/struct_rules.json`, the weights of `data/loads.json`, SP 20.13330.2016 (table 8.3, table 7.1), SP 24.13330.2021 (tables 7.2 and 7.3), typed a second time.
 
 `struct.json` is worked out apart from the program (test `derive_house_a`):
@@ -33,3 +33,16 @@ Source: the plan, the report and the local files of `house-a`; the rules of the 
   by what the caps leave free over them, up to the ground beside the house;
 - single loads by hand: the roof on the beams across its slope, by the lever with the
   eaves; the concrete of a beam under a slab, inside and at the edge, and of a grade beam.
+
+`setout.csv` (PR 6.4) are the points the house is set out by, reckoned from `project.json` by a
+program of its own in another language, which shares nothing with this one (test `setout_house_a`,
+the very same to the millimetre). In the order of their kinds, and there by their numbers:
+
+- a column stands where its two axes meet, at the height of its foot;
+- the corners of the plot are as the boundary has them, from the first on, without a height;
+- two axes meet where each of them reaches the other: 4 by 3 here, 12 places, at the level of the
+  ground floor;
+- a pile is where the frame has put it, at the height of its head; it has no mark before there are
+  bars;
+- an outside wall has two ends on its own line, at the level of its storey, and says between which
+  axes and along which one it goes.

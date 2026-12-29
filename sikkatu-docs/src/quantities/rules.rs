@@ -83,6 +83,13 @@ pub fn ground_z_mm() -> i64 {
     *V.get_or_init(|| number(file, "/ground_floor/ground_z_mm")) as i64
 }
 
+/// How thick the bed under the floor on the ground is, mm.
+pub fn bedding_mm() -> f64 {
+    static V: OnceLock<f64> = OnceLock::new();
+    let file = include_str!("../../../data/struct_rules.json");
+    *V.get_or_init(|| number(file, "/ground_floor/bedding_mm"))
+}
+
 pub fn rules() -> &'static Rules {
     static R: OnceLock<Rules> = OnceLock::new();
     R.get_or_init(|| serde_json::from_str(RULES).expect("data/quantity_rules.json"))

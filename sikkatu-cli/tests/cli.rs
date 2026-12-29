@@ -1220,7 +1220,7 @@ fn export_command() {
     let ifc = fs::read(p.join("out/model.ifc")).unwrap();
     assert_eq!(r["result"]["files"][0]["bytes"], ifc.len());
     let (code, out) = run(
-        &["export", "--only", "dxf", "--project", path(&p)],
+        &["export", "--only", "report", "--project", path(&p)],
         &[],
         None,
     );

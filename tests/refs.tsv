@@ -111,9 +111,9 @@ ds-01-03	tests/ds/ds{01..03}/{hand.md,hazards.json,expected.json}	ref	partner	6.
 degenerate	tests/seismic/degenerate.json	ref	partner	6.2
 house-a-hazards	tests/fixtures/house-a/inputs/local/th-hazards.json	sample	PR	6.2
 ds-04	tests/ds/ds04/{hand.md,hazards.json,expected.json}	ref	partner	6.3
-drawing	tests/drawing/{sh01,sh02,sh03,sh04,dim01,plan01}.json tests/drawing/sheets.test.json	ref	coder	6.4
-drawing-golden	tests/drawing/plan01.expected.dxf	golden	PR	6.4
-house-a-setout	tests/fixtures/house-a/expected/setout.csv	ref	partner	6.4
+drawing	tests/drawing/dim01.project.json tests/drawing/narrow/project.json	ref	PR	6.4
+drawing-golden	tests/drawing/{house-a,house-b,narrow}.tsv	golden	PR	6.4
+house-a-setout	tests/fixtures/house-a/expected/setout.csv	ref	PR	6.4
 report-units	tests/report/units_cases.json	ref	coder	6.6
 rationale	tests/chat/rationale.replay.json	recorded	coder	6.6
 fork	tests/fork/{edit.jsonl,expected.diff.json,spans.json,house-b.changes.expected.json,quantities.expected.json}	ref	coder	7.1

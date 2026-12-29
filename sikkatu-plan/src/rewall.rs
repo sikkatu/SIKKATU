@@ -72,6 +72,7 @@ pub fn rewalled(p: &mut Project, before: &Project) -> Rewalled {
     (done.stairs, done.tight) = against_walls(p, before, done.moved_mm.unwrap_or_default());
     done.wider = more_light(p, before);
     crate::terrace::drain(p);
+    p.number_openings();
     done
 }
 
@@ -359,11 +360,13 @@ fn type_as_wide(p: &mut Project, like: &OpeningType, mm: i64) -> OtpId {
         width_mm: Mm(mm),
         custom: true,
         name: fill(&plan_texts().custom_window, &vars),
+        mark: None,
         ..like.clone()
     };
     let same = |x: &&OpeningType| {
         **x == OpeningType {
             id: x.id.clone(),
+            mark: x.mark,
             origin: x.origin.clone(),
             ..t.clone()
         }

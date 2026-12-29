@@ -313,8 +313,8 @@ impl VerifyScope {
 }
 
 /// The parts of a release `export.all {only}` names: `ifc` is the model of the building with
-/// what goes beside it, `schedules` what the house is made of (PR 5.5); the others arrive with
-/// their writers (drawings and report 6, PDF 7).
+/// what goes beside it, `schedules` what the house is made of (PR 5.5), `dxf` the drawings and the
+/// points it is set out by (PR 6.4); the others arrive with their writers (report 6, PDF 7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ExportPart {
@@ -359,7 +359,7 @@ pub struct ExportArgs {
 impl Args for ExportArgs {
     fn check(&self) -> Result<(), ArgsError> {
         match self.only {
-            None | Some(ExportPart::Ifc | ExportPart::Schedules) => Ok(()),
+            None | Some(ExportPart::Ifc | ExportPart::Schedules | ExportPart::Dxf) => Ok(()),
             Some(_) => Err(ArgsError::new("/only", "export-no-writer")),
         }
     }
@@ -1018,10 +1018,12 @@ pub fn rules_error(op: &str, model: &Project, e: Option<Vec<Issue>>) -> CallErro
 /// that cannot be believed, gives no file: `left_out` says why. A house whose plot has a
 /// place on the map goes out as `model.kml` too (PR 4.8), to be seen where it will stand. The
 /// frame of the roof as it stands (`roof.run`, PR 5.7) is in `model.ifc`; its sheets go into
-/// `drawings/`, its schedule into `schedules/`. There are the schedules of the whole house too
-/// (PR 5.5, `crate::quantities`): what it is made of and how much, and what `model.ifc` says of
-/// its elements is the same. Of a house without the bars of a design as it stands those of the
-/// bars are `left_out`.
+/// `drawings/` beside those of the house (PR 6.4, `sikkatu_docs::arch`), its schedule into
+/// `schedules/`. There are the schedules of the whole house too (PR 5.5, `crate::quantities`):
+/// what it is made of and how much, and what `model.ifc` says of its elements is the same. Of a
+/// house without the bars of a design as it stands those of the bars are `left_out`. By
+/// `setout.csv` the house is marked on its plot. The drawings are read back as well (`op-failed`
+/// with `dxf-roundtrip-mismatch`).
 fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: ExportArgs = typed(args)?;
     let roof = crate::rafters::roof_of(ctx.root, model).filter(|f| f.fresh);
@@ -1031,10 +1033,10 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     let options = crate::quantities::dressed(model, (&counted, &bill), roof.as_ref(), rebar);
     let released = crate::solve::released(model, ctx.root)?;
     let mut made = made_of(a.only, model, (&counted, &bill), &released, &options)?;
-    if a.only != Some(ExportPart::Schedules) {
+    if wants(a.only, ExportPart::Ifc) {
         made.left_out.extend(counted.no_bars(rebar));
     }
-    let quantities = (a.only != Some(ExportPart::Ifc)).then(|| bill.summary());
+    let quantities = wants(a.only, ExportPart::Schedules).then(|| bill.summary());
     // A replay repeats the line after a crash and touches no file: no outside program.
     let cad = if ctx.replay {
         None
@@ -1094,8 +1096,9 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         "warnings": report.score().warnings,
         "not_verified": report.not_verified.len(),
     });
-    // The bars are in the schedules, in the model of the building, or in both.
-    let drawn = options.bars.is_some() && a.only != Some(ExportPart::Schedules);
+    // The bars are in the schedules and in the model of the building, the marks they give the piles
+    // among the points to set the house out by.
+    let drawn = options.bars.is_some() && wants(a.only, ExportPart::Ifc);
     let drawn = drawn && rebar != sikkatu_ifc::Rebar::None;
     let manifest = crate::release::manifest(crate::release::ManifestParts {
         model,
@@ -1108,7 +1111,7 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
             None => json!({"rebar": a.rebar}),
         },
         runs: json!({
-            "design": counted.run.as_ref().filter(|_| quantities.is_some() || drawn),
+            "design": counted.run.as_ref().filter(|_| a.only != Some(ExportPart::Ifc) || drawn),
             "roof": roof.as_ref().map(|f| &f.run),
         }),
         run_id: made.run_id,
@@ -1125,13 +1128,26 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
             let odd = sikkatu_verify::quantities::mismatch(&odd);
             return Err(op_failed("export.all", "quantities", &[]).issues(vec![odd]));
         }
+        // And the drawings as they are on the disk.
+        let odd = sikkatu_verify::drawings::differences(dir, &manifest);
+        if !odd.is_empty() {
+            crate::release::discard(ctx.root).map_err(internal)?;
+            let odd = sikkatu_verify::drawings::mismatch(&odd);
+            return Err(op_failed("export.all", "drawings", &[]).issues(vec![odd]));
+        }
         crate::release::swap_in(ctx.root, &manifest).map_err(internal)?;
     }
     Ok(manifest)
 }
 
+/// Whether a release of the part `only`, or of all of them, has `part`.
+fn wants(only: Option<ExportPart>, part: ExportPart) -> bool {
+    only.is_none_or(|o| o == part)
+}
+
 /// The files of a release with all of its parts, or with the part `only`: the model of the
-/// building with what goes beside it, or the schedules.
+/// building with what goes beside it, the drawings with the points the house is set out by, the
+/// schedules.
 fn made_of(
     only: Option<ExportPart>,
     model: &Project,
@@ -1139,21 +1155,44 @@ fn made_of(
     released: &crate::solve::Released,
     options: &sikkatu_ifc::IfcOptions,
 ) -> Result<Made, CallError> {
-    let mut made = match only {
-        // The schedule of the frame of the roof is among them.
-        Some(ExportPart::Schedules) => Made {
-            files: papers_of(model, options)?,
+    let mut made = match wants(only, ExportPart::Ifc) {
+        true => files_of("export.all", model, released, counted, options)?,
+        false => Made {
             counts: json!({}),
             ..Made::default()
         },
-        _ => files_of("export.all", model, released, counted, options)?,
     };
-    match only {
-        Some(ExportPart::Ifc) => made.files.retain(|f| !f.path.contains('/')),
-        Some(ExportPart::Schedules) => made.files.retain(|f| f.path.ends_with(".csv")),
-        _ => {}
+    if wants(only, ExportPart::Dxf) {
+        let all = drawings_of(model, options)?;
+        let count = |f: &crate::release::ReleaseFile| {
+            (
+                f.path.clone(),
+                json!(sikkatu_docs::legible::census(&f.bytes)),
+            )
+        };
+        let counts: serde_json::Map<String, Value> = all.iter().map(count).collect();
+        made.counts["dxf"] = Value::Object(counts);
+        made.files.extend(all);
+        // The marks of the piles are those of the bars in this release.
+        let bars = counted.bars.as_ref().map(|b| b.design());
+        made.files.push(crate::release::ReleaseFile {
+            path: SETOUT.into(),
+            phase: 6,
+            bytes: sikkatu_docs::arch::points(model, bars).csv().into_bytes(),
+        });
     }
-    if only != Some(ExportPart::Ifc) {
+    if wants(only, ExportPart::Schedules) {
+        if let Some(frame) = &options.rafters {
+            made.files.push(crate::release::ReleaseFile {
+                path: format!(
+                    "{}/{}",
+                    crate::quantities::SCHEDULES,
+                    crate::rafters::SCHEDULE
+                ),
+                phase: 5,
+                bytes: sikkatu_docs::rafters::csv(frame).into_bytes(),
+            });
+        }
         made.files
             .extend(crate::quantities::files(model, counted, bill)?);
         made.left_out.extend(counted.left_out(bill));
@@ -1161,29 +1200,32 @@ fn made_of(
     Ok(made)
 }
 
-/// The sheets and the schedule of the frame of the roof, with those of the terraces on the roofs of
-/// the lower storey; without a frame these alone (PR 5.7).
-fn papers_of(
+/// The points a house is set out by, in a release.
+const SETOUT: &str = "setout.csv";
+
+/// The sheets of a house by their numbers: those of the house itself (PR 6.4), those of the frame of
+/// its roof and of the terraces on the roofs of the lower storey, which it may have without a frame
+/// too (PR 5.7).
+pub(crate) fn drawings_of(
     model: &Project,
     options: &sikkatu_ifc::IfcOptions,
 ) -> Result<Vec<crate::release::ReleaseFile>, CallError> {
-    let all = match &options.rafters {
-        Some(frame) => crate::rafters::papers(model, frame)?,
-        None => sikkatu_docs::rafters::of_terraces(model).map_err(internal)?,
+    let uuid = model.meta.uuid.as_str();
+    let name = |id: &str| sikkatu_ifc::guid(uuid, &[id]);
+    let house = sikkatu_docs::arch::papers(model, &name).map_err(internal)?;
+    let roof = match &options.rafters {
+        Some(frame) => sikkatu_docs::rafters::papers(model, frame),
+        None => sikkatu_docs::rafters::of_terraces(model),
     };
-    let one = |(name, bytes): (String, Vec<u8>)| {
-        let of = if name.ends_with(".csv") {
-            crate::quantities::SCHEDULES
-        } else {
-            "drawings"
-        };
-        crate::release::ReleaseFile {
-            path: format!("{of}/{name}"),
-            phase: 5,
+    let one = |phase: u64| {
+        move |(name, bytes): (String, Vec<u8>)| crate::release::ReleaseFile {
+            path: format!("drawings/{name}"),
+            phase,
             bytes,
         }
     };
-    Ok(all.into_iter().map(one).collect())
+    let roof = roof.map_err(internal)?.into_iter().map(one(5));
+    Ok(house.into_iter().map(one(6)).chain(roof).collect())
 }
 
 /// The files made of a house, and what the manifest says of them.
@@ -1274,7 +1316,6 @@ pub(crate) fn files_of(
             bytes,
         });
     }
-    files.extend(papers_of(model, options)?);
     Ok(Made {
         files,
         counts,

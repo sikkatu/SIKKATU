@@ -9,6 +9,7 @@
 //!   what the worst mistake on the site leaves (PR 5.2);
 //! * what the rafters of its roof weigh and how much of their strength is used (PR 5.7);
 //! * how much concrete and shuttering its release says it takes, and its schedules (PR 5.5);
+//! * its drawings (PR 6.4);
 //! * how fast it sways by itself, and what part of it the modes found move (PR 6.1);
 //! * the same project taken the same way once more has the same files, byte for byte;
 //! * with every rectangle of its slabs cut into four the numbers stay where they are.
@@ -91,6 +92,14 @@ pub struct Takes {
     pub written: String,
 }
 
+/// Its drawings (PR 6.4): how many sheets there are of the house itself, and the hash of them all with
+/// the points it is set out by, whatever day it is.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Sheets {
+    pub sheets: usize,
+    pub drawn: String,
+}
+
 /// How it sways by itself (PR 6.1).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Swings {
@@ -131,6 +140,7 @@ pub struct Look {
     /// None under a flat roof.
     pub rafters: Option<Rafters>,
     pub takes: Takes,
+    pub sheets: Sheets,
     /// The files that are not the same when the house goes the same way once more.
     pub unlike: Vec<String>,
     pub finer: Finer,
@@ -228,17 +238,39 @@ fn made(p: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     Ok(out)
 }
 
-/// How many sheets show the frame of a roof, and the hash of them all, whatever day it is.
-fn drawn(p: &Project, f: &RoofFrame) -> Result<(usize, String), String> {
+/// The house on one and the same day: that stands in the title blocks.
+fn on_a_day(p: &Project) -> Result<Project, String> {
     let mut p = p.clone();
     p.meta.updated_at = Timestamp::parse("2026-01-01T00:00:00Z").map_err(|e| e.to_string())?;
-    let all = sikkatu_docs::rafters::papers(&p, f)?;
-    let bytes: Vec<u8> = all
+    Ok(p)
+}
+
+/// How many files there are, and the hash of them all with their names.
+fn hashed(all: &[(String, Vec<u8>)]) -> (usize, String) {
+    let bytes = all
         .iter()
-        .flat_map(|(name, dxf)| name.bytes().chain(dxf.iter().copied()))
-        .collect();
-    let hash = sha256_hex(&bytes).as_str()[..12].to_string();
-    Ok((all.len(), hash))
+        .flat_map(|(name, b)| name.bytes().chain(b.iter().copied()));
+    let bytes: Vec<u8> = bytes.collect();
+    (all.len(), sha256_hex(&bytes).as_str()[..12].to_string())
+}
+
+/// The sheets that show the frame of a roof.
+fn drawn(p: &Project, f: &RoofFrame) -> Result<(usize, String), String> {
+    Ok(hashed(&sikkatu_docs::rafters::papers(&on_a_day(p)?, f)?))
+}
+
+/// The sheets of the house itself, with its points by the design `d`.
+fn sheets(p: &Project, d: &Design) -> Result<Sheets, String> {
+    let p = on_a_day(p)?;
+    // The names in the file of the model are of this project alone.
+    let mut all = sikkatu_docs::arch::papers(&p, &|id| id.to_string())?;
+    let n = all.len();
+    let points = sikkatu_docs::arch::points(&p, Some(d)).csv();
+    all.push(("setout.csv".to_string(), points.into_bytes()));
+    Ok(Sheets {
+        sheets: n,
+        drawn: hashed(&all).1,
+    })
 }
 
 /// What the release of a house, its files `made`, says it is made of.
@@ -295,6 +327,7 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
         }
         Err(_) => None,
     };
+    let sheets = sheets(&model, &bars)?;
     let (first, second) = (made(p)?, made(again)?);
     let mut unlike: Vec<String> = first
         .iter()
@@ -375,6 +408,7 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
         },
         rafters,
         takes: takes(&first)?,
+        sheets,
         unlike,
         finer: Finer {
             sways: apart(periods(&modal)?, periods(&cut.modal)?),

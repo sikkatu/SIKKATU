@@ -25,7 +25,7 @@ mod joint;
 mod notes;
 mod parts;
 mod plan;
-mod table;
+pub(crate) mod table;
 pub(crate) mod terrace;
 mod terrace_joint;
 mod valley;
@@ -35,8 +35,12 @@ mod words;
 pub use buy::csv;
 pub use words::{words, Words};
 
+pub(crate) use cuts::metres;
+pub(crate) use joint::free;
+pub(crate) use plan::holds;
+
 use house::House;
-use joint::{free, Drawing};
+use joint::Drawing;
 use table::Table;
 
 /// Between two joints on a sheet, millimetres of paper.
@@ -522,7 +526,6 @@ pub fn of_terraces(p: &Project) -> Result<Vec<(String, Vec<u8>)>, String> {
 /// The pages with their frames and numbers, as files.
 fn framed(p: &Project, pages: Vec<Page>) -> Result<Vec<(String, Vec<u8>)>, String> {
     let w = words();
-    let count = pages.len();
     let date = date(p);
     let mut out = Vec::new();
     for (i, mut page) in pages.into_iter().enumerate() {
@@ -531,11 +534,10 @@ fn framed(p: &Project, pages: Vec<Page>) -> Result<Vec<(String, Vec<u8>)>, Strin
             house: p.meta.title.to_string(),
             name: page.title,
             number: number(i + 1),
-            of: format!("{} / {count}", i + 1),
             scale: if scale > 1.0 && !page.aslant {
                 format!("1:{}", scale as i64)
             } else {
-                "\u{2014}".into()
+                String::new()
             },
             date: date.clone(),
             units: w.head("units"),
@@ -583,7 +585,7 @@ pub fn unlisted(sheets: &[(String, Vec<u8>)]) -> Vec<String> {
 }
 
 /// The day the house was changed the last, as its sheets tell it.
-fn date(p: &Project) -> String {
+pub(crate) fn date(p: &Project) -> String {
     let ts = p.meta.updated_at.to_string();
     let day = ts.split('T').next().unwrap_or_default();
     let parts: Vec<&str> = day.split('-').collect();
@@ -619,6 +621,33 @@ mod tests {
         };
         let frame = serde_json::from_str(&read("b32-snow.json")).unwrap();
         [(house("b32-snow"), Some(frame)), (house("b33"), None)]
+    }
+
+    /// The first of them, its walls and its parapets of concrete with insulation and a facing before
+    /// it: their joints are the widest there are.
+    fn faced() -> (Project, Option<RoofFrame>) {
+        use sikkatu_model::walls::{LayerOf, WallLayer};
+        let [(mut p, _), _] = terraced();
+        let inside = |t: &sikkatu_model::WallType| {
+            let mut all = p.arch.walls.iter();
+            all.any(|w| !w.external && w.wall_type == t.id)
+        };
+        let outer: Vec<bool> = p.lib.wall_types.iter().map(|t| !inside(t)).collect();
+        for (t, _) in p.lib.wall_types.iter_mut().zip(outer).filter(|o| o.1) {
+            let layer = |of: LayerOf, mm: i64| WallLayer {
+                of,
+                material: (of != LayerOf::Air).then(|| t.material.clone()),
+                thickness_mm: sikkatu_model::Mm(mm),
+                stands: of == LayerOf::Facing,
+            };
+            let all = [
+                (LayerOf::Insulation, 100),
+                (LayerOf::Air, 40),
+                (LayerOf::Facing, 120),
+            ];
+            t.outside = all.map(|(of, mm)| layer(of, mm)).to_vec();
+        }
+        (p, None)
     }
 
     fn papers_of(material: &str) -> Vec<(String, Vec<u8>)> {
@@ -698,11 +727,11 @@ mod tests {
                     let open = texts(dxf).into_iter().find(|t| t.contains(['{', '}']));
                     assert_eq!(open, None, "{what}");
                 }
-                // Each has its scale under its name, and the sheet has one in its corner.
+                // Each has its scale under its name.
                 let own = all.iter().filter(|(name, _)| name.contains("_joints"));
                 let scales = own.map(|(_, dxf)| {
                     let all = texts(dxf);
-                    all.iter().filter(|t| t.starts_with("1:")).count() - 1
+                    all.iter().filter(|t| t.starts_with("1:")).count()
                 });
                 let count = scales.sum::<usize>();
                 assert_eq!(count, f.details.len(), "{material}: {}", lang.tag());
@@ -714,7 +743,7 @@ mod tests {
     /// and an overflow, each called for on the plan; in every language no text stands on another.
     #[test]
     fn the_sheets_of_terraces_can_be_read_in_every_language() {
-        for house in terraced() {
+        for house in terraced().into_iter().chain([faced()]) {
             for lang in Lang::ALL {
                 let all = with(lang, || all_of(&house));
                 let own = decks_of(&all);
@@ -732,9 +761,9 @@ mod tests {
                 }
                 let joints = own[1..].iter().flat_map(|(_, dxf)| {
                     let all = texts(dxf);
-                    // Each has its scale under its name, and the sheet has one in its corner.
+                    // Each has its scale under its name.
                     let scales = all.iter().filter(|t| t.as_str() == "1:10").count();
-                    std::iter::once(scales - 1).collect::<Vec<_>>()
+                    std::iter::once(scales).collect::<Vec<_>>()
                 });
                 assert_eq!(joints.sum::<usize>(), 4, "{what}");
                 if house.1.is_some() {

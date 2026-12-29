@@ -1,0 +1,128 @@
+{
+  "counts": {
+    "dxf": {
+      "drawings/A-10_roof.dxf": {
+        "layers": {
+          "AXIS": {
+            "CIRCLE": 7,
+            "LINE": 14
+          },
+          "COVER": {
+            "LINE": 4
+          },
+          "DIM": {
+            "DIMENSION": 11
+          },
+          "FRAME": {
+            "LINE": 35,
+            "LWPOLYLINE": 1
+          },
+          "HIDDEN": {
+            "LINE": 4
+          },
+          "PAPER": {
+            "LWPOLYLINE": 1
+          },
+          "TEXT": {
+            "LINE": 3,
+            "LWPOLYLINE": 2,
+            "TEXT": 25
+          },
+          "TITLE": {
+            "LINE": 10,
+            "TEXT": 24
+          }
+        },
+        "texts": "4bc70eac3a215dbfed9f05e4d116b16ae200d02d219126e729295efb1d24e451"
+      }
+    }
+  },
+  "engine": {
+    "commit": null,
+    "version": "0.0.0"
+  },
+  "files": [
+    {
+      "bytes": 100535,
+      "path": "drawings/A-10_roof.dxf",
+      "phase": 6,
+      "sha256": "43f13f8f576c9f24fb471ef74ef82f2a586382bef6a84eca3ce36a4753b56d79"
+    }
+  ],
+  "generated_from": "2026-12-29T13:52:03Z",
+  "left_out": [],
+  "model_hash": "e512c78ee9bb575ae5e63303118aa368b8c84ac107c6c53f38bb859a1a016657",
+  "norm_package": {
+    "edition": "2026-12",
+    "hash": "4ea0ae5400c23c40768e48a1693bdb482f300934921e1a02fc51ad32ea577377",
+    "id": "sp-ru"
+  },
+  "options": {
+    "only": "dxf",
+    "rebar": "full"
+  },
+  "project": {
+    "title": "house-a",
+    "uuid": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "rules_hash": "7d89c7ddf0f10329b38eeaf9da8fd5308e88d138c5e4d7e8176a11a632c5f794",
+  "run_id": null,
+  "runs": {
+    "design": null,
+    "roof": null
+  },
+  "schema": 1,
+  "solver": null,
+  "verify": {
+    "checks_run": [
+      "schema",
+      "input",
+      "plan",
+      "stale-plan",
+      "brief",
+      "norm-data",
+      "stale-struct",
+      "load-path",
+      "lateral",
+      "continuity",
+      "piles",
+      "floating",
+      "bearing",
+      "overlap",
+      "relations"
+    ],
+    "checks_skipped": [
+      {
+        "check": "stale-loads",
+        "reason": "no-loads"
+      },
+      {
+        "check": "results",
+        "reason": "no-results"
+      },
+      {
+        "check": "design",
+        "reason": "no-design"
+      },
+      {
+        "check": "bars",
+        "reason": "no-design"
+      },
+      {
+        "check": "rafters",
+        "reason": "no-rafters"
+      },
+      {
+        "check": "export",
+        "reason": "no-release"
+      },
+      {
+        "check": "mesh",
+        "reason": "no-release"
+      }
+    ],
+    "errors": 0,
+    "not_verified": 30,
+    "warnings": 0
+  }
+}

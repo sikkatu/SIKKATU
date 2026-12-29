@@ -7,6 +7,7 @@ pub mod cad_record;
 pub mod chain;
 pub mod chat;
 pub mod design;
+pub mod export_check;
 pub mod geology;
 pub mod ifc_golden;
 pub mod layering;

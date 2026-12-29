@@ -125,10 +125,13 @@ fn a_screen_shows_the_rafters_and_their_sheets() {
         assert_eq!(picture(root, none).unwrap(), None, "{none}");
     }
 
-    // The release has them too, and then they are its.
+    // The release has them too, and then they are its; those of the house itself come first.
     let made = ok("export.all", json!({}), root);
     let v = seen(root);
     assert_eq!(v["files"]["fresh"], true);
+    let numbers = list(&v["sheets"], "number");
+    assert_eq!(numbers[..2], ["A-01", "A-02"]);
+    assert!(numbers.contains(&"R-01"));
     let paths: Vec<PathBuf> = list(&v["sheets"], "path").iter().map(Into::into).collect();
     assert!(paths.iter().all(|p| p.starts_with("drawings")), "{paths:?}");
     let released = made["files"].as_array().unwrap().iter();
@@ -165,8 +168,8 @@ fn a_screen_shows_the_rafters_and_their_sheets() {
     assert!(old.contains("data-sheet") && !old.contains("data-part"));
 }
 
-/// A release that was made before the rafters has none of them: it is not the house as it stands,
-/// though its model has not changed.
+/// A release that was made before the rafters has the drawings of the house without them: it is not
+/// the house as it stands, though its model has not changed.
 #[test]
 fn a_release_without_the_rafters_is_an_old_one() {
     let dir = project(|_| {});
@@ -174,9 +177,11 @@ fn a_release_without_the_rafters_is_an_old_one() {
     ok("export.all", json!({}), root);
     let v = seen(root);
     assert_eq!(
-        (&v["files"]["fresh"], &v["sheets"]),
-        (&json!(true), &Value::Null)
+        (&v["files"]["fresh"], &v["sheets"]["fresh"]),
+        (&json!(true), &json!(true))
     );
+    let numbers = list(&v["sheets"], "number");
+    assert!(numbers.iter().all(|n| n.starts_with("A-")), "{numbers:?}");
     ok("roof.run", json!({}), root);
     assert_eq!(seen(root)["files"]["fresh"], false);
     ok("export.all", json!({}), root);

@@ -703,6 +703,10 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     model.lib.materials.extend(materials);
     model.lib.wall_types.extend(wall_types);
     model.lib.opening_types.extend(opening_types);
+    // A new plan is a new house: its doors and windows are counted from the first again.
+    for counter in sikkatu_model::MARK_COUNTERS {
+        model.meta.next_id.remove(counter);
+    }
     for x in model.levels.iter_mut() {
         x.origin = None;
     }
@@ -723,6 +727,7 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     }
     stamp(model, ctx.seq, "plan.apply");
     model.normalize();
+    model.number_openings();
     let count =
         |k: sikkatu_model::OpeningKind| model.arch.openings.iter().filter(|o| o.kind == k).count();
     let mut out = json!({

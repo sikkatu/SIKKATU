@@ -205,6 +205,7 @@ codes! {
     IfcRoundtripMismatch => "ifc-roundtrip-mismatch", Export, Error;
     IfcMeshFailed => "ifc-mesh-failed", Export, Error;
     DxfRoundtripMismatch => "dxf-roundtrip-mismatch", Export, Error;
+    SheetIncomplete => "sheet-incomplete", Export, Warning;
     QuantityMismatch => "quantity-mismatch", Export, Error;
     PricesInvalid => "prices-invalid", Export, Error;
     EditsNoBaseline => "edits-no-baseline", Export, Error;
@@ -411,7 +412,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 144);
+        assert_eq!(Code::ALL.len(), 145);
         assert_eq!(
             Code::ALL
                 .iter()

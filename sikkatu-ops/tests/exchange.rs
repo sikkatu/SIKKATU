@@ -116,10 +116,20 @@ fn cad_api_publish_skips_same() {
     assert_eq!(r["findings"], json!([]));
     let mut moved = h.moved();
     moved[..2].sort_unstable();
-    // The model after what is read beside it, and the folder makes itself known last.
+    // The model after what is read beside it, its drawings too, and the folder makes itself known
+    // last.
     let all = [
         "manifest.json",
         "model.loads.json",
+        "A-01_plan-lvl-1.dxf",
+        "A-02_plan-lvl-2.dxf",
+        "A-10_roof.dxf",
+        "A-20_sides-1.dxf",
+        "A-30_sections-1.dxf",
+        "A-31_sections-2.dxf",
+        "A-40_doors-windows-1.dxf",
+        "A-50_plot.dxf",
+        "A-51_axes.dxf",
         "model.ifc",
         "folder.json",
     ];
@@ -135,7 +145,7 @@ fn cad_api_publish_skips_same() {
     // The same once more: nothing goes, not even the time.
     let r = h.ok("out.publish", json!({}));
     assert_eq!(r["published"], json!([]));
-    assert_eq!(r["skipped"].as_array().unwrap().len(), 3);
+    assert_eq!(r["skipped"].as_array().unwrap().len(), all.len() - 1);
     assert_eq!(h.moved(), [""; 0]);
 
     // The release is of the same house: its manifest is new, and the title is the title.

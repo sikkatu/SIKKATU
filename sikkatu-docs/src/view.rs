@@ -293,7 +293,12 @@ pub fn look(bodies: &[Solid], eye: &Eye, cut: Option<f64>, deep: f64) -> Seen {
     let front = cut.unwrap_or(f64::MAX);
     for (n, s) in bodies.iter().enumerate() {
         let seen = s.moved(|p| eye.see(p));
-        let far = seen.faces.iter().flatten();
+        // Some have lines alone, and no faces.
+        let far = seen
+            .faces
+            .iter()
+            .flatten()
+            .chain(seen.edges.iter().flatten());
         let (lo, hi) = far.fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[2]), b.max(p[2])));
         if lo > front || cut.is_some() && hi < front - deep {
             continue;
@@ -414,6 +419,16 @@ mod tests {
         // Cut between the two only the farther one is left, whole.
         let s = look(&[near.clone(), far.clone()], &eye(), Some(-55.0), 1e6);
         assert_eq!((long(&s, 0), long(&s, 1)), (0.0, 500.0));
+        // Lines without a face are cut off with the rest.
+        let bare = Solid {
+            faces: Vec::new(),
+            edges: vec![
+                [[0.0, 0.0, 10.0], [0.0, 100.0, 10.0]],
+                [[0.0, 60.0, 0.0], [90.0, 60.0, 0.0]],
+            ],
+        };
+        let s = look(&[bare], &eye(), Some(-55.0), 1e6);
+        assert_eq!(long(&s, 0), 90.0);
         // Cut through the first one: its outline is a cut.
         let s = look(&[near, far], &eye(), Some(-20.0), 30.0);
         assert_eq!(s.cuts.len(), 1);

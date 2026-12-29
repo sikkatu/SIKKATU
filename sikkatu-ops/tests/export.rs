@@ -106,7 +106,8 @@ fn export_writes_the_release() {
     );
     // The files are those the manifest names, and the manifest is on disk as answered,
     // keys sorted. The plot of the sample has a place on the map (PR 4.8). What the house is made
-    // of stands in a directory of its own (PR 5.5, `tests/quantities.rs`).
+    // of stands in a directory of its own (PR 5.5, `tests/quantities.rs`), and so do its drawings
+    // (PR 6.4, `tests/drawings.rs`).
     let ifc = fs::read(dir.join("out/model.ifc")).unwrap();
     let kml = fs::read(dir.join("out/model.kml")).unwrap();
     let files = manifest["files"].as_array().unwrap();
@@ -119,7 +120,9 @@ fn export_writes_the_release() {
     );
     for f in &files[2..] {
         let path = f["path"].as_str().unwrap();
-        assert!(path.starts_with("schedules/") && f["phase"] == 5, "{f}");
+        let phase = if path.starts_with("schedules/") { 5 } else { 6 };
+        let known = phase == 5 || path.starts_with("drawings/A-") || path == "setout.csv";
+        assert!(known && f["phase"] == phase, "{f}");
         let bytes = fs::read(dir.join("out").join(path)).unwrap();
         assert_eq!(f["sha256"], sha256_hex(&bytes).as_str());
     }
@@ -133,8 +136,8 @@ fn export_writes_the_release() {
     );
     assert_eq!(
         fs::read_dir(dir.join("out")).unwrap().count(),
-        4,
-        "model.ifc, model.kml, schedules/ and manifest.json"
+        6,
+        "model.ifc, model.kml, drawings/, setout.csv, schedules/ and manifest.json"
     );
     // The release is fresh, and the check of the release now runs and passes.
     let r = dispatch(&call("out.list", json!({}), &dir), &user());
@@ -173,7 +176,7 @@ fn export_writes_the_release() {
     assert!(export(&dir).ok);
     assert_eq!(tree(&dir.join("out")), before);
     // The parts without a writer are refused by name.
-    for part in ["dxf", "report", "pdf"] {
+    for part in ["report", "pdf"] {
         let r = dispatch(&call("export.all", json!({"only": part}), &dir), &user());
         assert_eq!(code(&r), "bad-args", "{part}");
         let e = r.error.unwrap();

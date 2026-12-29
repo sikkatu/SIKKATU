@@ -615,9 +615,8 @@ const OPEN_SIDE: i64 = 1000;
 /// The rectangles of storey `l` over rooms of the storeys below that no room of its own
 /// covers, the largest first: the opening over a room two storeys high, of two parts where
 /// it is an L.
-fn open_above(v: &Variant, l: &Level) -> Vec<[i64; 4]> {
-    let below = v
-        .levels
+pub(crate) fn open_above(arch: &Arch, levels: &[Level], l: &Level) -> Vec<[i64; 4]> {
+    let below = levels
         .iter()
         .filter(|x| x.elevation_mm < l.elevation_mm)
         .max_by_key(|x| x.elevation_mm);
@@ -625,7 +624,7 @@ fn open_above(v: &Variant, l: &Level) -> Vec<[i64; 4]> {
         return Vec::new();
     };
     let rects = |id: &sikkatu_model::LvlId| -> Vec<&sikkatu_model::Space> {
-        v.arch.spaces.iter().filter(|s| &s.level == id).collect()
+        arch.spaces.iter().filter(|s| &s.level == id).collect()
     };
     let (own, under) = (rects(&l.id), rects(&below.id));
     let lines = |x: bool| -> Vec<i64> {
@@ -815,7 +814,7 @@ pub(crate) fn storey(
     s.element(None);
     // The opening over a room two storeys high has no room of its storey: a cross in each
     // of its parts and its name in the largest (PR 3.16).
-    let parts = open_above(v, l);
+    let parts = open_above(&v.arch, &v.levels, l);
     let meets =
         |a: &[i64; 4], b: &[i64; 4]| a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
     for (n, r) in parts.iter().enumerate() {
@@ -1217,7 +1216,7 @@ mod tests {
             .max_by_key(|l| l.elevation_mm)
             .unwrap()
             .clone();
-        assert!(open_above(&v, &up).is_empty());
+        assert!(open_above(&v.arch, &v.levels, &up).is_empty());
         let at = v
             .arch
             .spaces
@@ -1233,7 +1232,7 @@ mod tests {
             *xs.iter().max().unwrap(),
             *ys.iter().max().unwrap(),
         ];
-        assert_eq!(open_above(&v, &up), [want]);
+        assert_eq!(open_above(&v.arch, &v.levels, &up), [want]);
         // A balcony in the corner of the opening leaves an L: its two parts, the larger
         // first, no floor twice.
         let [x0, y0, x1, y1] = want;
@@ -1243,7 +1242,7 @@ mod tests {
         balcony.contour = vec![at(x0, y0), at(xm, y0), at(xm, ym), at(x0, ym)];
         v.arch.spaces.push(balcony);
         let area = |r: &[i64; 4]| (r[2] - r[0]) * (r[3] - r[1]);
-        let parts = open_above(&v, &up);
+        let parts = open_above(&v.arch, &v.levels, &up);
         assert_eq!(parts.len(), 2, "{parts:?}");
         assert!(area(&parts[0]) >= area(&parts[1]));
         assert_eq!(
@@ -1269,7 +1268,7 @@ mod tests {
             .min_by_key(|l| l.elevation_mm)
             .unwrap()
             .clone();
-        assert!(open_above(&v, &low).is_empty());
+        assert!(open_above(&v.arch, &v.levels, &low).is_empty());
     }
 
     /// The group codes and values of a DXF in text.

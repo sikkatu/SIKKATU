@@ -60,13 +60,13 @@ fn codes(issues: &Value) -> Vec<&str> {
     all.filter_map(|i| i["code"].as_str()).collect()
 }
 
-/// The files of a release, but for the house on the map (PR 4.8), which has nothing of the
-/// analysis.
+/// The files of the model in a release, but for the house on the map (PR 4.8), which has nothing of
+/// the analysis.
 fn released(manifest: &Value) -> Vec<&str> {
     let files = manifest["files"].as_array().unwrap().iter();
     files
         .map(|f| f["path"].as_str().unwrap())
-        .filter(|f| *f != "model.kml" && !f.starts_with("schedules/"))
+        .filter(|f| *f != "model.kml" && f.starts_with("model."))
         .collect()
 }
 

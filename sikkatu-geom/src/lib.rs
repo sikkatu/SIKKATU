@@ -39,7 +39,7 @@ mod overlay;
 mod poly;
 pub mod utm;
 
-pub use overlay::{difference, intersection, union, without, GeomError, Region, Shape};
+pub use overlay::{difference, intersection, joined, union, without, GeomError, Region, Shape};
 pub use poly::{is_closed, Location, Orientation, Poly, Pt, MAX_COORD_MM};
 
 #[cfg(test)]

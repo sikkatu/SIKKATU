@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! A sheet of drawings (PR 5.7): a DXF in millimetres of the house, one to one, with the frame
-//! and the title block of the paper drawn at the scale of the sheet. The formats and scales are
-//! those of `data/sheets.json`, the layers those of `data/layers.json`, letters, lines and
-//! hatches those of `data/drawing_style.json`.
+//! and the title block of the paper drawn at the scale of the sheet. The papers and the title block
+//! are those of the standard ([`crate::form`]), the scales those of `data/sheets.json`, the layers
+//! those of `data/layers.json`, letters, lines and hatches those of `data/drawing_style.json`.
 //!
 //! A dimension is a real `DIMENSION` with the style `SKT_DIM`, and has its picture in a block
 //! too: a program that does not draw dimensions by their style shows the same.
@@ -21,6 +21,10 @@ use acadrust::types::{Color, DxfVersion, LineWeight, Vector2, Vector3};
 use acadrust::xdata::{ExtendedDataRecord, XDataValue};
 use acadrust::Handle;
 use serde::Deserialize;
+use sikkatu_model::lang::{object, ByLang, TextFile};
+
+use crate::form;
+use crate::legible::Census;
 
 pub type P2 = [f64; 2];
 
@@ -42,12 +46,21 @@ struct LayerRule {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Sheets {
+struct SheetsFile {
     #[allow(dead_code)]
     note: String,
-    pub formats_mm: BTreeMap<String, P2>,
+    scales: Vec<f64>,
+    plot: Vec<(String, Vec<f64>)>,
+}
+
+/// The papers of the sheets: what they are and what of them the frame and the title block leave.
+pub struct Sheets {
+    pub formats_mm: &'static BTreeMap<String, P2>,
+    /// From the edge to the frame: on the left, below, on the right and above.
     pub margins_mm: [f64; 4],
     pub scales: Vec<f64>,
+    /// The papers and the scales a plot is tried on.
+    pub plot: Vec<(String, Vec<f64>)>,
     pub title_mm: P2,
 }
 
@@ -114,11 +127,64 @@ pub struct Style {
     hatch_mm: Hatches,
 }
 
+impl Style {
+    /// How high the numbers of the sizes are.
+    pub fn dim_mm(&self) -> f64 {
+        self.dim.text
+    }
+
+    /// How far over the line of a size the middle of its number is.
+    pub fn over_mm(&self) -> f64 {
+        self.dim.over()
+    }
+
+    /// So far from what is measured the lines begin that come to that line.
+    pub fn from_mm(&self) -> f64 {
+        self.dim.from
+    }
+
+    /// How far these go on beyond it, and how long the slanted strokes at its ends are.
+    pub fn beyond_mm(&self) -> f64 {
+        self.dim.beyond
+    }
+
+    pub fn tick_mm(&self) -> f64 {
+        self.dim.tick
+    }
+
+    /// How far such a stroke goes to each side of its place, along the line and across it.
+    pub fn stroke_mm(&self) -> f64 {
+        self.dim.tick * core::f64::consts::FRAC_1_SQRT_2
+    }
+}
+
+impl DimRule {
+    fn over(&self) -> f64 {
+        self.gap + self.text / 2.0 + 0.2
+    }
+}
+
+/// Where the number of a size stands: its middle, along the line from its first point and so far
+/// over it; and how far the line goes on beyond its two ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Number {
+    pub along: f64,
+    pub up: f64,
+    pub beyond: [f64; 2],
+}
+
 pub fn sheets() -> &'static Sheets {
     static S: OnceLock<Sheets> = OnceLock::new();
     S.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/sheets.json"))
-            .expect("data/sheets.json holds the formats of the sheets")
+        let own: SheetsFile = serde_json::from_str(include_str!("../../data/sheets.json"))
+            .expect("data/sheets.json holds the scales of the sheets");
+        Sheets {
+            formats_mm: form::papers(),
+            margins_mm: form::margins(),
+            scales: own.scales,
+            plot: own.plot,
+            title_mm: form::size(),
+        }
     })
 }
 
@@ -174,6 +240,8 @@ pub enum Fill {
     Concrete,
     /// What keeps the warmth in.
     Foam,
+    /// The panes of a window from outside: light, on a layer of their own.
+    Glass,
     /// A screed or a mortar.
     Mortar,
     /// Thin steel is filled.
@@ -207,7 +275,18 @@ pub fn cut_box(k: f64, end: (P2, P2, P2), name: &str) -> [f64; 4] {
 }
 
 /// Where the name of a cut stands, and the box of all that is at that end of its line.
-fn cut_name(k: f64, (at, out, looks): (P2, P2, P2), name: &str) -> (P2, Stand, [f64; 4]) {
+fn cut_name(k: f64, end: (P2, P2, P2), name: &str) -> (P2, Stand, [f64; 4]) {
+    let (foot, stand, _, all) = cut_told(k, end, name, "");
+    (foot, stand, all)
+}
+
+/// The same with the number of the sheet the cut is on beside its name: where that begins too.
+fn cut_told(
+    k: f64,
+    (at, out, looks): (P2, P2, P2),
+    name: &str,
+    sheet: &str,
+) -> (P2, Stand, P2, [f64; 4]) {
     let (a, b) = (plus(at, out, 1.0 * k), plus(at, out, 6.0 * k));
     let head = plus(plus(b, out, -k), looks, 5.0 * k);
     let foot = plus(plus(head, looks, 0.8 * k), out, -0.5 * k);
@@ -227,8 +306,26 @@ fn cut_name(k: f64, (at, out, looks): (P2, P2, P2), name: &str) -> (P2, Stand, [
         Stand::Middle => foot[0] - long / 2.0,
         Stand::Right => foot[0] - long,
     };
-    let far = [left + long, foot[1] + CUT_NAME_MM * k];
-    let all = [a, b, head, [left, foot[1]], far];
+    // The number goes on where the arrow points: beside the name, over it or under it.
+    let (wide, high) = (wide(sheet) * SHEET_NAME_MM * k, SHEET_NAME_MM * k);
+    let beside = match stand {
+        Stand::Left => [left + long + k, foot[1]],
+        Stand::Right => [left - k - wide, foot[1]],
+        Stand::Middle if looks[1] > 0.0 => {
+            [foot[0] - wide / 2.0, foot[1] + (CUT_NAME_MM + 1.0) * k]
+        }
+        Stand::Middle => [foot[0] - wide / 2.0, foot[1] - k - high],
+    };
+    let mut all = vec![
+        a,
+        b,
+        head,
+        [left, foot[1]],
+        [left + long, foot[1] + CUT_NAME_MM * k],
+    ];
+    if !sheet.is_empty() {
+        all.extend([beside, [beside[0] + wide, beside[1] + high]]);
+    }
     let of = |c: usize, f: fn(f64, f64) -> f64, from: f64| all.iter().map(|p| p[c]).fold(from, f);
     let all = [
         of(0, f64::min, f64::MAX),
@@ -236,7 +333,12 @@ fn cut_name(k: f64, (at, out, looks): (P2, P2, P2), name: &str) -> (P2, Stand, [
         of(0, f64::max, f64::MIN),
         of(1, f64::max, f64::MIN),
     ];
-    (foot, stand, all)
+    (foot, stand, beside, all)
+}
+
+/// The box such an end stands in with the number of a sheet.
+pub fn cut_box_on(k: f64, end: (P2, P2, P2), name: &str, sheet: &str) -> [f64; 4] {
+    cut_told(k, end, name, sheet).3
 }
 
 /// How far from the middle of the circle of an axis its line ends, millimetres of paper: the
@@ -245,6 +347,8 @@ pub const BUBBLE_END: f64 = 8.0;
 
 /// The letters of the names of the cuts.
 const CUT_NAME_MM: f64 = 3.5;
+/// How high the number of a sheet beside such a name is.
+const SHEET_NAME_MM: f64 = 2.0;
 
 /// From line to line of a note, by the height of its letters.
 const NOTE_STEP: f64 = 1.5;
@@ -307,17 +411,48 @@ pub fn note_reach(notes: &[Note], scale: f64) -> Option<P2> {
 /// What the title block says.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Title {
+    /// The title of the project.
     pub house: String,
     pub name: String,
     pub number: String,
-    pub of: String,
+    /// `1:50`; empty where the drawings of the sheet have scales of their own.
     pub scale: String,
+    /// The day of the model, `29.12.2026`.
     pub date: String,
+    /// What the numbers of the sheet are in.
     pub units: String,
+}
+
+/// What every title block says of a house.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Block {
+    building: String,
+    stage: String,
+}
+
+fn block() -> &'static Block {
+    static B: ByLang<Block> = ByLang::new();
+    object(TextFile::Texts, "title_block", &B)
+}
+
+/// The month and the year of a day, as a title block has them beside a name: `12.26`.
+fn month(date: &str) -> String {
+    let parts: Vec<&str> = date.split('.').collect();
+    match parts[..] {
+        [_, m, y] if y.len() == 4 => format!("{m}.{}", &y[2..]),
+        _ => date.to_string(),
+    }
 }
 
 /// The application of what the texts of a drawing say to programs.
 const APP: &str = "SKT";
+/// From a height to the shelf of a low mark over it, millimetres of paper.
+const LOW_MM: f64 = 2.5;
+/// Who has drawn the sheet.
+const MAKER: &str = "Sikkatu";
+/// How much room the name of the format has under the frame, millimetres of paper.
+const UNDER_MM: f64 = 50.0;
 const LT_AXIS: &str = "SKT_DASHDOT";
 const LT_DASHED: &str = "SKT_DASHED";
 /// `$INSUNITS` of millimetres.
@@ -524,6 +659,8 @@ pub struct Taken {
     lines: Vec<[P2; 2]>,
     /// Those of them that go from a word to what it is of.
     leads: Vec<[P2; 2]>,
+    /// Lines that are broken off beside a word: it keeps off them where it can, no more.
+    soft: Vec<[P2; 2]>,
 }
 
 impl Taken {
@@ -568,6 +705,12 @@ impl Taken {
         (!self.free(&[*b]), lines)
     }
 
+    /// How many of those lines go on through the box when all is drawn.
+    pub fn through(&self, b: &[f64; 4]) -> usize {
+        let (long, high) = (b[2] - b[0], b[3] - b[1]);
+        crossed(&self.lines, ([b[0], b[1]], [1.0, 0.0]), long, high)
+    }
+
     /// A line from a word to what it is of.
     pub fn lead(&mut self, from: P2, to: P2) {
         self.line(from, to);
@@ -592,6 +735,19 @@ impl Taken {
         self.boxes.push([lo[0], lo[1], hi[0], hi[1]]);
     }
 
+    /// The same for a while: what is told gives it back ([`Taken::release`]).
+    pub fn hold(&mut self, lo: P2, hi: P2) -> usize {
+        self.take(lo, hi);
+        self.boxes.len() - 1
+    }
+
+    /// Leaves the room of such a box free again.
+    pub fn release(&mut self, held: usize) {
+        if let Some(b) = self.boxes.get_mut(held) {
+            *b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        }
+    }
+
     /// Leaves words no room beyond a box.
     pub fn within(&mut self, lo: P2, hi: P2) {
         const FAR: f64 = f64::MAX;
@@ -608,30 +764,14 @@ impl Taken {
         self.lines.push([a, b]);
     }
 
+    /// One that is broken off beside a word.
+    pub fn soft(&mut self, a: P2, b: P2) {
+        self.soft.push([a, b]);
+    }
+
     /// How many of the lines go through a text `long` from `at` along `way`, `high` to its left.
-    fn crossed(&self, (at, way): (P2, P2), long: f64, high: f64) -> usize {
-        let own = |p: P2| {
-            let d = [p[0] - at[0], p[1] - at[1]];
-            [d[0] * way[0] + d[1] * way[1], d[1] * way[0] - d[0] * way[1]]
-        };
-        let through = |[a, b]: &[P2; 2]| {
-            let (a, b) = (own(*a), own(*b));
-            let (mut from, mut to) = (0.0f64, 1.0f64);
-            for (k, most) in [(0, long), (1, high)] {
-                let d = b[k] - a[k];
-                if d.abs() < 1e-9 {
-                    if a[k] <= 0.0 || a[k] >= most {
-                        return false;
-                    }
-                    continue;
-                }
-                let (s, t) = (-a[k] / d, (most - a[k]) / d);
-                from = from.max(s.min(t));
-                to = to.min(s.max(t));
-            }
-            from < to
-        };
-        self.lines.iter().filter(|l| through(l)).count()
+    fn crossed(&self, at: (P2, P2), long: f64, high: f64) -> usize {
+        crossed(&self.lines, at, long, high) + crossed(&self.soft, at, long, high)
     }
 
     /// The first of the places for a text `long` and `high` where nothing is at all.
@@ -642,10 +782,109 @@ impl Taken {
         own.copied()
     }
 
+    /// Those of the places for a text `long` and `high`, with so much air round it, where nothing
+    /// stands and no line goes through that does not make way for a word.
+    pub fn open(&self, places: &[(P2, P2)], [long, high]: P2, air: f64) -> Vec<(P2, P2)> {
+        let clear = |(at, way): &&(P2, P2)| {
+            let up = [-way[1], way[0]];
+            let from = [0, 1].map(|c| at[c] - (way[c] + up[c]) * air);
+            let (long, high) = (long + 2.0 * air, high + 2.0 * air);
+            let free = self.free(&Taken::along(from, *way, long, high));
+            free && crossed(&self.lines, (from, *way), long, high) == 0
+        };
+        places.iter().filter(clear).copied().collect()
+    }
+
+    /// What of all that is in a box: whoever looks for a place there asks about nothing else.
+    pub fn about(&self, b: &[f64; 4]) -> Taken {
+        let meets = |o: &&[f64; 4]| o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3];
+        let boxes = self.boxes.iter().filter(meets).copied().collect();
+        let within = |[p, q]: &&[P2; 2]| {
+            let own = [
+                p[0].min(q[0]),
+                p[1].min(q[1]),
+                p[0].max(q[0]),
+                p[1].max(q[1]),
+            ];
+            own[0] <= b[2] && b[0] <= own[2] && own[1] <= b[3] && b[1] <= own[3]
+        };
+        let lines = self.lines.iter().filter(within).copied().collect();
+        let leads = self.leads.iter().filter(within).copied().collect();
+        let soft = self.soft.iter().filter(within).copied().collect();
+        Taken {
+            boxes,
+            lines,
+            leads,
+            soft,
+        }
+    }
+
+    /// How many lines go beside this one, along X or along Y as it does, nearer than `near`.
+    pub fn beside(&self, [a, b]: [P2; 2], near: f64) -> usize {
+        let k = usize::from((b[1] - a[1]).abs() > (b[0] - a[0]).abs());
+        let own = [a[k].min(b[k]), a[k].max(b[k])];
+        let like = |[c, d]: &&[P2; 2]| {
+            let long = c[k].max(d[k]).min(own[1]) - c[k].min(d[k]).max(own[0]);
+            let level = (c[1 - k] - d[1 - k]).abs() < 1.0;
+            level && long > near && (c[1 - k] - a[1 - k]).abs() < near
+        };
+        self.lines.iter().chain(&self.soft).filter(like).count()
+    }
+
+    /// Where something drawn goes through the stripe between `low` and `high` over a line along
+    /// `way` through `on`, by from where to where along that way; `soft`: the lines that make way
+    /// for a word among it.
+    pub fn across(&self, way: P2, on: P2, stripe: [f64; 2], soft: bool) -> Vec<[f64; 2]> {
+        let [low, high] = stripe;
+        let up = over(way);
+        let of = |p: P2| {
+            let d = [p[0] - on[0], p[1] - on[1]];
+            [p[0] * way[0] + p[1] * way[1], d[0] * up[0] + d[1] * up[1]]
+        };
+        let part = |[a, b]: [P2; 2]| {
+            let ([u, v], [s, t]) = (of(a), of(b));
+            let (mut from, mut to) = (0.0f64, 1.0f64);
+            if (t - v).abs() < 1e-9 {
+                if v <= low || v >= high {
+                    return None;
+                }
+            } else {
+                let ends = [(low - v) / (t - v), (high - v) / (t - v)];
+                from = from.max(ends[0].min(ends[1]));
+                to = to.min(ends[0].max(ends[1]));
+            }
+            let [a, b] = [from, to].map(|k| u + (s - u) * k);
+            (from < to).then_some([a.min(b), a.max(b)])
+        };
+        let lines = self.lines.iter().chain(self.soft.iter().filter(|_| soft));
+        let lines = lines.filter_map(|l| part(*l));
+        let boxes = self.boxes.iter().filter_map(|b| {
+            let all = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(of);
+            let of = |k: usize, f: fn(f64, f64) -> f64, from: f64| {
+                all.iter().map(|p| p[k]).fold(from, f)
+            };
+            let [from, to] = [of(0, f64::min, f64::MAX), of(0, f64::max, f64::MIN)];
+            let there = of(1, f64::min, f64::MAX) < high && low < of(1, f64::max, f64::MIN);
+            there.then_some([from, to])
+        });
+        lines.chain(boxes).collect()
+    }
+
     /// Whether other words leave one of the places for a text `long` and `high` free.
     pub fn is_free(&self, places: &[(P2, P2)], long: f64, high: f64) -> bool {
         let one = |p: &(P2, P2)| self.free(&Taken::along(p.0, p.1, long, high));
         places.iter().any(one)
+    }
+
+    /// The same with so much air round the text.
+    pub fn airy(&mut self, places: &[(P2, P2)], [long, high]: P2, air: f64) -> Option<(P2, P2)> {
+        let off = |(at, way): &(P2, P2), by: f64| {
+            let up = [-way[1], way[0]];
+            ([0, 1].map(|c| at[c] + (way[c] + up[c]) * by), *way)
+        };
+        let wider: Vec<(P2, P2)> = places.iter().map(|p| off(p, -air)).collect();
+        let best = self.first(&wider, long + 2.0 * air, high + 2.0 * air)?;
+        Some(off(&best, air))
     }
 
     /// The best of the places for a text `long` and `high`, the first of those that are alike:
@@ -657,6 +896,53 @@ impl Taken {
         self.boxes.extend(of(&best));
         Some(best)
     }
+}
+
+/// How many of the lines go through a text `long` from `at` along `way`, `high` to its left.
+fn crossed(lines: &[[P2; 2]], (at, way): (P2, P2), long: f64, high: f64) -> usize {
+    let own = |p: P2| {
+        let d = [p[0] - at[0], p[1] - at[1]];
+        [d[0] * way[0] + d[1] * way[1], d[1] * way[0] - d[0] * way[1]]
+    };
+    let through = |[a, b]: &[P2; 2]| {
+        let (a, b) = (own(*a), own(*b));
+        let (mut from, mut to) = (0.0f64, 1.0f64);
+        for (k, most) in [(0, long), (1, high)] {
+            let d = b[k] - a[k];
+            if d.abs() < 1e-9 {
+                if a[k] <= 0.0 || a[k] >= most {
+                    return false;
+                }
+                continue;
+            }
+            let (s, t) = (-a[k] / d, (most - a[k]) / d);
+            from = from.max(s.min(t));
+            to = to.min(s.max(t));
+        }
+        from < to
+    };
+    // Most lines are far from it: those are told by the box round it.
+    let corners = [[0.0, 0.0], [long, 0.0], [long, high], [0.0, high]];
+    let corners = corners.map(|[u, v]| {
+        [
+            at[0] + way[0] * u - way[1] * v,
+            at[1] + way[1] * u + way[0] * v,
+        ]
+    });
+    let ends = |c: usize| {
+        let of = corners.map(|q| q[c]);
+        [
+            of.iter().copied().fold(f64::MAX, f64::min) - 1e-6,
+            of.iter().copied().fold(f64::MIN, f64::max) + 1e-6,
+        ]
+    };
+    let [[x0, x1], [y0, y1]] = [ends(0), ends(1)];
+    let near = |[a, b]: &&[P2; 2]| {
+        let off =
+            |c: usize, low: f64, high: f64| a[c] < low && b[c] < low || a[c] > high && b[c] > high;
+        !off(0, x0, x1) && !off(1, y0, y1)
+    };
+    lines.iter().filter(near).filter(|l| through(l)).count()
 }
 
 /// Where the number of a dimension stands: in the middle of its line, so many rows over that,
@@ -679,7 +965,7 @@ impl Spot {
             Spot::After => (0, long + beside / 2.0),
             Spot::Over(row) => (row, long / 2.0),
         };
-        let first = s.gap + s.text / 2.0 + 0.2;
+        let first = s.over();
         let over = match (row, down) {
             (1.., true) => -first - f64::from(row - 1) * (s.text + 1.0),
             _ => first + f64::from(row) * (s.text + 1.0),
@@ -689,7 +975,7 @@ impl Spot {
 }
 
 /// How wide the number of a dimension is with its gaps, at the scale.
-fn room_of(long: f64, scale: f64) -> f64 {
+pub(crate) fn room_of(long: f64, scale: f64) -> f64 {
     (wide(&format!("{}", long.round() as i64)) * style().dim.text + 1.0) * scale
 }
 
@@ -927,10 +1213,13 @@ pub fn raised_steps(at: &[f64], scale: f64, down: bool) -> f64 {
 }
 
 /// A sheet at its scale: so many millimetres of the house to one of the paper.
+#[derive(Clone)]
 pub struct Paper {
     doc: CadDocument,
     pub scale: f64,
     dims: u32,
+    /// The elements of the model that what is drawn now shows, by their names in its file.
+    of: Vec<String>,
 }
 
 impl Paper {
@@ -983,6 +1272,8 @@ impl Paper {
                 "dashed" => layer.line_type = LT_DASHED.to_string(),
                 _ => {}
             }
+            // The edge of the paper is for the screen.
+            layer.is_plottable = l.name != "PAPER";
             layer.handle = doc.allocate_handle();
             doc.layers.add(layer).map_err(|e| said(&e))?;
         }
@@ -993,13 +1284,36 @@ impl Paper {
             doc,
             scale,
             dims: 0,
+            of: Vec::new(),
         })
     }
 
+    /// The file of the sheet. All that was drawn is in it: that is seen here, by reading it again.
     pub fn bytes(&self) -> Result<Vec<u8>, String> {
-        acadrust::DxfWriter::new(&self.doc)
+        let bytes = acadrust::DxfWriter::new(&self.doc)
             .write_to_vec()
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        let unlike = self.census().unlike(&crate::legible::census(&bytes));
+        match unlike.is_empty() {
+            true => Ok(bytes),
+            false => Err(format!("drawn / in the file: {}", unlike.join(", "))),
+        }
+    }
+
+    /// What has been drawn.
+    fn census(&self) -> Census {
+        let kind = |e: &EntityType| match e {
+            EntityType::Dimension(_) => "DIMENSION",
+            e => e.as_entity().entity_type(),
+        };
+        let all = self.doc.model_space_entities();
+        let all = all.map(|e| (e.common().layer.as_str(), kind(e)));
+        let texts = self.doc.entities().filter_map(|e| match e {
+            EntityType::Text(t) => Some(t.value.clone()),
+            EntityType::MText(t) => Some(t.value.clone()),
+            _ => None,
+        });
+        Census::of(all, texts.collect())
     }
 
     /// Millimetres of paper in those of the house.
@@ -1007,12 +1321,31 @@ impl Paper {
         paper * self.scale
     }
 
-    fn put(&mut self, mut e: EntityType, layer: &str, ink: Ink, owner: Option<Handle>) {
+    /// What is drawn from now on shows these elements of the model, named as its file names them:
+    /// `guid:<name>` in the XDATA of `SKT`, by which SikkatuCAD goes from a line of a sheet to the
+    /// element. None of them: what is drawn belongs to the sheet alone.
+    pub fn shows(&mut self, elements: Vec<String>) {
+        self.of = elements;
+    }
+
+    fn put(&mut self, e: EntityType, layer: &str, ink: Ink, owner: Option<Handle>) {
+        self.put_wide(e, layer, ink.weight(), owner);
+    }
+
+    fn put_wide(&mut self, mut e: EntityType, layer: &str, wide: LineWeight, to: Option<Handle>) {
         let c = e.common_mut();
         c.layer = layer.to_string();
-        c.line_weight = ink.weight();
-        if let Some(h) = owner {
-            c.owner_handle = h;
+        c.line_weight = wide;
+        match to {
+            Some(h) => c.owner_handle = h,
+            None if !self.of.is_empty() => {
+                let mut says = ExtendedDataRecord::new(APP);
+                for name in &self.of {
+                    says.add_value(XDataValue::String(format!("guid:{name}")));
+                }
+                c.extended_data.add_record(says);
+            }
+            None => {}
         }
         // Entities only fail on a handle clash, which a new document does not have.
         let _ = self.doc.add_entity(e);
@@ -1049,15 +1382,25 @@ impl Paper {
     }
 
     pub fn fill(&mut self, ring: &[P2], fill: Fill) {
-        let mut path = BoundaryPath::new();
-        path.add_edge(BoundaryEdge::Polyline(PolylineEdge::new(
-            ring.iter()
-                .map(|p| Vector2::new(r2(p[0]), r2(p[1])))
-                .collect(),
-            true,
-        )));
+        self.fill_all(std::slice::from_ref(&ring.to_vec()), fill);
+    }
+
+    /// The same within several outlines at once: those inside another one are holes in it.
+    pub fn fill_all(&mut self, rings: &[Vec<P2>], fill: Fill) {
+        if rings.is_empty() {
+            return;
+        }
         let mut h = Hatch::solid();
-        h.add_path(path);
+        for ring in rings {
+            let mut path = BoundaryPath::new();
+            path.add_edge(BoundaryEdge::Polyline(PolylineEdge::new(
+                ring.iter()
+                    .map(|p| Vector2::new(r2(p[0]), r2(p[1])))
+                    .collect(),
+                true,
+            )));
+            h.add_path(path);
+        }
         let mm = &style().hatch_mm;
         let mut rows = |step: f64, shift: f64, dashes: &[f64], angle: f64| {
             let (sin, cos) = (libm::sin(angle), libm::cos(angle));
@@ -1071,7 +1414,7 @@ impl Paper {
         };
         let slant = core::f64::consts::FRAC_PI_4;
         let name = match fill {
-            Fill::Solid => "",
+            Fill::Solid | Fill::Glass => "",
             Fill::Concrete => {
                 rows(mm.concrete, 0.0, &[], slant);
                 rows(mm.concrete, 0.5, &[1.2, -0.9], slant);
@@ -1105,7 +1448,12 @@ impl Paper {
             h.pattern.name = name.to_string();
             h.pattern_scale = 1.0;
         }
-        self.put(EntityType::Hatch(Box::new(h)), "HATCH-CUT", Ink::Thin, None);
+        let layer = if fill == Fill::Glass {
+            "GLASS"
+        } else {
+            "HATCH-CUT"
+        };
+        self.put(EntityType::Hatch(Box::new(h)), layer, Ink::Thin, None);
     }
 
     /// One line of text, `high` millimetres of paper, its foot at `at`.
@@ -1208,6 +1556,26 @@ impl Paper {
             (_, Spot::After) => (b, a, [-way[0], -way[1]], Spot::Before),
             _ => (b, a, [-way[0], -way[1]], spot),
         };
+        let long = (b[0] - a[0]) * way[0] + (b[1] - a[1]) * way[1];
+        let room = room_of(long, k);
+        // The line goes on under a number that stands beside it.
+        let over = s.beyond * k;
+        let beside = room + s.tick * k * 0.5;
+        let beyond = match spot {
+            Spot::Before => [beside, over],
+            Spot::After => [over, beside],
+            Spot::Over(_) => [over; 2],
+        };
+        let [at, up] = spot.place(long, room, k, down);
+        let along = at + before_it / 2.0;
+        self.size([a, b], way, on, Number { along, up, beyond });
+    }
+
+    /// The distance from `a` to `b` along `way`, which is read to the right or upwards, on a line
+    /// through `on`.
+    pub(crate) fn size(&mut self, [a, b]: [P2; 2], way: P2, on: P2, n: Number) {
+        let s = &style().dim;
+        let k = self.scale;
         let up = [-way[1], way[0]];
         let of = |p: P2, w: P2| p[0] * w[0] + p[1] * w[1];
         let foot = |p: P2| plus(p, up, of(on, up) - of(p, up));
@@ -1234,18 +1602,9 @@ impl Paper {
             }
         }
         let value = format!("{}", long.round() as i64);
-        let room = room_of(long, k);
-        // The line goes on under a number that stands beside it.
-        let over = s.beyond * k;
-        let beside = room + s.tick * k * 0.5;
-        let [before, after] = match spot {
-            Spot::Before => [beside, over],
-            Spot::After => [over, beside],
-            Spot::Over(_) => [over; 2],
-        };
-        let (from, to) = (plus(p, way, -before), plus(q, way, after));
+        let (from, to) = (plus(p, way, -n.beyond[0]), plus(q, way, n.beyond[1]));
         self.put(line(from, to), "DIM", Ink::Thin, own);
-        let half = s.tick * k * core::f64::consts::FRAC_1_SQRT_2;
+        let half = style().stroke_mm() * k;
         let slant = [way[0] + up[0], way[1] + up[1]];
         for c in [p, q] {
             self.put(
@@ -1255,8 +1614,7 @@ impl Paper {
                 own,
             );
         }
-        let [at, raise] = spot.place(long, room, k, down);
-        let mid = plus(plus(p, way, at + before_it / 2.0), up, raise);
+        let mid = plus(plus(p, way, n.along), up, n.up);
         let turn = libm::atan2(way[1], way[0]);
         self.text_at(&value, mid, s.text, Stand::Middle, turn, "DIM", own);
         // Measured along its line, however far from it each of the two points is.
@@ -1267,7 +1625,9 @@ impl Paper {
         base.style_name = s.style.clone();
         base.block_name = name;
         base.text_middle_point = v3(mid);
-        base.text_user_positioned = spot != Spot::Over(0) || room > long || before_it > 0.0;
+        // Where a program would put it by itself.
+        let there = (n.along - long / 2.0).abs() < 1e-6 && (n.up - s.over() * k).abs() < 1e-6;
+        base.text_user_positioned = !there || room_of(long, k) > long;
         base.actual_measurement = r2(long);
         let d = EntityType::Dimension(Box::new(Dimension::Linear(d)));
         self.put(d, "DIM", Ink::Thin, None);
@@ -1539,6 +1899,15 @@ impl Paper {
         all
     }
 
+    /// The same with the number of the sheet the cut is on beside its name.
+    pub fn cut_mark_on(&mut self, end: (P2, P2, P2), name: &str, sheet: &str) -> [f64; 4] {
+        let (at, out, looks) = end;
+        self.cut_mark(at, out, looks, name);
+        let (_, _, beside, all) = cut_told(self.scale, end, name, sheet);
+        self.sheet(sheet, beside, SHEET_NAME_MM, Stand::Left);
+        all
+    }
+
     /// The box the end of such a line would stand in.
     pub fn cut_box(&self, at: P2, out: P2, looks: P2, name: &str) -> [f64; 4] {
         cut_box(self.scale, (at, out, looks), name)
@@ -1636,18 +2005,58 @@ impl Paper {
     /// The mark of a height with a shelf to its right: a corner that stands on it, or one that
     /// hangs under it.
     pub fn level(&mut self, at: P2, value: &str, up: bool) {
-        let k = if up { 1.0 } else { -1.0 };
         // Its number is over its shelf on either side of the height.
-        let (a, h) = (self.mm(2.0), self.mm(if up { 3.4 } else { 6.6 }));
+        self.level_at(at, value, if up { [3.4, 1.0] } else { [6.6, -1.0] }, true);
+    }
+
+    /// The same as low as it can be, with its shelf to the right or to the left: marks of heights that
+    /// stand one over another.
+    pub fn level_low(&mut self, at: P2, value: &str, up: bool, right: bool) {
+        self.level_at(
+            at,
+            value,
+            if up {
+                [LOW_MM, 1.0]
+            } else {
+                [LOW_MM + 3.1, -1.0]
+            },
+            right,
+        );
+    }
+
+    fn level_at(&mut self, at: P2, value: &str, [h, k]: [f64; 2], right: bool) {
+        let side = if right { 1.0 } else { -1.0 };
+        let (a, h) = (self.mm(2.0), self.mm(h));
         self.line([at[0] - a, at[1] + k * a], at, "TEXT", Ink::Seen);
         self.line(at, [at[0] + a, at[1] + k * a], "TEXT", Ink::Seen);
         let shelf = [at[0], at[1] + k * h];
         self.line(at, shelf, "TEXT", Ink::Thin);
         let high = style().letters_mm.usual;
-        let end = [at[0] + self.mm(wide(value) * high + 1.5), shelf[1]];
+        let end = [at[0] + side * self.mm(wide(value) * high + 1.5), shelf[1]];
         self.line(shelf, end, "TEXT", Ink::Thin);
-        let left = plus(shelf, [0.8, 0.8], self.scale);
-        self.text(value, left, high, Stand::Left, "TEXT");
+        let from = plus(
+            shelf,
+            [side * 0.8, if h > self.mm(3.0) { 0.8 } else { 0.6 }],
+            self.scale,
+        );
+        let stand = if right { Stand::Left } else { Stand::Right };
+        self.text(value, from, high, stand, "TEXT");
+    }
+
+    /// The box a low mark of a height stands in at the scale 1:`k`.
+    pub fn level_box(k: f64, at: P2, value: &str, up: bool, right: bool) -> [f64; 4] {
+        let long = (wide(value) * style().letters_mm.usual + 1.5) * k;
+        let [x0, x1] = if right {
+            [-2.0 * k, long]
+        } else {
+            [-long, 2.0 * k]
+        };
+        let [y0, y1] = if up {
+            [0.0, LOW_MM + 3.1]
+        } else {
+            [-LOW_MM - 3.1, 0.0]
+        };
+        [at[0] + x0, at[1] + y0 * k, at[0] + x1, at[1] + y1 * k]
     }
 
     /// The number of a drawing in its circle with its name, in one line or in more, and its
@@ -1683,80 +2092,56 @@ impl Paper {
         ]
     }
 
-    /// The edge of the paper, its frame and the title block in the lower right corner.
+    /// The edge of the paper, its frame, the title block in the lower right corner and the table
+    /// beside the frame, the lower left corner of the paper at `at`.
     pub fn frame(&mut self, at: P2, format: &str, t: &Title) {
-        let [w, h] = sheets().formats_mm[format];
+        self.shows(Vec::new());
+        let size = sheets().formats_mm[format];
         let k = self.scale;
+        let on = |p: P2| [at[0] + p[0] * k, at[1] + p[1] * k];
         let ring = |a: P2, b: P2| [a, [b[0], a[1]], b, [a[0], b[1]]];
-        let edge = ring(at, [at[0] + w * k, at[1] + h * k]);
-        self.path(&edge, true, "FRAME", Ink::Thin);
+        self.path(&ring(at, on(size)), true, "PAPER", Ink::Thin);
         let [lo, hi] = self.inside(at, format);
         self.path(&ring(lo, hi), true, "FRAME", Ink::Frame);
-        let [tw, th] = sheets().title_mm;
-        let (x, y) = (hi[0] - tw * k, lo[1]);
-        let on = |u: f64, v: f64| [x + u * k, y + v * k];
-        self.path(&ring(on(0.0, 0.0), on(tw, th)), true, "FRAME", Ink::Frame);
-        // The house over the name of the sheet; its number, scale and date on the right.
-        let side = tw - 60.0;
-        for (a, b, ink) in [
-            (on(0.0, 20.0), on(side, 20.0), Ink::Seen),
-            (on(0.0, 6.0), on(tw, 6.0), Ink::Thin),
-            (on(side, 0.0), on(side, th), Ink::Seen),
-            (on(side, 18.0), on(tw, 18.0), Ink::Thin),
-            (on(side + 30.0, 6.0), on(side + 30.0, 30.0), Ink::Thin),
-        ] {
-            self.line(a, b, "FRAME", ink);
-        }
-        let l = &style().letters_mm;
-        // A long name in smaller letters.
-        let fits = |text: &str, room: f64, most: f64| (room / wide(text).max(1.0)).min(most);
-        let s = fits(&t.house, side - 4.0, l.head);
-        self.text(&t.house, on(2.0, 23.0), s, Stand::Left, "TITLE");
-        let rows = lines(&t.name, (side - 4.0) / l.title);
-        let mut s = match rows.len() {
-            1 => l.title,
-            _ => fits(&t.name, 2.0 * (side - 6.0), l.head),
+        let name = match t.scale.is_empty() {
+            true => t.name.clone(),
+            false => format!("{} ({})", t.name, t.scale),
         };
-        // The words may break so that it needs a third line.
-        while lines(&t.name, (side - 4.0) / s).len() > 2 {
-            s *= 0.95;
+        let own = block();
+        let graphs = [
+            ("2", t.house.clone()),
+            ("3", own.building.clone()),
+            ("4", name),
+            ("6", own.stage.clone()),
+            ("7", t.number.clone()),
+            ("9", MAKER.to_string()),
+            ("11.1", MAKER.to_string()),
+            ("13.1", month(&t.date)),
+            ("26", format.to_string()),
+        ];
+        let (all, rows) = form::drawn(size, &graphs);
+        for ([a, b], wide) in all {
+            let e = line(on(a), on(b));
+            self.put_wide(e, "FRAME", LineWeight::Value(wide), None);
         }
-        let rows = lines(&t.name, (side - 4.0) / s);
-        for (i, row) in rows.iter().enumerate() {
-            let v = 11.0 + if rows.len() > 1 { s * 0.8 } else { 0.0 } - i as f64 * s * 1.6;
-            self.text(row, on(2.0, v), s, Stand::Left, "TITLE");
+        for r in rows {
+            let turn = if r.upright {
+                core::f64::consts::FRAC_PI_2
+            } else {
+                0.0
+            };
+            self.text_at(&r.text, on(r.at), r.high, Stand::Left, turn, "TITLE", None);
         }
-        self.text(&t.units, on(2.0, 1.8), l.small, Stand::Left, "TITLE");
-        let mid = |u: f64| u + 15.0;
-        self.text(
-            &t.number,
-            on(mid(side), 21.5),
-            l.title,
-            Stand::Middle,
-            "TITLE",
-        );
-        self.text(
-            &t.of,
-            on(mid(side + 30.0), 22.5),
-            l.usual,
-            Stand::Middle,
-            "TITLE",
-        );
-        self.text(
-            &t.scale,
-            on(mid(side), 10.5),
-            l.head,
-            Stand::Middle,
-            "TITLE",
-        );
-        self.text(
-            &t.date,
-            on(mid(side + 30.0), 10.8),
-            l.usual,
-            Stand::Middle,
-            "TITLE",
-        );
-        self.text("Sikkatu", on(tw - 2.0, 1.8), l.small, Stand::Right, "TITLE");
+        // Under the frame, beside the name of the format: what a builder asks of any sheet.
+        let [left, below, right, _] = sheets().margins_mm;
+        let [wide_mm, _] = sheets().title_mm;
+        let end = size[0] - right - UNDER_MM;
+        let small = 1.8;
+        let said = format!("{} \u{b7} {}", t.units, t.date);
+        let room = end - left.max(end - wide_mm);
+        let high = (room / wide(&said).max(1.0)).min(small);
+        let foot = on([end - 1.0, (below - high) / 2.0]);
+        self.text_at(&said, foot, high, Stand::Right, 0.0, "TITLE", None);
     }
 }
 

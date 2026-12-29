@@ -226,6 +226,29 @@
         ],
         "roofs": [
           {
+            "drains": [
+              {
+                "at": [
+                  4650,
+                  26200
+                ],
+                "kind": "gully"
+              },
+              {
+                "at": [
+                  8950,
+                  24100
+                ],
+                "kind": "gully"
+              },
+              {
+                "at": [
+                  13450,
+                  24100
+                ],
+                "kind": "gully"
+              }
+            ],
             "id": "rof-1",
             "kind": "flat",
             "overhang_mm": 600,
@@ -256,7 +279,7 @@
               }
             ],
             "slope_deg": 0,
-            "thickness_mm": 100
+            "thickness_mm": 240
           }
         ],
         "rooms_from": "db773427d2ad00eb06ae42568222f0a13abb29e2134909c5ea33094ef6dde187",
@@ -1679,6 +1702,29 @@
         ],
         "roofs": [
           {
+            "drains": [
+              {
+                "at": [
+                  4050,
+                  25600
+                ],
+                "kind": "gully"
+              },
+              {
+                "at": [
+                  9250,
+                  25600
+                ],
+                "kind": "gully"
+              },
+              {
+                "at": [
+                  9600,
+                  21650
+                ],
+                "kind": "gully"
+              }
+            ],
             "id": "rof-1",
             "kind": "flat",
             "overhang_mm": 600,
@@ -1709,7 +1755,7 @@
               }
             ],
             "slope_deg": 0,
-            "thickness_mm": 100
+            "thickness_mm": 240
           }
         ],
         "rooms_from": "db773427d2ad00eb06ae42568222f0a13abb29e2134909c5ea33094ef6dde187",
@@ -3154,6 +3200,29 @@
         ],
         "roofs": [
           {
+            "drains": [
+              {
+                "at": [
+                  7500,
+                  28650
+                ],
+                "kind": "gully"
+              },
+              {
+                "at": [
+                  7900,
+                  21600
+                ],
+                "kind": "gully"
+              },
+              {
+                "at": [
+                  10000,
+                  24400
+                ],
+                "kind": "gully"
+              }
+            ],
             "id": "rof-1",
             "kind": "flat",
             "overhang_mm": 600,
@@ -3184,7 +3253,7 @@
               }
             ],
             "slope_deg": 0,
-            "thickness_mm": 100
+            "thickness_mm": 240
           }
         ],
         "rooms_from": "db773427d2ad00eb06ae42568222f0a13abb29e2134909c5ea33094ef6dde187",

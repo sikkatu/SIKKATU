@@ -126,6 +126,7 @@ fn roof(kind: RoofKind, [x0, y0, x1, y1]: [i64; 4], o: i64) -> Roof {
         overhang_mm: Mm(o),
         thickness_mm: None,
         planes: rings.into_iter().map(plane).collect(),
+        drains: Vec::new(),
         origin: None,
     }
 }

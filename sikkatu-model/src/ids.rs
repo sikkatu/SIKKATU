@@ -24,6 +24,9 @@ pub const PREFIXES: [&str; 26] = [
 /// Their counters live in `meta.next_id` too.
 pub const BRIEF_PREFIXES: [&str; 2] = ["as", "q"];
 
+/// The counters of the marks of doors and of windows, in `meta.next_id` as well.
+pub const MARK_COUNTERS: [&str; 2] = ["door", "window"];
+
 /// Splits `wal-12` into `("wal", 12)`. The prefix is lowercase ASCII letters, the
 /// number has no leading zero and is at least 1.
 pub fn split_id(s: &str) -> Option<(&str, u64)> {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
 //! `cargo xtask --help` lists the commands; each one is a module of the
-//! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
+//! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`, `export_check`,
 //! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`, `structure`,
 //! `loads`, `solve`, `rafters`, `mep`, `second`, `chain`, `trace`, `smoke`, `operit`).
 
@@ -23,6 +23,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("refs-check") => xtask::refs::run(&rest),
         Some("verify-golden") => xtask::verify_golden::run(&rest),
         Some("ifc-golden") => xtask::ifc_golden::run(&rest),
+        Some("export-check") => xtask::export_check::run(&rest),
         Some("cad-record") => xtask::cad_record::run(&rest),
         Some("brief-golden") => xtask::brief::run(&rest),
         Some("llm-eval") => xtask::brief::eval(&rest),
@@ -66,6 +67,9 @@ fn print_help() {
         "  verify-golden [--update] the answers of verify.all on the samples against tests/verify/"
     );
     println!("  ifc-golden [--update]    the IFC files of the samples against tests/ifc/");
+    println!(
+        "  export-check [--only PART] [--update]\n                           the releases of the samples read back; their drawings against tests/drawing/"
+    );
     println!(
         "  cad-record --cadtool PATH --version TEXT\n                           record mesh_report of SikkatuCAD on the samples into tests/cad/"
     );

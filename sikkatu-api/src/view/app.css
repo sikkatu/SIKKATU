@@ -360,6 +360,7 @@ svg .pile > .on { stroke: var(--bad); stroke-width: 160; paint-order: stroke; }
 .sheet .paper { fill: var(--card); }
 .sheet path { stroke: var(--ink); }
 .sheet .solid { fill: var(--ink); }
+.sheet .glass { stroke: none; fill: var(--window); opacity: .16; }
 .sheet .note, .sheet .hidden { stroke: var(--thin); }
 .sheet .hatch { stroke: var(--axis); }
 .sheet .axis { stroke: var(--bad); opacity: .7; }

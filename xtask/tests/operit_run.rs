@@ -738,14 +738,17 @@ fn a_house_is_made_with_the_tools() {
     let all = v["saved"].as_array().unwrap();
     assert_eq!(all.len(), files, "{v}");
     assert_eq!(all[0], saved);
-    // The model, its sheets, the schedule of the rafters and what else the house takes.
+    // The model, the points it is set out by, the sheets of the house and of its roof, the schedule
+    // of the rafters and what else the house takes.
     let papers = |of: &str| {
-        let at = format!("/sdcard/Download/Sikkatu/dom/{of}/");
+        let at = format!("/sdcard/Download/Sikkatu/dom/{of}");
         let own = all.iter().filter(|f| f.as_str().unwrap().starts_with(&at));
         own.count()
     };
-    assert_eq!(papers("drawings"), sheets);
-    assert_eq!(papers("schedules"), files - sheets - 1);
+    assert_eq!(papers("drawings/R-"), sheets);
+    assert!(papers("drawings/A-") > 7, "{v}");
+    assert_eq!(papers("setout.csv"), 1);
+    assert_eq!(papers("schedules/"), files - papers("drawings/") - 2);
     for name in ["rafters.csv", "quantities.xlsx"] {
         let name = format!("/sdcard/Download/Sikkatu/dom/schedules/{name}");
         assert!(all.contains(&json!(name)), "{v}");

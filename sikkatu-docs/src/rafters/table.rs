@@ -238,6 +238,13 @@ pub fn notes(p: &mut Paper, name: &str, all: &[String], at: P2, room: f64) -> f6
     y
 }
 
+/// How high such notes are, millimetres of paper.
+pub fn notes_high(all: &[String], room: f64) -> f64 {
+    let rows = |t: &String| lines(t, (room - 7.0) / style().letters_mm.usual).len() as f64;
+    let each = all.iter().map(|t| rows(t) * (LINE + 0.3) + 1.2);
+    NAME + 3.0 + each.sum::<f64>()
+}
+
 /// As wide as the longest of the cells of a column, with its gaps.
 pub fn fits<'a>(cells: impl Iterator<Item = &'a String>, least: f64) -> f64 {
     let high = style().letters_mm.usual;

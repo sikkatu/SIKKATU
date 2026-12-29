@@ -6,9 +6,11 @@
 //! published the release). Anything else is `ifc-roundtrip-mismatch`. The schedules have to sum
 //! up to the `quantities` of the manifest, and those to the house ([`crate::quantities`],
 //! PR 5.5) and to what the parts and the bars of `model.ifc` say they are made of (PR 5.6), else it
-//! is `quantity-mismatch`.
+//! is `quantity-mismatch`. The drawings have to be those that were counted there, and one has to be
+//! able to build by them ([`crate::drawings`], PR 6.4), else it is `dxf-roundtrip-mismatch` or
+//! `sheet-incomplete`.
 //!
-//! Without a release (no `out/manifest.json`, or a manifest with neither) the check does not
+//! Without a release (no `out/manifest.json`, or a manifest with none of these) the check does not
 //! run: `checks_skipped` says `no-release`. The release of an older model is checked all the same:
 //! the files are held against what was written, not against the model of today (`out.list` says
 //! whether the release is fresh).
@@ -22,6 +24,7 @@ use sikkatu_ifc::{mismatch_issue, read_back, Census, Measured};
 use sikkatu_model::{Code, Issue};
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
+use crate::drawings::{self, lists_drawings};
 use crate::quantities::{differences, in_model, mismatch};
 
 pub const EXPORT: &str = "export";
@@ -55,7 +58,12 @@ impl Check for ExportCheck {
     }
 
     fn codes(&self) -> Vec<Code> {
-        vec![Code::IfcRoundtripMismatch, Code::QuantityMismatch]
+        vec![
+            Code::IfcRoundtripMismatch,
+            Code::QuantityMismatch,
+            Code::DxfRoundtripMismatch,
+            Code::SheetIncomplete,
+        ]
     }
 
     fn skip(&self, ctx: &CheckCtx) -> Option<&'static str> {
@@ -67,10 +75,10 @@ impl Check for ExportCheck {
         }
         // A manifest that does not parse is a release that does not read back: `run`
         // says so.
-        match manifest(ctx) {
-            Some(m) if !lists_ifc(&m) && m["quantities"].is_null() => Some(NO_RELEASE),
-            _ => None,
-        }
+        let holds = |m: &Value| lists_ifc(m) || !m["quantities"].is_null() || lists_drawings(m);
+        manifest(ctx)
+            .is_some_and(|m| !holds(&m))
+            .then_some(NO_RELEASE)
     }
 
     fn run(&self, ctx: &CheckCtx) -> CheckReport {
@@ -92,6 +100,11 @@ impl Check for ExportCheck {
             if !diff.is_empty() {
                 issues.push(mismatch(&diff));
             }
+            let diff = drawings::differences(dir, m);
+            if !diff.is_empty() {
+                issues.push(drawings::mismatch(&diff));
+            }
+            issues.extend(drawings::incomplete(dir, m, now.then_some(ctx.model)));
         }
         CheckReport {
             check: EXPORT,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The terraces on the roof of the lower storey (PR 5.7): whether the house stands where winters
-//! are, and where the water of a terrace goes.
+//! are, and where the water of a terrace goes. A flat roof has its gullies by the same rules
+//! (PR 6.4).
 //!
 //! Where there is a winter the pipes stand in the warm house: two gullies at the least, so far
 //! from the parapet that the waterproofing round them can be laid, each beside a wall of the storey
@@ -10,11 +11,15 @@
 //! the nearest: the screed is the thinner. An overflow goes through the parapet as near to a drain
 //! as it can.
 
-use sikkatu_geom::{Location, Pt};
+use sikkatu_geom::{Location, Poly, Pt};
+use sikkatu_model::extent::free_floor;
 use sikkatu_model::facade::type_of;
 use sikkatu_model::terrace::{on_parapet_mm, parapet_of, terrace_rules};
 use sikkatu_model::units::poly;
-use sikkatu_model::{Drain, DrainKind, Mm, OpenSky, Paving, Project, Space, SpcId, Wall, Xy};
+use sikkatu_model::{
+    Drain, DrainKind, LvlId, Mm, OpenSky, Paving, Project, Roof, RoofKind, RoomKind, Space, SpcId,
+    Wall, Xy,
+};
 use sikkatu_struct::place_of;
 use sikkatu_verify::layout::{wall_line, WallLine};
 
@@ -248,6 +253,83 @@ fn farthest(points: &[(i64, i64)], drains: &[(i64, i64)]) -> i64 {
     points.iter().map(far).max().unwrap_or(0)
 }
 
+/// The ways of the water from all the points to the nearest of `drains`, added up.
+fn together(points: &[(i64, i64)], drains: &[(i64, i64)]) -> i64 {
+    let near = |p: &(i64, i64)| {
+        let of = |d: &(i64, i64)| (d.0 - p.0).abs().max((d.1 - p.1).abs());
+        drains.iter().map(of).min().unwrap_or(0)
+    };
+    points.iter().map(near).sum()
+}
+
+/// The corners of a contour and a net of points in it.
+fn net(contour: &Poly) -> Vec<(i64, i64)> {
+    let xs = || contour.points().iter().map(|q| q.x);
+    let ys = || contour.points().iter().map(|q| q.y);
+    let (x0, x1) = (xs().min().unwrap_or(0), xs().max().unwrap_or(0));
+    let (y0, y1) = (ys().min().unwrap_or(0), ys().max().unwrap_or(0));
+    let net = (y0..=y1)
+        .step_by(300)
+        .flat_map(|y| (x0..=x1).step_by(300).map(move |x| (x, y)));
+    let inside = |q: &(i64, i64)| contour.locate(Pt::new(q.0, q.1)) != Location::Outside;
+    let net = net.filter(inside);
+    net.chain(contour.points().iter().map(|q| (q.x, q.y)))
+        .collect()
+}
+
+/// The `want` places of `spots` from which the farthest of `points` is the nearest: the best two
+/// together, then one more after another where it helps most, all of the points where the farthest
+/// does not tell. No two are nearer to each other than `apart`, or than a half of it where the spots
+/// leave no other choice.
+fn best_of(points: &[(i64, i64)], spots: &[Spot], want: usize, apart: i64) -> Vec<(i64, i64)> {
+    let fall = terrace_rules().fall_pct / 100.0;
+    let off = |a: (i64, i64), b: (i64, i64), least: i64| {
+        let d = (a.0 - b.0, a.1 - b.1);
+        d.0 * d.0 + d.1 * d.1 >= least * least
+    };
+    let ways = [apart, apart / 2, 0];
+    let mut taken: Vec<(i64, i64)> = Vec::new();
+    if want >= 2 && spots.len() >= 2 {
+        let two = ways.iter().find_map(|least| {
+            let mut best: Option<(i64, usize, usize)> = None;
+            for i in 0..spots.len() {
+                for j in i + 1..spots.len() {
+                    let (a, b) = (&spots[i], &spots[j]);
+                    if !off(a.at, b.at, *least) {
+                        continue;
+                    }
+                    let far = farthest(points, &[a.at, b.at]);
+                    let cost = (fall * far as f64).round() as i64 + a.cost + b.cost;
+                    if best.is_none_or(|x| (cost, i, j) < x) {
+                        best = Some((cost, i, j));
+                    }
+                }
+            }
+            best
+        });
+        taken.extend(two.iter().flat_map(|b| [spots[b.1].at, spots[b.2].at]));
+    }
+    while taken.len() < want && taken.len() < spots.len() {
+        let cost = |k: usize| {
+            let all = [&taken[..], &[spots[k].at]].concat();
+            let far = farthest(points, &all);
+            let cost = (fall * far as f64).round() as i64 + spots[k].cost;
+            (cost, together(points, &all), k)
+        };
+        let free = |least: i64| {
+            let own = (0..spots.len()).filter(|k| !taken.contains(&spots[*k].at));
+            own.filter(|k| taken.iter().all(|q| off(*q, spots[*k].at, least)))
+                .min_by_key(|k| cost(*k))
+        };
+        let Some(k) = ways.iter().find_map(|least| free(*least)) else {
+            break;
+        };
+        taken.push(spots[k].at);
+    }
+    taken.sort_unstable();
+    taken
+}
+
 /// Where the water of the terrace `s` goes.
 fn drained(p: &Project, s: &Space) -> Vec<Drain> {
     let r = terrace_rules();
@@ -255,20 +337,7 @@ fn drained(p: &Project, s: &Space) -> Vec<Drain> {
     let round = round(p, s);
     let sides = sides(p, s, &round);
     let parapets = || sides.iter().filter(|x| x.of.parapet);
-    let points: Vec<(i64, i64)> = {
-        let xs = || contour.points().iter().map(|q| q.x);
-        let ys = || contour.points().iter().map(|q| q.y);
-        let (x0, x1) = (xs().min().unwrap_or(0), xs().max().unwrap_or(0));
-        let (y0, y1) = (ys().min().unwrap_or(0), ys().max().unwrap_or(0));
-        let net = (y0..=y1)
-            .step_by(300)
-            .flat_map(|y| (x0..=x1).step_by(300).map(move |x| (x, y)));
-        let inside =
-            |q: &(i64, i64)| contour.locate(sikkatu_geom::Pt::new(q.0, q.1)) != Location::Outside;
-        let net = net.filter(inside);
-        net.chain(contour.points().iter().map(|q| (q.x, q.y)))
-            .collect()
-    };
+    let points = net(&contour);
     let area = contour.area() as f64 / 1e6;
     let warm = s.open_sky.as_ref().is_some_and(|k| k.insulation_mm.0 == 0);
     let from_ends = [r.drains.from_parapet_mm; 2];
@@ -295,35 +364,7 @@ fn drained(p: &Project, s: &Space) -> Vec<Drain> {
     }
     let least = if warm { 1 } else { r.drains.least };
     let want = ((area / r.drains.each_m2).ceil() as usize).max(least);
-    let mut taken: Vec<(i64, i64)> = Vec::new();
-    if want >= 2 && spots.len() >= 2 {
-        // The best two together, then one more where it helps most.
-        let mut best: Option<(i64, usize, usize)> = None;
-        for i in 0..spots.len() {
-            for j in i + 1..spots.len() {
-                let (a, b) = (&spots[i], &spots[j]);
-                let far = farthest(&points, &[a.at, b.at]);
-                let cost = (r.fall_pct / 100.0 * far as f64).round() as i64 + a.cost + b.cost;
-                if best.is_none_or(|x| (cost, i, j) < x) {
-                    best = Some((cost, i, j));
-                }
-            }
-        }
-        taken.extend(best.iter().flat_map(|b| [spots[b.1].at, spots[b.2].at]));
-    }
-    while taken.len() < want && taken.len() < spots.len() {
-        let cost = |k: usize| {
-            let all = [&taken[..], &[spots[k].at]].concat();
-            let far = farthest(&points, &all);
-            (r.fall_pct / 100.0 * far as f64).round() as i64 + spots[k].cost
-        };
-        let free = (0..spots.len()).filter(|k| !taken.contains(&spots[*k].at));
-        let Some(k) = free.min_by_key(|k| (cost(*k), *k)) else {
-            break;
-        };
-        taken.push(spots[k].at);
-    }
-    taken.sort_unstable();
+    let taken = best_of(&points, &spots, want, 0);
     let kind = if warm {
         DrainKind::Spout
     } else {
@@ -359,12 +400,298 @@ pub fn drains(p: &Project) -> Vec<(SpcId, Vec<Drain>)> {
     all.map(|s| (s.id.clone(), drained(p, s))).collect()
 }
 
-/// Gives the terraces of `p` their drains.
+/// How far the axis of a pipe in the corner of a room is from the faces of its walls, mm: the box
+/// round it is as small as it can be.
+const IN_CORNER_MM: i64 = 150;
+/// How far the axis of a pipe beside the house is from the face of the wall, mm.
+const OUTSIDE_MM: i64 = 150;
+/// Two gullies of a flat roof are no nearer to each other than this, mm: a half of the side of the
+/// square each of them is for (`drains.each_m2`). Nearer ones do the work of one.
+const APART_MM: i64 = 3500;
+
+/// The places a gully of a flat roof may have in the house: in the corners of the rooms of the
+/// highest storey, where the pipe is hidden in a box, best where nobody sleeps or sits. It goes on
+/// down beside a wall of every storey below, through no door and before no window.
+fn in_corners(p: &Project) -> Vec<Spot> {
+    let mut levels: Vec<_> = p.levels.iter().collect();
+    levels.sort_by_key(|l| -l.elevation_mm.0);
+    let Some(top) = levels.first() else {
+        return Vec::new();
+    };
+    // What it costs to have a pipe in a room, against the rise of the falls, mm.
+    let cost = |k: RoomKind| match k {
+        RoomKind::Bathroom | RoomKind::Toilet | RoomKind::Utility | RoomKind::Storage => 0,
+        RoomKind::Hall | RoomKind::Corridor | RoomKind::Kitchen => 10,
+        _ => 30,
+    };
+    let wells = |q: Pt| {
+        let mut all = p.arch.stairs.iter();
+        all.any(|t| {
+            let (a, b) = (&t.rect.min, &t.rect.max);
+            a.0 .0 <= q.x && q.x <= b.0 .0 && a.1 .0 <= q.y && q.y <= b.1 .0
+        })
+    };
+    // How far a place is from the nearest wall of a storey, and none in a wall, in a door or before
+    // a window.
+    let beside = |q: Pt, level: &LvlId| -> Option<i64> {
+        let mut near = i64::MAX;
+        for w in p.arch.walls.iter().filter(|w| &w.level == level) {
+            let (Some(l), Some(t)) = (wall_line(w), type_of(p, w)) else {
+                continue;
+            };
+            let (along, across) = if l.along_x { (q.x, q.y) } else { (q.y, q.x) };
+            if along < l.lo || along > l.hi {
+                continue;
+            }
+            let [inside, outside] = t.faces();
+            let face = inside.max(outside).ceil() as i64;
+            let off = (across - l.pos).abs() - face;
+            if off < IN_CORNER_MM - 50 {
+                return None;
+            }
+            let holes = p.arch.openings.iter().filter(|o| o.host == w.id);
+            let mut holes = holes.map(|o| l.span_of(o));
+            let before = holes.any(|h| h.0 - CLEAR_MM < along && along < h.1 + CLEAR_MM);
+            if before && off < 600 {
+                return None;
+            }
+            near = near.min(off);
+        }
+        Some(near)
+    };
+    let mut out = Vec::new();
+    for s in p
+        .arch
+        .spaces
+        .iter()
+        .filter(|s| s.level == top.id && s.open_sky.is_none())
+    {
+        for (ring, _) in free_floor(p, s) {
+            let n = ring.len();
+            for i in 0..n {
+                let (a, b, c) = (ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]);
+                let way =
+                    |p: (i64, i64), q: (i64, i64)| ((q.0 - p.0).signum(), (q.1 - p.1).signum());
+                let (u, v) = (way(a, b), way(b, c));
+                // Only where the room is on the inner side of the corner.
+                if u.0 * v.1 - u.1 * v.0 <= 0 {
+                    continue;
+                }
+                let at = |k: i64| (b.0 + k * (v.0 - u.0), b.1 + k * (v.1 - u.1));
+                let q = at(IN_CORNER_MM);
+                let here = Pt::new(q.0, q.1);
+                let down = levels.iter().map(|l| beside(here, &l.id));
+                let Some(off) = down.collect::<Option<Vec<i64>>>().filter(|_| !wells(here)) else {
+                    continue;
+                };
+                // Where it stands free in a room below, its box is in the way.
+                let free = off.iter().filter(|v| **v > 2 * IN_CORNER_MM).count() as i64;
+                out.push(Spot {
+                    at: q,
+                    cost: cost(s.kind) + 100 * free,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The places it may have beside the house, in the overhang over an outside wall, away from the
+/// windows of all storeys.
+fn in_overhang(p: &Project, contour: &Poly) -> Vec<Spot> {
+    let mut out = Vec::new();
+    let top = p
+        .levels
+        .iter()
+        .max_by_key(|l| l.elevation_mm.0)
+        .map(|l| &l.id);
+    for w in p
+        .arch
+        .walls
+        .iter()
+        .filter(|w| w.external && Some(&w.level) == top)
+    {
+        let (Some(l), Some(t)) = (wall_line(w), type_of(p, w)) else {
+            continue;
+        };
+        let holes: Vec<(i64, i64)> = p
+            .arch
+            .openings
+            .iter()
+            .filter_map(|o| {
+                let host = p.arch.walls.iter().find(|w| w.id == o.host)?;
+                let own = wall_line(host)?;
+                (own.along_x == l.along_x && own.pos == l.pos).then(|| own.span_of(o))
+            })
+            .collect();
+        let off = t.out_mm() + OUTSIDE_MM;
+        let ends = [l.lo + 300, l.hi - 300];
+        let all = (ends[0]..=ends[1])
+            .step_by(STEP_MM as usize)
+            .chain([ends[1]]);
+        for along in all {
+            let free = holes
+                .iter()
+                .all(|h| along <= h.0 - CLEAR_MM || h.1 + CLEAR_MM <= along);
+            for across in [l.pos + off, l.pos - off] {
+                let q = if l.along_x {
+                    (along, across)
+                } else {
+                    (across, along)
+                };
+                let there = Pt::new(q.0, q.1);
+                let inside = p.arch.spaces.iter().any(|s| {
+                    Some(&s.level) == top && poly(&s.contour).locate(there) != Location::Outside
+                });
+                if free && !inside && contour.locate(there) == Location::Inside {
+                    out.push(Spot { at: q, cost: 0 });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Where the water of the flat roof `r` goes: to two gullies at the least, those from which its
+/// farthest point is the nearest, for the screed is the thinner. Where a winter is they stand in the
+/// warm house, else beside it.
+fn off_the_roof(p: &Project, r: &Roof) -> Vec<Drain> {
+    let rules = &terrace_rules().drains;
+    let Some(plane) = r.planes.first().filter(|_| r.kind == RoofKind::Flat) else {
+        return Vec::new();
+    };
+    let ring = plane.points.iter().map(|q| Pt::new(q.0 .0, q.1 .0));
+    let contour = Poly::new(ring.collect()).to_ccw();
+    let mut spots = match winter(p) {
+        true => in_corners(p),
+        false => in_overhang(p, &contour),
+    };
+    if spots.is_empty() {
+        spots = in_corners(p);
+    }
+    spots.sort_by_key(|s| (s.at, s.cost));
+    spots.dedup_by_key(|s| s.at);
+    let area = contour.area() as f64 / 1e6;
+    let want = ((area / rules.each_m2).ceil() as usize).max(rules.least);
+    let taken = best_of(&net(&contour), &spots, want, APART_MM);
+    let put = |q: &(i64, i64)| Drain {
+        kind: DrainKind::Gully,
+        at: Xy::new(q.0, q.1),
+    };
+    taken.iter().map(put).collect()
+}
+
+/// Gives the terraces and the flat roofs of `p` their drains.
 pub fn drain(p: &mut Project) {
+    let roofs: Vec<Vec<Drain>> = p.arch.roofs.iter().map(|r| off_the_roof(p, r)).collect();
+    for (r, all) in p.arch.roofs.iter_mut().zip(roofs) {
+        r.drains = all;
+    }
     for (id, all) in drains(p) {
         let s = p.arch.spaces.iter_mut().find(|s| s.id == id);
         if let Some(k) = s.and_then(|s| s.open_sky.as_mut()) {
             k.drains = all;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{from_value, json, Value};
+
+    /// The houses of the variants of the brief `name`, with so much snow on the ground.
+    fn houses(name: &str, snow_kpa: f64) -> Vec<Project> {
+        let read = |file: String| -> Value {
+            let path = format!("{}/../tests/{file}", env!("CARGO_MANIFEST_DIR"));
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+        };
+        let words = read(format!("briefs/{name}.brief.json"));
+        let plans = read(format!("plans/{name}.seed1.json"));
+        let house = |c: &Value| {
+            let mut p = Project::new(
+                sikkatu_model::Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+                sikkatu_model::Title::parse(name).unwrap(),
+                sikkatu_model::Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+            );
+            p.site = from_value(words["site"].clone()).unwrap();
+            p.site.snow = Some(sikkatu_model::Fact {
+                value: from_value(json!({"ground_kpa": snow_kpa})).unwrap(),
+                source: from_value(json!({"kind": "user", "op": 1, "quote": "snow"})).unwrap(),
+            });
+            p.brief = from_value(words["brief"].clone()).unwrap();
+            p.levels = from_value(c["levels"].clone()).unwrap();
+            p.lib.materials = from_value(c["lib"]["materials"].clone()).unwrap();
+            p.lib.wall_types = from_value(c["lib"]["wall_types"].clone()).unwrap();
+            p.lib.opening_types = from_value(c["lib"]["opening_types"].clone()).unwrap();
+            p.arch = from_value(c["arch"].clone()).unwrap();
+            drain(&mut p);
+            p
+        };
+        plans["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(house)
+            .collect()
+    }
+
+    /// A flat roof has gullies enough for its area, two at the least. Where there is a winter each
+    /// goes down inside, off the walls of every storey, through no door and before no window; where
+    /// there is none it goes down beside the house, away from the windows of every storey.
+    #[test]
+    fn a_flat_roof_has_its_gullies() {
+        for (name, snow_kpa) in [("b03", 0.0), ("b03", 1.8), ("b05", 0.0), ("b05", 1.8)] {
+            for p in houses(name, snow_kpa) {
+                assert_eq!(winter(&p), snow_kpa > 0.0);
+                let r = &p.arch.roofs[0];
+                assert_eq!((r.kind, p.arch.roofs.len()), (RoofKind::Flat, 1));
+                let ring: Vec<Xy> = r.planes[0].points.iter().map(|q| Xy(q.0, q.1)).collect();
+                let whole = poly(&ring).to_ccw();
+                // A pipe of 100 mm is enough for 50 square metres.
+                let want = ((whole.area() as f64 / 50e6).ceil() as usize).max(2);
+                assert_eq!(r.drains.len(), want, "{name}");
+                // Two of them side by side would do the work of one.
+                for (i, a) in r.drains.iter().enumerate() {
+                    for b in &r.drains[i + 1..] {
+                        let d = [a.at.0 .0 - b.at.0 .0, a.at.1 .0 - b.at.1 .0];
+                        assert!(d[0] * d[0] + d[1] * d[1] >= 1750 * 1750, "{name} {d:?}");
+                    }
+                }
+                for d in &r.drains {
+                    let at = Pt::new(d.at.0 .0, d.at.1 .0);
+                    assert_eq!(d.kind, DrainKind::Gully);
+                    assert_eq!(whole.locate(at), Location::Inside, "{name} {at:?}");
+                    let rooms = p.arch.spaces.iter();
+                    let within = rooms.filter(|s| poly(&s.contour).locate(at) != Location::Outside);
+                    let storeys = if snow_kpa > 0.0 { p.levels.len() } else { 0 };
+                    assert_eq!(within.count(), storeys, "{name} {at:?}");
+                    for w in &p.arch.walls {
+                        // Along the wall from its first end, and off its axis.
+                        let [ax, ay, bx, by] = [w.a.0 .0, w.a.1 .0, w.b.0 .0, w.b.1 .0];
+                        let (dx, dy) = ((bx - ax).signum(), (by - ay).signum());
+                        let along = (at.x - ax) * dx + (at.y - ay) * dy;
+                        let off = ((at.x - ax) * dy - (at.y - ay) * dx).abs();
+                        if !(0..=(bx - ax).abs() + (by - ay).abs()).contains(&along) {
+                            continue;
+                        }
+                        assert!(
+                            off >= 150,
+                            "{name} {at:?} is {off} mm from the axis of {}",
+                            w.id
+                        );
+                        for o in p
+                            .arch
+                            .openings
+                            .iter()
+                            .filter(|o| o.host == w.id && off < 600)
+                        {
+                            let (from, to) = (o.offset_mm.0, o.offset_mm.0 + o.width_mm.0);
+                            assert!(along < from || to < along, "{name} {at:?} before {}", o.id);
+                        }
+                    }
+                }
+            }
         }
     }
 }

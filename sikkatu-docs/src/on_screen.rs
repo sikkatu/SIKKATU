@@ -4,7 +4,7 @@
 //! file, and a sheet that is drawn by [`crate::paper`] tomorrow is seen as those of today are.
 //!
 //! All lines of a kind are one path, whose class says what it is: `body`, `note`, `dim`, `axis`,
-//! `hidden`, `frame`, `hatch` or `solid`, and `thick`, `usual` or `thin`. However near one looks,
+//! `hidden`, `frame`, `hatch`, `solid` or `glass`, and `thick`, `usual` or `thin`. However near one looks,
 //! a line stays as thick as it is, as in any CAD. The colours are attributes, ink on paper, and
 //! the style of a page goes over them.
 //!
@@ -18,8 +18,9 @@ use std::fmt::Write as _;
 
 use serde::Serialize;
 
-use crate::legible::{about, shown, Entity};
-use crate::paper::{line_of, sheets, wide, P2};
+use crate::form::Stand;
+use crate::legible::{paragraph, shown, Entity};
+use crate::paper::{line_of, wide, P2};
 use crate::picture::escaped;
 
 /// The longer side of a sheet in its picture: hundredths of a millimetre of an A3.
@@ -66,35 +67,22 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 /// A sheet that was read.
 pub struct Sheet<'a> {
     all: Vec<Entity<'a>>,
-    /// The edge of its paper, lower left and upper right.
-    edge: [P2; 2],
-    /// Millimetres of the house in one of the paper.
-    scale: f64,
+    /// Where its paper is in the drawing.
+    stand: Stand,
     head: Head,
 }
 
-/// What the title block with the lower left corner `at` says ([`crate::paper::Paper::frame`]): the
-/// number of the sheet stands in its middle column above, the name over the units on the left.
-/// `k` millimetres of the house are one of the paper.
-fn head(all: &[Entity], at: P2, k: f64) -> Head {
-    let side = sheets().title_mm[0] - 60.0;
-    let mut number = String::new();
-    let mut rows: Vec<(f64, &str)> = Vec::new();
-    for e in all
-        .iter()
-        .filter(|e| e.kind == "TEXT" && e.layer() == "TITLE")
-    {
-        let ([x, y], text) = (e.stands(), e.text(1).unwrap_or_default());
-        let (u, v) = ((x - at[0]) / k, (y - at[1]) / k);
-        if u < side && (6.0..20.0).contains(&v) {
-            rows.push((v, text));
-        } else if (side..side + 30.0).contains(&u) && v > 18.0 {
-            number = text.to_string();
-        }
+/// What the title block says ([`crate::form`]): the number of the sheet, and its name without the
+/// scale behind it. A sheet from before PR 6.4, as a run or a release may still have one, has a block
+/// of 180 by 30: the number is in the middle of it above, the name on the left.
+fn head(all: &[Entity], stand: &Stand) -> Head {
+    let (mut number, mut rows) = (stand.said(all, "7"), stand.said(all, "4"));
+    if number.is_empty() {
+        number = stand.within(all, [125.0, 18.0, 155.0, 30.0]);
+        rows = stand.within(all, [5.0, 6.0, 125.0, 19.0]);
     }
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
     let mut title = String::new();
-    for (_, row) in rows {
+    for row in rows {
         // Chinese breaks where there is no space.
         let apart = title.chars().last().is_some_and(|c| (c as u32) < 0x2e80);
         if apart {
@@ -102,7 +90,13 @@ fn head(all: &[Entity], at: P2, k: f64) -> Head {
         }
         title.push_str(row);
     }
-    Head { number, title }
+    if let Some((name, _)) = title.rsplit_once(" (1:") {
+        title.truncate(name.len());
+    }
+    Head {
+        number: number.concat(),
+        title,
+    }
 }
 
 /// The lines of a picture by their kinds, from the lowest up.
@@ -113,11 +107,12 @@ impl Lines {
     /// The path of the lines `kind` as thick as `ink`.
     fn of(&mut self, kind: &'static str, ink: &'static str) -> &mut String {
         let over = match kind {
-            "hatch" => 0,
-            "axis" | "hidden" => 1,
-            "dim" | "note" => 2,
-            "body" => 3,
-            _ => 4,
+            "glass" => 0,
+            "hatch" => 1,
+            "axis" | "hidden" => 2,
+            "dim" | "note" => 3,
+            "body" => 4,
+            _ => 5,
         };
         self.0.entry((over, kind, ink)).or_default()
     }
@@ -125,6 +120,7 @@ impl Lines {
     fn written(&self, out: &mut String) {
         for ((_, kind, ink), path) in &self.0 {
             let (stroke, dashes) = match *kind {
+                "glass" => ("none", ""),
                 "hatch" => ("#a9b2b6", ""),
                 "axis" => ("#8a3b34", " stroke-dasharray=\"11 3 1.5 3\""),
                 "hidden" => ("#6d7a80", " stroke-dasharray=\"5 3\""),
@@ -138,6 +134,7 @@ impl Lines {
             };
             let fill = match *kind {
                 "solid" => stroke,
+                "glass" => "#dbe6ec",
                 _ => "none",
             };
             let _ = write!(
@@ -291,25 +288,9 @@ impl<'a> Sheet<'a> {
     /// The sheet in the text of the file `dxf`; none for a file that is no sheet of ours.
     pub fn read(dxf: &'a str) -> Option<Sheet<'a>> {
         let all = shown(dxf);
-        let mut rings: Vec<[P2; 2]> = all
-            .iter()
-            .filter(|e| e.kind == "LWPOLYLINE" && e.layer() == "FRAME")
-            .map(|e| about(&e.points()))
-            .collect();
-        let wide_of = |[lo, hi]: &[P2; 2]| hi[0] - lo[0];
-        rings.sort_by(|a, b| wide_of(b).total_cmp(&wide_of(a)));
-        // From the largest to the smallest; between the two is the frame.
-        let [edge, _, title] = *rings.get(..3)? else {
-            return None;
-        };
-        let scale = wide_of(&title) / sheets().title_mm[0];
-        let head = head(&all, title[0], scale);
-        let sheet = Sheet {
-            all,
-            edge,
-            scale,
-            head,
-        };
+        let stand = Stand::of(&all)?;
+        let head = head(&all, &stand);
+        let sheet = Sheet { all, stand, head };
         (!sheet.head.number.is_empty()).then_some(sheet)
     }
 
@@ -319,16 +300,14 @@ impl<'a> Sheet<'a> {
 
     /// The size of its paper, mm, and how many times as small the house is on it.
     pub fn paper(&self) -> ([f64; 2], f64) {
-        let [lo, hi] = self.edge;
-        let size = [0, 1].map(|c| ((hi[c] - lo[c]) / self.scale).round());
-        (size, self.scale)
+        let [lo, hi] = self.stand.edge;
+        let size = [0, 1].map(|c| ((hi[c] - lo[c]) / self.stand.scale).round());
+        (size, self.stand.scale)
     }
 
     /// What its paper is called: `A3`.
     pub fn format(&self) -> &'static str {
-        let mut all = sheets().formats_mm.iter();
-        let own = all.find(|f| *f.1 == self.paper().0);
-        own.map_or("", |f| f.0.as_str())
+        self.stand.format
     }
 
     /// Every word on it.
@@ -355,7 +334,7 @@ impl<'a> Sheet<'a> {
 
     /// The sheet as SVG; `known` tells what a word on it is.
     pub fn picture(&self, known: &dyn Fn(&str) -> Option<Word>) -> String {
-        let [lo, hi] = self.edge;
+        let [lo, hi] = self.stand.edge;
         let size = [hi[0] - lo[0], hi[1] - lo[1]];
         let eye = Eye {
             left: lo[0],
@@ -391,8 +370,13 @@ impl<'a> Sheet<'a> {
                 "HATCH" => {
                     let (rings, rows) = hatch(e);
                     if e.number(70) as i64 == 1 {
+                        let kind = if e.layer() == "GLASS" {
+                            "glass"
+                        } else {
+                            "solid"
+                        };
                         for ring in &rings {
-                            eye.line(lines.of("solid", "thin"), ring, true);
+                            eye.line(lines.of(kind, "thin"), ring, true);
                         }
                     }
                     for row in &rows {
@@ -452,13 +436,6 @@ impl<'a> Sheet<'a> {
     }
 }
 
-/// The text of a paragraph, its rows parted by `\P`: a long one is in pieces, the last of them by
-/// another number.
-fn paragraph(e: &Entity) -> String {
-    let pieces = e.groups.iter().filter(|g| g.0 == 3 || g.0 == 1);
-    pieces.map(|g| g.1).collect()
-}
-
 /// What a line is there for.
 fn kind_of(e: &Entity) -> &'static str {
     // The circle of an axis is drawn through.
@@ -466,7 +443,7 @@ fn kind_of(e: &Entity) -> &'static str {
     match (e.layer(), line_of(e.layer())) {
         ("HATCH-CUT", _) => "hatch",
         ("DIM", _) => "dim",
-        ("FRAME" | "TITLE", _) => "frame",
+        ("FRAME" | "TITLE" | "PAPER", _) => "frame",
         ("TEXT", _) => "note",
         (_, "axis") if !through => "axis",
         (_, "dashed") if !through => "hidden",
@@ -528,7 +505,6 @@ mod tests {
             house: "a house".into(),
             name: name.into(),
             number: "R-04".into(),
-            of: "4 / 15".into(),
             scale: "1:10".into(),
             date: "01.01.2026".into(),
             units: "mm".into(),
@@ -562,6 +538,36 @@ mod tests {
         let read = Sheet::read(&text).unwrap();
         assert_eq!(read.paper(), ([420.0, 297.0], 10.0));
         assert_eq!(read.format(), "A3");
+    }
+
+    /// The words of the block that was before the form of the standard are where they stood in it.
+    #[test]
+    fn a_sheet_of_an_earlier_run_says_what_it_is() {
+        let mut p = Paper::new(10.0).unwrap();
+        for [x0, y0, x1, y1] in [
+            [0.0, 0.0, 420.0, 297.0],
+            [20.0, 5.0, 415.0, 292.0],
+            [235.0, 5.0, 415.0, 35.0],
+        ] {
+            let ring = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(|q| q.map(|v| v * 10.0));
+            p.path(&ring, true, "FRAME", Ink::Frame);
+        }
+        for (text, at, high, stand) in [
+            ("a house", [237.0, 28.0], 3.5, Stand::Left),
+            ("The plan", [237.0, 18.8], 3.5, Stand::Left),
+            ("of the rafters", [237.0, 13.2], 3.5, Stand::Left),
+            ("mm", [237.0, 6.8], 1.8, Stand::Left),
+            ("R-04", [370.0, 26.5], 5.0, Stand::Middle),
+            ("4 / 15", [400.0, 27.5], 2.5, Stand::Middle),
+            ("1:10", [370.0, 15.5], 3.5, Stand::Middle),
+        ] {
+            p.text(text, at.map(|v| v * 10.0), high, stand, "TITLE");
+        }
+        let text = String::from_utf8(p.bytes().unwrap()).unwrap();
+        let read = Sheet::read(&text).unwrap();
+        assert_eq!(read.head().number, "R-04");
+        assert_eq!(read.head().title, "The plan of the rafters");
+        assert_eq!((read.format(), read.paper().1), ("A3", 10.0));
     }
 
     #[test]
@@ -644,12 +650,20 @@ mod tests {
             ];
             p.fill(&ring, Fill::Steel);
             p.fill(&ring, Fill::Solid);
+            p.fill(&ring, Fill::Glass);
         });
         let svg = Sheet::read(&dxf).unwrap().picture(&known);
         assert!(
             svg.contains("class=\"solid thin\" d=\"M7000 22700L10000 22700"),
             "{svg}"
         );
+        // A pane is light, and under all the rest.
+        let pane = svg.find("class=\"glass thin\"").unwrap();
+        assert!(
+            svg[pane..].contains("fill=\"#dbe6ec\" stroke=\"none\""),
+            "{svg}"
+        );
+        assert!(pane < svg.find("class=\"hatch thin\"").unwrap());
         let hatch = svg.split("class=\"hatch thin\" d=\"").nth(1).unwrap();
         // Two sides of 30 mm at a slant, a line for every millimetre across.
         let lines = hatch.split('"').next().unwrap().matches('M').count();

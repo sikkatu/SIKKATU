@@ -1313,6 +1313,7 @@ pub fn from_sketch(
         roof_note = rf.said;
         q.arch.roofs = vec![rf.roof];
     }
+    crate::terrace::drain(&mut q);
     q.normalize();
     // ---------------------------------------------------------------- the result
     let (issues, _) = plan_issues(&q);
