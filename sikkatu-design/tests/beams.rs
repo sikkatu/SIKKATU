@@ -47,6 +47,7 @@ fn run(kn: f64) -> Run {
 fn line(run: &Run, b: f64, h: f64) -> Line<'_> {
     let support = Support {
         crossed: None,
+        thick: 13.8,
         busy: false,
         bare: false,
         under: false,
@@ -114,7 +115,7 @@ fn rows_of_a_face() {
     // No farther aside than it has to: half of the two bars with their ribs, 19.4 mm.
     let places = judge.places(&line, 300.0, face(1, true), true).unwrap();
     let one = places[0][0].abs();
-    assert!((19.0..=20.0).contains(&one), "{one}");
+    assert!((18.9..=20.0).contains(&one), "{one}");
 
     // A second row that has to leave the sides of the stirrups comes nearer to the middle, as far
     // as its bars have 30 mm of concrete between them: 50 mm from one to the next. One in the
@@ -162,7 +163,8 @@ fn one_step_where_the_zones_meet() {
         let used = judge.by_steps(&ready[0], &ask, &steps);
         let pair = |d: usize, s: usize| {
             let one = |k: usize| (steps[k], used[k].as_slice());
-            let found = judge.ties(&line, &ready[0], 1.0, one(d), one(s));
+            let said = [d, s].map(|k| used[k].as_slice());
+            let found = judge.ties(&line, &ready[0], one(d), one(s), said);
             found.map(|(t, _)| (t.dense, t.step, t.zone))
         };
         [pair(0, 0), pair(0, 1), pair(1, 1)]

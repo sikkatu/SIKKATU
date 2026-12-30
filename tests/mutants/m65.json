@@ -1,0 +1,11 @@
+{
+  "title": "a stair has no bars",
+  "house": "house-b",
+  "patch": {
+    "design.json": [
+      {"op": "replace", "path": "/flights", "value": []}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

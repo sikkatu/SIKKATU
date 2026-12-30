@@ -621,7 +621,17 @@ pub fn wrong(f: &RoofFrame) -> Vec<Wrong> {
     studs_apart(f, &mut out);
     beyond_posts(f, &mut out);
     for d in &f.details {
-        joint(f, d, &mut out);
+        // A plate without three corners is none.
+        match d.things.iter().find(|t| t.face.len() < 3) {
+            Some(t) => out.push(Wrong {
+                what: Kind::Beyond,
+                joint: Some((d.kind, d.of)),
+                of: vec![format!("{:?}", t.what)],
+                far: None,
+                at: t.by,
+            }),
+            None => joint(f, d, &mut out),
+        }
     }
     let mut told: Vec<Wrong> = Vec::new();
     for w in out {

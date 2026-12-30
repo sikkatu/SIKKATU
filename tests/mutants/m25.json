@@ -1,0 +1,11 @@
+{
+  "title": "two piles of a group stand too near to each other",
+  "house": "house-a",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/struct/piles/pil-14/y_mm", "value": 7600}
+    ]
+  },
+  "expect_errors": ["pile-spacing"],
+  "expect_warnings": []
+}

@@ -1,0 +1,11 @@
+{
+  "title": "the height of a storey is written as a word",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/levels/lvl-1/height_mm", "value": "3100"}
+    ]
+  },
+  "expect_errors": ["schema-invalid"],
+  "expect_warnings": []
+}

@@ -1,0 +1,11 @@
+{
+  "title": "the lower bars of a beam are not there",
+  "house": "house-b",
+  "patch": {
+    "rebar.json": [
+      {"op": "remove", "path": "/sets/bem-13.b1001"}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

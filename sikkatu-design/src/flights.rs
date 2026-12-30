@@ -465,6 +465,7 @@ pub fn lay(yard: &mut Yard, p: &Project, s: &Stair, b: &Bars, floors: &Floors, b
                     r: radius(net.d as f64, b.mandrels[k]),
                     along: strip.left,
                     most: 2.0 * own.aside_mm,
+                    least: 0.0,
                     out: [0.0; 2],
                 };
                 let line = a.line.iter().map(|q| put(*q, edges[0] + a.beside * beside));
@@ -516,6 +517,7 @@ pub fn lay(yard: &mut Yard, p: &Project, s: &Stair, b: &Bars, floors: &Floors, b
                 r: 0.0,
                 along: plus(times(strip.along, a.along[0]), [0.0, 0.0, a.along[1]]),
                 most: 2.0 * own.aside_mm,
+                least: 0.0,
                 out: [0.0; 2],
             };
             let ends = [from + b.cover + LESS, from + wide - b.cover - LESS];

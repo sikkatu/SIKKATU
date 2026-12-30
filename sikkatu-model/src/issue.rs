@@ -194,6 +194,7 @@ codes! {
     SolverFailed => "solver-failed", Analysis, Error;
     EquilibriumError => "equilibrium-error", Analysis, Error;
     SolversDiffer => "solvers-differ", Analysis, Error;
+    LoadsDiffer => "loads-differ", Analysis, Error;
     ModalMassLow => "modal-mass-low", Analysis, Error;
     PileOverload => "pile-overload", Design, Error;
     PileUplift => "pile-uplift", Design, Error;
@@ -412,7 +413,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 145);
+        assert_eq!(Code::ALL.len(), 146);
         assert_eq!(
             Code::ALL
                 .iter()

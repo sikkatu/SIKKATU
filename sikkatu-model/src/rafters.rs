@@ -927,7 +927,8 @@ const SEAM: [usize; 4] = [0, 3, 4, 7];
 /// where the two halves of a tube meet there is no line.
 pub fn between(made: &Made, a: &[P3], b: &[P3]) -> Solid {
     let s = Solid::between(a, b);
-    if !made.tube {
+    let whole = |p: &[P3]| p.len() > SEAM[3];
+    if !made.tube || !whole(a) || !whole(b) {
         return s;
     }
     let seam = SEAM.map(|i| [a[i], b[i]]);

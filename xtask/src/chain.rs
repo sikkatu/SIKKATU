@@ -19,7 +19,8 @@
 //! gives the same files byte for byte, every drawing of its release can be read
 //! ([`sikkatu_docs::legible`]), one can build by those of the house itself (`sheet-incomplete`, PR
 //! 6.4) and the lists of the roof have all that its joints name, and with every
-//! rectangle of its slabs cut into four the numbers stay within [`Finer::LIMITS`]. What the
+//! rectangle of its slabs cut into four the numbers stay within [`Finer::LIMITS`]. Its journal,
+//! repeated from its first line, gives the same model again (`ops.replay`, PR 5.8). What the
 //! columns bring down is shown beside the same loads counted by hand: the check `results`
 //! judges that in every house. Then some of the houses go from their frame to their bars once
 //! more, with sizes a person has fixed ([`crate::sizes`], PR 5.3).
@@ -72,6 +73,8 @@ pub const MORE: [&str; 13] = [
 ];
 /// The first step, before the operations: the plan of the house and the report of the ground.
 const PLAN: &str = "plan";
+/// After them: the journal of the house once more from its first line.
+const REPLAY: &str = "ops.replay";
 /// The last one: the same house with fixed sizes.
 const SIZES: &str = "sizes";
 /// The numbers of the houses.
@@ -243,6 +246,14 @@ fn go(exe: &Path, dir: &Path, house: &House, until: &str) -> Result<Gone, String
             }
             _ => gone.wrong.push(format!("the look: {}", words(&reply))),
         }
+        let args = ["--step", REPLAY, "--in", text(&first)?];
+        let (code, took) = child(exe, &args, &reply)?;
+        if code != SKIPPED {
+            gone.took.push(took);
+            if code != 0 {
+                gone.wrong.push(format!("{REPLAY}: {}", words(&reply)));
+            }
+        }
         if house.from.is_none() && gone.wrong.is_empty() {
             let args = ["--sizes", &house.name, "--in", text(&first)?];
             let (code, took) = child(exe, &args, &reply)?;
@@ -361,7 +372,23 @@ pub(crate) fn one_pitched_roof(model: &Value) -> bool {
     roofs.filter(|r| r["kind"] != "flat").count() == 1
 }
 
+/// Repeats the journal of a project from its first line; that of a sample begins with a model
+/// somebody has put there, and there is nothing to repeat.
+fn replayed(project: &Path) -> Result<i32, String> {
+    let r = crate::second::call(REPLAY, json!({}), project, None);
+    println!("{}", r.to_json());
+    let stopped = r.result.map(|v| v["stopped"].clone());
+    Ok(match stopped {
+        Some(at) if at["seq"] == 1 => SKIPPED,
+        Some(at) if at.is_null() => 0,
+        _ => 1,
+    })
+}
+
 fn step(op: &str, project: &Path) -> Result<i32, String> {
+    if op == REPLAY {
+        return replayed(project);
+    }
     let args = match op {
         "struct.derive" => {
             // A sample may have its frame already.
@@ -643,7 +670,8 @@ pub fn page(gone: &[Gone]) -> String {
         });
         out.push_str(&format!("| {} | {cells} |\n", g.name));
     }
-    let steps: Vec<&str> = [PLAN].into_iter().chain(STEPS).chain([SIZES]).collect();
+    let last = [REPLAY, SIZES];
+    let steps: Vec<&str> = [PLAN].into_iter().chain(STEPS).chain(last).collect();
     for (what, of, digits) in [
         ("Seconds", (|t: &Took| t.seconds) as fn(&Took) -> f64, 2),
         ("Peak of memory, MiB", |t: &Took| t.mib, 0),

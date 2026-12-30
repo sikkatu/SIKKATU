@@ -1,0 +1,14 @@
+{
+  "title": "there is no wall between a kitchen and a corridor",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "remove", "path": "/arch/openings/opn-3"},
+      {"op": "remove", "path": "/arch/walls/wal-17"},
+      {"op": "replace", "path": "/arch/spaces/spc-2/net_area_m2", "value": 12.075},
+      {"op": "replace", "path": "/arch/spaces/spc-3/net_area_m2", "value": 11.8375}
+    ]
+  },
+  "expect_errors": ["wall-missing"],
+  "expect_warnings": []
+}

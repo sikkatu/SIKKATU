@@ -169,7 +169,7 @@ fn quantities_house_a() {
     assert_eq!(s["concrete"][0]["class"], "B25");
     assert_eq!(
         (s["formwork_m2"].as_f64(), s["steel_kg"].as_f64()),
-        (Some(300.52), Some(3173.5))
+        (Some(300.52), Some(3173.1))
     );
     let steel: Vec<(i64, f64)> = s["steel"]
         .as_array()
@@ -177,7 +177,7 @@ fn quantities_house_a() {
         .iter()
         .map(|q| (q["d_mm"].as_i64().unwrap(), q["kg"].as_f64().unwrap()))
         .collect();
-    assert_eq!(steel, [(9, 936.3), (10, 1286.1), (12, 951.1)]);
+    assert_eq!(steel, [(9, 939.5), (10, 1282.5), (12, 951.1)]);
     assert_eq!(s["areas"][0]["gfa_m2"], 72.52);
 }
 

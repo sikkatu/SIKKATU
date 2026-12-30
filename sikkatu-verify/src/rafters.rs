@@ -12,7 +12,8 @@
 //!   jack rafters, a purlin under the rafters that cross it (`util-over`); the straps over the
 //!   rafters of a gable hold the wind on its walls;
 //! * its members and its joints can be built as they are told: they are held against each other
-//!   as bodies ([`crate::carpentry`], `detailing-violation`).
+//!   as bodies ([`crate::carpentry`], `detailing-violation`), and as many of them lie in the frame
+//!   as its list has (PR 5.8).
 //!
 //! A frame made for another roof, or by other numbers than those of now, is `stale-roof`, and
 //! none of the rest is judged.
@@ -949,6 +950,27 @@ pub fn issues(model: &Project, f: &RoofFrame, rules: Option<&Sha256Hex>) -> Vec<
         let vars = [("mark", mark), ("used", num2(used))];
         let detail = [("detail", text("strength", &vars))];
         out.push(Issue::new(Code::UtilOver, ids(), &detail));
+    }
+    // As many pieces lie in the frame as its list has. The battens, the boards of the eaves and the
+    // straps have no places of their own.
+    let bare = |k: PartKind| {
+        matches!(
+            k,
+            PartKind::Batten | PartKind::Lookout | PartKind::Barge | PartKind::Brace
+        )
+    };
+    let marks = f.members.iter().map(|m| (m.mark.as_str(), 0));
+    let mut want: BTreeMap<&str, u32> = marks.collect();
+    let listed = f.parts.iter().filter(|p| !bare(p.kind));
+    want.extend(listed.map(|p| (p.mark.as_str(), p.count)));
+    for (mark, want) in want {
+        let got = f.members.iter().filter(|m| m.mark == mark).count();
+        if got != want as usize {
+            let vars = [("mark", mark.to_string()), ("got", got.to_string())];
+            let vars = vars.into_iter().chain([("want", want.to_string())]);
+            let detail = [("detail", text("list", &vars.collect::<Vec<_>>()))];
+            out.push(Issue::new(Code::DetailingViolation, ids(), &detail));
+        }
     }
     // What cannot be built.
     let into = in_concrete(f, &concrete(model));

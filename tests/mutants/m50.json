@@ -1,0 +1,15 @@
+{
+  "title": "a door of the upper storey opens into the air",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/openings/opn-29/kind", "value": "door"},
+      {"op": "replace", "path": "/arch/openings/opn-29/type", "value": "otp-1"},
+      {"op": "replace", "path": "/arch/openings/opn-29/width_mm", "value": 900},
+      {"op": "replace", "path": "/arch/openings/opn-29/sill_mm", "value": 0},
+      {"op": "replace", "path": "/arch/openings/opn-29/head_mm", "value": 2100}
+    ]
+  },
+  "expect_errors": ["door-to-void"],
+  "expect_warnings": []
+}

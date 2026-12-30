@@ -1,0 +1,7 @@
+[
+  {"op": "test", "path": "/cases/1/loads/12/from", "value": "wal-1"},
+  {"op": "test", "path": "/cases/1/loads/12/what", "value": "wall"},
+  {"op": "remove", "path": "/cases/1/loads/12"},
+  {"op": "replace", "path": "/cases/1/total_kn", "value": 392.0},
+  {"op": "replace", "path": "/cases/1/total_t", "value": 40.0}
+]

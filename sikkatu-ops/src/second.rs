@@ -30,7 +30,7 @@ use sikkatu_verify::run::{find_program, run_in, runnable, Limits, Output, RunErr
 
 use crate::call::CallError;
 use crate::registry::OpCtx;
-use crate::runs::{write_file, RUNS};
+use crate::runs::{read_run, write_run, RUNS};
 
 /// Where `tools/suanpan-fetch.sh` puts suanPan in the home of the user.
 pub const INSTALLED: &str = ".sikkatu/suanpan/suanPan";
@@ -86,7 +86,7 @@ pub fn of_run(
     let second = calculate(program, &dir.join(DIR), decks, &LIMITS, &|| ctx.stopped())
         .ok_or_else(|| crate::llm::stopped(op))?;
     let text = serde_json::to_string_pretty(&second).map_err(crate::runs::internal)?;
-    write_file(&dir, SECOND, (text + "\n").as_bytes())?;
+    write_run(ctx, run, &[(SECOND, (text + "\n").as_bytes())])?;
     Ok(second)
 }
 
@@ -235,7 +235,7 @@ fn version(log: &str) -> Option<&str> {
 
 /// The second calculation of a run, if it has one.
 pub fn read(root: &Path, run: &str) -> Option<Second> {
-    let text = fs::read_to_string(root.join(RUNS).join(run).join(SECOND)).ok()?;
+    let text = read_run(root, run, SECOND)?;
     serde_json::from_str(&text).ok()
 }
 

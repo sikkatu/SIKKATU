@@ -31,6 +31,7 @@ use sikkatu_verify::carpentry::{wrong, Kind, Wrong};
 use sikkatu_verify::{
     verify_in, verify_text, Beside, CadRecorded, Packs, Scope, Suite, VerifyReport, BARS, DESIGN,
     LOADS, MEP_INPUT, NO_COOLING, NO_FRAME, NO_PACKS, RAFTERS, RESULTS, STALE_MEP, VENDOR, VRF,
+    WEIGHTS,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
@@ -114,7 +115,7 @@ fn bad_fixtures() {
             continue;
         };
         let of_runs = [
-            ".results", ".modal", ".design", ".rebar", ".rafters", ".vendor", ".terrace",
+            ".loads", ".results", ".modal", ".design", ".rebar", ".rafters", ".vendor", ".terrace",
             ".cooling", ".vrf",
         ];
         if of_runs.iter().any(|kind| stem.ends_with(kind)) {
@@ -138,9 +139,9 @@ fn bad_fixtures() {
             (_, false) => CHECKS.to_vec(),
             (_, true) => CHECKS[..6].to_vec(),
         };
-        // The check of the loads runs where a sample has them.
+        // The checks of the loads run where a sample has them.
         if doc["loads"]["cases"][0].is_object() {
-            want.push("stale-loads");
+            want.extend(["stale-loads", WEIGHTS]);
         }
         // So do those of the building services, once they are designed.
         if doc["mep"].is_object() {
@@ -150,6 +151,42 @@ fn bad_fixtures() {
         seen += 1;
     }
     assert!(seen >= 49, "{seen} spoiled samples");
+}
+
+/// Spoiled loads: `<code>.loads.patch.json` is a JSON Patch to the loads of `house-a` as the
+/// program builds them. The check `weights` counts them in its own way (PR 5.8): it finds nothing
+/// in them as they are and exactly the code in the spoiled ones, with what is missing where.
+#[test]
+fn bad_loads_fixtures() {
+    let mut model = from_json_str(&read("fixtures/house-a/project.json")).unwrap();
+    model.loads = sikkatu_struct::build_loads(&model, 1).unwrap().0;
+    let next = model.loads.cases.len() as u64 + 1;
+    model.meta.next_id.insert("lc".into(), next);
+    let judged = |m: &Project| -> Vec<Issue> {
+        let r = verify_in(m, Some(Scope::Struct), Beside::default()).unwrap();
+        assert!(
+            r.checks_run.iter().any(|c| c == WEIGHTS),
+            "{:?}",
+            r.checks_run
+        );
+        r.issues
+    };
+    assert_eq!(judged(&model), []);
+    let name = "fixtures/bad/loads-differ.loads.patch.json";
+    let mut spoiled = serde_json::to_value(&model.loads).unwrap();
+    apply_patch(&mut spoiled, &serde_json::from_str(&read(name)).unwrap()).unwrap();
+    model.loads = serde_json::from_value(spoiled).unwrap();
+    // The wall is too light, and nothing lies on the beam where a part of it stands.
+    let found = judged(&model);
+    assert!(!found.is_empty());
+    for i in &found {
+        assert_eq!(i.code, Code::LoadsDiffer);
+        let words = format!("{} {}", i.message, i.hint);
+        assert!(
+            words.contains("wal-1") && !words.contains(['{', '}']),
+            "{words}"
+        );
+    }
 }
 
 /// A spoiled analysis: `<code>.results.patch.json` is a JSON Patch to the analysis of
@@ -295,7 +332,11 @@ fn bad_design_fixtures() {
         let patch: Value = serde_json::from_str(&read(&format!("fixtures/bad/{name}"))).unwrap();
         let mut spoiled = good.clone();
         apply_patch(&mut spoiled, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let found = judged(&spoiled, code != Code::SlendernessOver).issues;
+        let mut found = judged(&spoiled, code != Code::SlendernessOver).issues;
+        // What is left of a spoilt part, or of those beside it, is not what the design says of
+        // them any more (PR 5.8).
+        let said = |i: &Issue| i.data.as_ref().is_some_and(|d| d["rule"] == "said");
+        found.retain(|i| i.code == code || !said(i));
         let codes: BTreeSet<Code> = found.iter().map(|i| i.code).collect();
         assert_eq!(codes, BTreeSet::from([code]), "{name}");
         let words = format!("{} {}", found[0].message, found[0].hint);
@@ -772,6 +813,7 @@ fn bad_release_fixtures() {
         let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
         let runs = [
             "stale-loads",
+            WEIGHTS,
             "results",
             "design",
             "bars",
@@ -825,6 +867,7 @@ fn samples_verify_without_error_and_the_same_every_time() {
             .collect();
         let want = [
             ("stale-loads", "no-loads"),
+            (WEIGHTS, "no-loads"),
             ("results", "no-results"),
             ("design", "no-design"),
             ("bars", "no-design"),

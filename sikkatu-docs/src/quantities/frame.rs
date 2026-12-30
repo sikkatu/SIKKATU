@@ -111,6 +111,11 @@ pub fn kinds(p: &Project, cast: &Cast, design: Option<&Design>) -> Vec<Kind> {
         for w in &d.parapets {
             put(Sort::Parapet, w.mark, vec![w.id.to_string()]);
         }
+        // There is one floor on the ground, and it has bars too.
+        let ground = cast.bodies.iter().find(|b| b.sort == Sort::Ground);
+        if let Some(b) = ground.filter(|_| d.ground.is_some()) {
+            put(Sort::Ground, 1, vec![b.part.clone()]);
+        }
     }
     // What the design does not speak of, and all of a house without one.
     let named: BTreeSet<String> = out.iter().flat_map(|k| k.ids().map(String::from)).collect();

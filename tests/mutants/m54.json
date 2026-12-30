@@ -1,0 +1,14 @@
+{
+  "title": "the weight of a wall lies beside its beam",
+  "house": "house-b",
+  "loads": true,
+  "patch": {
+    "project.json": [
+      {"op": "test", "path": "/loads/cases/lc-2/loads/148/from", "value": "wal-50"},
+      {"op": "replace", "path": "/loads/cases/lc-2/loads/148/a", "value": [7150, 4150]},
+      {"op": "replace", "path": "/loads/cases/lc-2/loads/148/b", "value": [7150, 7550]}
+    ]
+  },
+  "expect_errors": ["loads-differ"],
+  "expect_warnings": []
+}

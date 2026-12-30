@@ -1,0 +1,11 @@
+{
+  "title": "a room goes 600 mm into the next one",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/spaces/spc-4/contour", "value": [[3000, 8800], [7200, 8800], [7200, 11200], [3000, 11200]]}
+    ]
+  },
+  "expect_errors": ["plan-room-overlap"],
+  "expect_warnings": []
+}

@@ -1,0 +1,11 @@
+{
+  "title": "a pile is pressed with more than it may carry",
+  "house": "house-b",
+  "patch": {
+    "results.json": [
+      {"op": "replace", "path": "/piles/pil-12/kn", "value": 170}
+    ]
+  },
+  "expect_errors": ["equilibrium-error", "pile-overload"],
+  "expect_warnings": []
+}

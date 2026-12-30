@@ -10,7 +10,6 @@
 //! and the indoor units with the numbers they were chosen by. The house has to be the one it was
 //! made for. What an earlier choice left goes with its pipes, unless somebody has frozen it.
 
-use std::fs;
 use std::path::Path;
 
 use schemars::JsonSchema;
@@ -39,7 +38,7 @@ use crate::ops::op_failed;
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
 };
-use crate::runs::{runs_in_order, write_run, RUNS};
+use crate::runs::{read_run, runs_in_order, write_run, RUNS};
 use crate::vendor::{pack_names, read_pack, OnDisk};
 
 const SELECT: &str = "vrf.select";
@@ -310,7 +309,7 @@ fn run_missing(run: &str) -> CallError {
 }
 
 fn file_of(root: &Path, run: &str) -> Option<Vec<u8>> {
-    fs::read(root.join(RUNS).join(run).join(VRF_CANDIDATES)).ok()
+    read_run(root, run, VRF_CANDIDATES).map(String::into_bytes)
 }
 
 /// The file of the run becomes a blob named in the arguments.

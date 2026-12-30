@@ -95,14 +95,17 @@ pub fn lay(yard: &mut Yard, f: &Floor) {
         };
         // Those with the same ends one beside another are a row; over a beam it goes on.
         let mut rows: Vec<([f64; 2], Vec<f64>)> = Vec::new();
-        let on = |at: f64| {
-            let mut beams = f.beams.iter().filter(|(a, _)| a.along_x == along_x);
+        let on = |at: f64, u: [f64; 2]| {
+            let mut beams = f
+                .beams
+                .iter()
+                .filter(|(a, _)| a.along_x == along_x && a.meets(u));
             beams.any(|(a, half)| (a.at - at).abs() < half + JOINT + cover)
         };
         let mut at = (low / step).floor() * step;
         while at <= high + step {
             for u in f.threads(along_x, at, cover) {
-                if on(at) {
+                if on(at, u) {
                     continue;
                 }
                 let next = |r: &&mut ([f64; 2], Vec<f64>)| {
@@ -117,7 +120,7 @@ pub fn lay(yard: &mut Yard, f: &Floor) {
         }
         for (u, places) in rows {
             // The outer ones may go aside too, as far as a bar has the same ends there.
-            let same = |at: f64| !on(at) && f.threads(along_x, at, cover).contains(&u);
+            let same = |at: f64| !on(at, u) && f.threads(along_x, at, cover).contains(&u);
             let past = |from: f64, way: f64| {
                 let steps = (1..).map(|i| f64::from(i) * NUDGE);
                 let far = steps.take_while(|v| *v <= own.bars.aside_mm && same(from + way * v));
@@ -130,6 +133,7 @@ pub fn lay(yard: &mut Yard, f: &Floor) {
                 r: 0.0,
                 along: frame.beside(),
                 most: own.bars.aside_mm,
+                least: 0.0,
                 out: [past(places[0], -1.0), past(places[places.len() - 1], 1.0)],
                 room: [ROOM; 2],
             };

@@ -210,6 +210,8 @@ const WRITTEN: f64 = 1e-6;
 /// Two bars of a net are no farther apart than so many steps of it, and never than so many.
 const WIDEST: f64 = 1.45;
 const NEVER_WIDER: f64 = 1.5;
+/// The last one is no farther than so many steps from an edge that no beam holds.
+const LAST: f64 = 0.75;
 
 /// The height of the middle of the bars `d` thick that lie near the top of a plate, or near its
 /// bottom, along X or along Y.
@@ -511,26 +513,35 @@ impl<'m> Mat<'m, '_> {
             at.push(k * step);
             k += 1.0;
         }
+        let near = 2.0 * practice().bars.over_mm;
         if self.plate.raft {
-            // Along the edges of a raft there is no beam: where the nearest of its bars is far
-            // from its side there is one more.
-            let near = 2.0 * practice().bars.over_mm;
             at.retain(|v| *v >= low + near && *v <= high - near);
-            let far = 0.75 * step;
-            if at.first().is_none_or(|v| v - low > far) {
-                at.insert(0, low + near);
+        }
+        let mut all: Vec<Thread> = at.iter().flat_map(|v| self.inside(l.along_x, *v)).collect();
+        // Along an edge no beam holds, that of a raft or of an overhang, there is one more where
+        // the nearest of these is far from it (PR 5.8).
+        for e in &self.plate.plan.edges {
+            let line = &e.line;
+            if line.along_x != l.along_x || e.held || e.well {
+                continue;
             }
-            if at.last().is_none_or(|v| high - v > far) {
-                at.push(high - near);
+            let ways = at.iter().map(|v| (line.at - v) * e.out);
+            let last = ways.filter(|v| *v >= near - SAME);
+            if last.fold(f64::INFINITY, f64::min) > LAST * step {
+                let more = self.inside(l.along_x, line.at - e.out * near).into_iter();
+                all.extend(more.filter(|t| line.meets(t.u)));
             }
         }
-        let all = at.iter().flat_map(|v| self.inside(l.along_x, *v));
-        all.flat_map(|t| self.wanted(l, t, false)).collect()
+        all.sort_by(|a, b| a.at.total_cmp(&b.at));
+        all.into_iter()
+            .flat_map(|t| self.wanted(l, t, false))
+            .collect()
     }
 
     /// The bars of a rectangle with more of them, between those of the net; the two along the
-    /// edge of an opening, `edged`, are there in place of one beside them.
-    fn between(&self, m: &More, edged: &[Axis]) -> Vec<Thread<'m>> {
+    /// edge of an opening, `edged` with the way the concrete is from it, are there in place of one
+    /// beside them.
+    fn between(&self, m: &More, edged: &[(Axis, f64)]) -> Vec<Thread<'m>> {
         let step = self.net.net.step as f64;
         let mut out = Vec::new();
         for at in halves(m.across, step) {
@@ -541,11 +552,11 @@ impl<'m> Mat<'m, '_> {
                         (t.u[end], t.edges[end]) = (own, None);
                     }
                 }
-                let there = edged.iter().any(|e| {
+                let there = edged.iter().any(|(e, inward)| {
                     let common = e.to.min(t.u[1]) - e.from.max(t.u[0]);
                     let near = 5.0 * practice().bars.over_mm;
                     e.along_x == m.along_x
-                        && (e.at - at).abs() < near
+                        && (0.0..near).contains(&((at - e.at) * inward))
                         && common > 0.5 * (t.u[1] - t.u[0])
                 });
                 if t.u[1] - t.u[0] > step && !there {
@@ -627,7 +638,8 @@ fn meet(all: &mut [Vec<Thread>]) {
 pub fn lay(yard: &mut Yard, judge: &Judge, mat: &Mat) {
     // Those along the edges of openings have their places, the others go past them.
     let rims = mat.rims();
-    let edged: Vec<Axis> = rims.iter().map(|r| r.along(yard, judge, mat)).collect();
+    let edged = rims.iter().map(|r| (r.along(yard, judge, mat), r.inward));
+    let edged: Vec<(Axis, f64)> = edged.collect();
     for (top, along_x) in [(false, true), (false, false), (true, true), (true, false)] {
         let l = Layer { top, along_x };
         let role = if top { Role::NetTop } else { Role::NetBottom };

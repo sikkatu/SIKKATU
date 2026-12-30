@@ -644,6 +644,7 @@
     "balance": "{case}：房屋承受 {loads} kN，而桩的反力为 {piles} kN",
     "middle": "{case}：荷载的中心与桩反力的中心相差 {mm} 毫米",
     "by_hand": "柱 {id}：按计算 {t} 吨，按承担面积 {hand} 吨",
+    "said": "{id}：记录为 {has}，按计算内力为 {needs}",
     "over": "它承受 {kn} kN，允许 {allow} kN",
     "pulled": "它受到 {kn} kN 的上拔力",
     "sag": "跨度 {span} m，挠度 {mm} mm，允许 {limit} mm",
@@ -672,7 +673,8 @@
     "stair": "AT",
     "cap": "CT",
     "pile": "ZH",
-    "parapet": "NEQ"
+    "parapet": "NEQ",
+    "ground": "DP"
   },
   "contact_check": {
     "length": "{has} mm，至少应为 {needs} mm",
@@ -707,7 +709,19 @@
     "short": "按混凝土锚固长度计算，钢筋只能承担所需的 {has} %",
     "lap": "两根钢筋搭接 {has} mm，应为 {needs} mm",
     "missing": "已布置 {has} 根钢筋，需要 {needs} 根",
-    "loose": "箍筋的一个弯角里没有钢筋"
+    "loose": "箍筋的一个弯角里没有钢筋",
+    "place": "钢筋的高度偏离应有位置 {has} mm",
+    "ends": "钢筋继续延伸 {has} mm，需要 {needs} mm",
+    "mark": "编号与 {other} 相同，但钢筋不同",
+    "said": "设计给出的利用率为 {has} %，复核结果为 {needs} %"
+  },
+  "loads_check": {
+    "weight": "{id}：荷载中为 {has} kN，复核为 {needs} kN",
+    "frame": "框架混凝土",
+    "walls": "全部墙体",
+    "aside": "{id} 的荷载偏离其位置 {has} mm",
+    "part": "{id}：部分长度上为 {has} kN/m，复核为 {needs} kN/m",
+    "factor": "{id}：系数为 {has}，规范为 {needs}"
   },
   "arch": {
     "titles": {
@@ -1250,6 +1264,7 @@
     "on_stud": "{of} 压在螺杆上",
     "studs_near": "混凝土中两根螺杆相距 {got} mm，至少需要 {want}",
     "beyond": "节点“{joint}”中有钢板超出其焊接或搁置的构件",
+    "list": "{mark}：就位的有 {got} 件，明细表中为 {want} 件",
     "build_hint": "请重新调用 roof.run；如果问题仍在，说明程序在此处有误：不要按此节点施工。"
   },
   "terrace": {

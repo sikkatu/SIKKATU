@@ -1,0 +1,12 @@
+{
+  "title": "a slab hangs in the air",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "add", "path": "/struct/slabs/-", "value": {"id": "slb-8", "level": "lvl-2", "contour": [[3500, 4500], [6100, 4500], [6100, 8300], [3500, 8300]], "thickness_mm": 140, "span_type": "two_way", "holes": [], "material": "mat-1", "origin": {"op": 1, "rule": "struct.derive"}, "kind": "roof"}},
+      {"op": "replace", "path": "/meta/next_id/slb", "value": 9}
+    ]
+  },
+  "expect_errors": ["element-floating"],
+  "expect_warnings": []
+}

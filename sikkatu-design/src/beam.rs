@@ -168,6 +168,8 @@ pub struct Support {
     /// the middle of the support the outer faces of the two in its corners are, and how much
     /// deeper they lie.
     pub crossed: Option<[f64; 2]>,
+    /// How thick those two are with their ribs, as far as it is known.
+    pub thick: f64,
     /// Between those two there are more bars of that beam: there is no way down inside of them.
     pub busy: bool,
     /// The top bars of a line that ends over it can turn down only between those in its corners:
@@ -1038,7 +1040,7 @@ impl Judge<'_> {
         if beyond - half >= outer && sinks(beyond, outer) <= room {
             return Some(far);
         }
-        let bar = ribs * self.shop.main[0] as f64;
+        let bar = end.thick;
         let inside = beyond.min(outer - bar - half - 1.0);
         let fits = !end.busy && sinks(inside, bar - outer) <= room;
         fits.then_some(middle + inside)
@@ -1485,27 +1487,26 @@ impl Judge<'_> {
 
     /// The stirrups of a span with two steps, and what they cost; none when they are too few,
     /// or when nothing is left between the zones of the closer one.
-    /// `near` and `wide` are how its places are used with each ([`Judge::by_steps`]).
+    /// `near` and `wide` are how its places are used with each ([`Judge::by_steps`]), and `said`
+    /// the same with the shear forces no larger than they are.
     pub fn ties(
         &self,
         line: &Line,
         r: &Ready,
-        times: f64,
         (dense, near): (i64, &[f64]),
         (step, wide): (i64, &[f64]),
+        said: [&[f64]; 2],
     ) -> Option<(Ties, f64)> {
         let half = r.free / 2.0;
         let way = |s: &Spot| s.x.min(r.free - s.x);
-        let (mut zone, mut used) = (0.0f64, 0.0f64);
+        let mut zone = 0.0f64;
         for ((s, near), wide) in r.spots.iter().zip(near).zip(wide) {
             if *wide <= 1.0 {
-                used = used.max(*wide);
                 continue;
             }
             if *near > 1.0 {
                 return None;
             }
-            used = used.max(*near);
             // To the next place, where the wider step is enough.
             let next = r.spots.iter().map(way).filter(|x| *x > way(s) + 1.0);
             zone = zone.max(next.fold(f64::INFINITY, f64::min).min(half));
@@ -1520,11 +1521,12 @@ impl Judge<'_> {
             // The zones of the two supports meet: one step all along, a choice of its own.
             return None;
         }
+        let used = |(i, s): (usize, &Spot)| said[usize::from(way(s) >= zone)][i];
         let t = Ties {
             dense,
             step,
             zone,
-            used: used / times,
+            used: r.spots.iter().enumerate().map(used).fold(0.0, f64::max),
         };
         let metres = f64::from(Self::count(r, &t)) * self.ring(line, &r.span) / 1000.0;
         Some((t, self.shop.ties(self.tie.d, metres)))

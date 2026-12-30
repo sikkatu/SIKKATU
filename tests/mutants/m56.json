@@ -1,0 +1,14 @@
+{
+  "title": "a half of a wall weighs twice as much and the other nothing",
+  "house": "house-b",
+  "loads": true,
+  "patch": {
+    "project.json": [
+      {"op": "test", "path": "/loads/cases/lc-2/loads/101/from", "value": "wal-32"},
+      {"op": "replace", "path": "/loads/cases/lc-2/loads/101/b", "value": [12000, 11200]},
+      {"op": "replace", "path": "/loads/cases/lc-2/loads/101/kn_m", "value": [6.592, 6.592]}
+    ]
+  },
+  "expect_errors": ["loads-differ"],
+  "expect_warnings": []
+}

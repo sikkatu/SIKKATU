@@ -1,0 +1,11 @@
+{
+  "title": "a room ends 500 mm before its wall",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/spaces/spc-10/contour", "value": [[10700, 4000], [13800, 4000], [13800, 7600], [10700, 7600]]}
+    ]
+  },
+  "expect_errors": ["plan-footprint-mismatch", "room-area-mismatch", "wall-missing"],
+  "expect_warnings": []
+}

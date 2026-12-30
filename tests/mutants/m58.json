@@ -1,0 +1,11 @@
+{
+  "title": "nothing is said of a beam",
+  "house": "house-b",
+  "patch": {
+    "results.json": [
+      {"op": "remove", "path": "/beams/bem-19"}
+    ]
+  },
+  "expect_errors": ["equilibrium-error"],
+  "expect_warnings": []
+}

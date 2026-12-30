@@ -1,0 +1,11 @@
+{
+  "title": "the analysis was made by an earlier version of the program",
+  "house": "house-b",
+  "patch": {
+    "results.json": [
+      {"op": "replace", "path": "/solver", "value": 2}
+    ]
+  },
+  "expect_errors": [],
+  "expect_warnings": ["solver-version-mismatch"]
+}

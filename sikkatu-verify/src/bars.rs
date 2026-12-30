@@ -19,8 +19,13 @@
 //! * `lap`: two bars go on in place of each other for too short a way;
 //! * `missing`: a part has fewer bars than the design says, or none where it says there are;
 //! * `loose`: a corner of a stirrup has no bar in it;
-//! * `step`: two stirrups are farther apart than the design and the code let them;
-//! * `far`: the same of the bars of a net.
+//! * `step`: two stirrups are farther apart than the design and the code let them, or the last of
+//!   them is too far from the end of the bars it holds or from the face of a support;
+//! * `far`: the same of the bars of a net ([`crate::nets`]) or of a basket;
+//! * `ends`: a bar ends too near to a corner of an opening, to its bend or to the face of the last
+//!   support of its beam;
+//! * `place`: a bar lies higher or lower than the design says;
+//! * `thin`: a bar is thinner than the design says.
 //!
 //! A bar is named by its part and its number there: `bem-3.b1`.
 
@@ -38,6 +43,7 @@ use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::concrete::Concrete;
 use crate::design::{broken, judge, texts, Judge, Lifted, NO_DESIGN};
 use crate::flanks;
+use crate::nets;
 use crate::parapets;
 use crate::posts;
 use crate::structure::NO_FRAME;
@@ -317,8 +323,13 @@ pub fn tight(gap: &Gap, all: &[Solid]) -> Vec<(usize, usize, f64, f64)> {
                 let top = of_top(a.set.role) && of_top(b.set.role) && !over;
                 // Concrete falls down between the bars of what stands; past the side of a stirrup
                 // or the turned end of a bar of a beam it goes along the beam.
-                let stands =
-                    |s: &Solid| matches!(s.set.role, Role::Column | Role::Basket | Role::Post);
+                let stands = |s: &Solid| {
+                    let role = s.set.role;
+                    matches!(
+                        role,
+                        Role::Column | Role::Basket | Role::Post | Role::Parapet
+                    )
+                };
                 let least = match (way[2].abs() > 0.7, top) {
                     (true, _) if stands(a) && stands(b) => gap.upright,
                     (_, true) => gap.top,
@@ -621,6 +632,59 @@ fn beside(j: &Judge, all: &[Solid]) -> Vec<Issue> {
     out.into_values().map(|v| v.1).collect()
 }
 
+/// The parts that have the mark of another one and other bars than that: a builder ties all that
+/// have one mark alike.
+fn marks(d: &Design, r: &Rebar) -> Vec<Issue> {
+    let mut tied: BTreeMap<&str, BTreeMap<(Role, u32), usize>> = BTreeMap::new();
+    for s in &r.sets {
+        let of = tied.entry(s.part()).or_default();
+        *of.entry((s.role, s.pos)).or_default() += s.places_mm.len();
+    }
+    let lines = |grade: bool| {
+        let own = d.lines.iter().map(|l| {
+            let ids: Vec<&str> = l.spans.iter().map(|s| s.id.as_str()).collect();
+            (l.mark, ids)
+        });
+        let own = own.filter(move |(_, ids)| ids.iter().any(|i| i.starts_with("ftg")) == grade);
+        own.collect::<Vec<_>>()
+    };
+    let sorts: [Vec<(u32, Vec<&str>)>; 6] = [
+        lines(true),
+        lines(false),
+        d.columns
+            .iter()
+            .map(|c| (c.mark, vec![c.id.as_str()]))
+            .collect(),
+        d.caps
+            .iter()
+            .map(|c| (c.mark, vec![c.id.as_str()]))
+            .collect(),
+        d.flights
+            .iter()
+            .map(|f| (f.mark, vec![f.id.as_str()]))
+            .collect(),
+        d.parapets
+            .iter()
+            .map(|w| (w.mark, vec![w.id.as_str()]))
+            .collect(),
+    ];
+    let mut out = Vec::new();
+    for all in sorts {
+        let mut first: BTreeMap<u32, Vec<&str>> = BTreeMap::new();
+        for (mark, ids) in all {
+            let had = first.entry(mark).or_insert_with(|| ids.clone());
+            let mut both = had.iter().zip(&ids);
+            if had.len() != ids.len() || both.any(|(a, b)| tied.get(a) != tied.get(b)) {
+                let text = texts().mark.replace("{other}", had[0]);
+                let mut issue = broken(ids[0], "mark", &text, 0.0, 0.0);
+                issue.ids.push(had[0].to_string());
+                out.push(issue);
+            }
+        }
+    }
+    out
+}
+
 fn issues(ctx: &CheckCtx, d: &Design, r: &Rebar) -> Vec<Issue> {
     let Some(j) = judge(ctx, d) else {
         // The check `design` says that the design is stale.
@@ -630,6 +694,7 @@ fn issues(ctx: &CheckCtx, d: &Design, r: &Rebar) -> Vec<Issue> {
         return vec![Issue::new(Code::StaleDesign, Vec::new(), &[])];
     }
     let mut out = list(r);
+    out.extend(marks(d, r));
     let all = solids(r);
     out.extend(bends(&j, r));
     out.extend(outside(&j, &all));
@@ -638,6 +703,7 @@ fn issues(ctx: &CheckCtx, d: &Design, r: &Rebar) -> Vec<Issue> {
     out.extend(beside(&j, &all));
     let roof = Lifted::of(ctx);
     out.extend(cages::cages(&j, &all, ctx.forces, roof.as_ref()));
+    out.extend(nets::nets(&j, &all));
     out.extend(flanks::flanks(&j, &all));
     out.extend(posts::posts(&j, &all));
     out.extend(parapets::parapets(&j, &all));

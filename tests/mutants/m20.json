@@ -1,0 +1,11 @@
+{
+  "title": "a stair has steps nobody can climb",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/stairs/str-1/risers", "value": 13}
+    ]
+  },
+  "expect_errors": ["stair-geometry"],
+  "expect_warnings": []
+}

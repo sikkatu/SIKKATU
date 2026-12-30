@@ -1,0 +1,11 @@
+{
+  "title": "the inside walls have no thickness",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/lib/wall_types/wtp-2/thickness_mm", "value": 0}
+    ]
+  },
+  "expect_errors": ["size-not-positive"],
+  "expect_warnings": []
+}

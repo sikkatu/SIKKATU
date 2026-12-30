@@ -14,7 +14,6 @@
 //! Where suanPan is at hand, it calculates the house once more (PR 4.5, [`crate::second`]):
 //! `second` in the answer says whether the two agree, and is `null` on a machine without it.
 
-use std::fs;
 use std::path::Path;
 
 use serde_json::{json, Value};
@@ -31,7 +30,7 @@ use crate::call::{reason_text, CallCode, CallError};
 use crate::journal::Effect;
 use crate::ops::{op_failed, rules_error, NoArgs};
 use crate::registry::{parse_args, schema_of, EffectRule, Kind, LlmUse, OpCtx, OpDef};
-use crate::runs::{write_run, Analysed, RUNS};
+use crate::runs::{read_run, write_run, Analysed, RUNS};
 
 const OP: &str = "solve.run";
 
@@ -136,7 +135,7 @@ pub fn released(model: &Project, root: &Path) -> Result<Released, CallError> {
         return Ok(Released::LeftOut(i.clone()));
     }
     // A run whose files do not belong together was changed by hand: as good as none.
-    let text = fs::read_to_string(root.join(RUNS).join(&a.run).join(FORCES)).ok();
+    let text = read_run(root, &a.run, FORCES);
     let text = text.filter(|t| sha256_hex(t.as_bytes()) == a.results.forces_sha256);
     let Some(forces) = text.and_then(|t| serde_json::from_str::<Forces>(&t).ok()) else {
         return Ok(Released::LeftOut(Issue::new(

@@ -1,0 +1,11 @@
+{
+  "title": "two slabs lie in each other",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/struct/slabs/slb-4/contour", "value": [[3000, 8800], [6900, 8800], [6900, 14800], [3000, 14800]]}
+    ]
+  },
+  "expect_errors": ["element-overlap"],
+  "expect_warnings": []
+}

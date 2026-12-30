@@ -30,6 +30,7 @@ use crate::rod::{cross, dot, minus, radius, size, times, way, P3};
 use crate::slabs::{Flight, FlightHeld, Slabs};
 use crate::space::Body;
 use crate::stands::{self, Stand};
+use crate::twins::{self, Place};
 use crate::yard::{Lay, Yard, ORDERS};
 
 /// A house with all that was chosen for it.
@@ -285,6 +286,12 @@ impl<'a> Site<'_, 'a> {
             flights::lay(&mut yard, house.p, stair, &bars, &self.floors(stair), &ribs);
         }
         posts::edges(&mut yard, self.slabs, chosen, self.landings);
+        // The stirrups of the columns at a height: in the way until they are taken away again.
+        let around = |yard: &mut Yard, at: &dyn Fn(&Stand) -> f64| -> Vec<u32> {
+            let all = stands.iter().filter_map(|s| s.round(yard, &columns, at(s)));
+            let all: Vec<Body> = all.collect();
+            all.into_iter().map(|b| yard.space.put(b)).collect()
+        };
         for (plate, net) in self.slabs.plates.iter().zip(&chosen.nets.plates) {
             // Those at its height, and those whose side the slab of a terrace ends in (PR 5.7).
             let steps = plate.slabs.iter().any(|s| self.lower(s.id));
@@ -304,7 +311,12 @@ impl<'a> Site<'_, 'a> {
                     radius(d, plates.norms.details().mandrel(d, true))
                 },
             };
+            // The ends of its bars that turn down stand beside the stirrups of the columns, not in
+            // the plane of their legs.
+            let middle = plate.top - plate.slabs[0].body.h / 2.0;
+            let round = around(&mut yard, &|_| middle);
             mats::lay(&mut yard, &plates, &mat);
+            round.into_iter().for_each(|k| yard.space.take(k));
         }
         if let Some((net, level)) = chosen.nets.ground.zip(house.lowest()) {
             let rooms = house.p.arch.spaces.iter().filter(|s| s.level == level.id);
@@ -323,7 +335,9 @@ impl<'a> Site<'_, 'a> {
             };
             ground::lay(&mut yard, &floor);
         }
+        let round = around(&mut yard, &|s| s.head());
         let guards = parapets::lay(&mut yard, &plates, self.guards);
+        round.into_iter().for_each(|k| yard.space.take(k));
         // The stirrups find their places between all of these.
         courses::tie(&mut yard, &beams, &courses);
         flanks::tie(&mut yard, &beams, &courses, self.flanks);
@@ -354,7 +368,7 @@ fn tenth(v: f64) -> f64 {
 }
 
 /// Bars whose axes are the same to a millimetre are bent alike.
-fn alike(line: &[P3]) -> Vec<[i64; 3]> {
+fn rough(line: &[P3]) -> Vec<[i64; 3]> {
     line.iter()
         .map(|p| p.map(|v| (v + 0.05).round() as i64))
         .collect()
@@ -460,47 +474,67 @@ fn shape(lay: &Lay, line: &[P3]) -> (BarShape, Vec<i64>) {
     (kind, outer.collect())
 }
 
-/// The lengths of all the bars, and how those of each thickness are cut.
+/// The lengths of all the bars with how much of that is more at their starts, and how those of
+/// each thickness are cut.
 struct Lengths {
-    of: Vec<i64>,
+    of: Vec<(i64, f64)>,
     cut: Vec<((bool, i64), Vec<Pattern>)>,
 }
 
+/// By part, which of the parts that are built alike it is: the same number for all of them.
+pub type Alike = BTreeMap<String, u64>;
+
+/// The places of straight bars that are the same in parts built alike.
+fn places<'y>(yard: &'y Yard, alike: &Alike) -> Vec<Place> {
+    let mut had: BTreeMap<(&'y str, Role), u64> = BTreeMap::new();
+    let mut known: BTreeMap<(u64, Role, u64), u64> = BTreeMap::new();
+    let of = |l: &'y Lay| {
+        let n = had.entry((&l.part, l.role)).or_default();
+        *n += 1;
+        let next = known.len() as u64;
+        let part = alike.get(&l.part)?;
+        Some(*known.entry((*part, l.role, *n)).or_insert(next))
+    };
+    yard.lays.iter().map(of).collect()
+}
+
 /// Chooses the lengths of the bars that are laid, all of a thickness at once.
-fn lengths(yard: &Yard, stock: &[i64]) -> Lengths {
+fn lengths(yard: &Yard, stock: &[i64], alike: &Alike) -> Lengths {
     let own = &practice().cut;
     let mut groups: BTreeMap<(bool, i64), Vec<usize>> = BTreeMap::new();
     for (i, l) in yard.lays.iter().enumerate() {
         groups.entry((l.ties, l.d)).or_default().push(i);
     }
     let mut out = Lengths {
-        of: vec![0; yard.lays.len()],
+        of: vec![(0, 0.0); yard.lays.len()],
         cut: Vec::new(),
     };
-    for (key, lays) in groups {
-        let lay = |i: usize| &yard.lays[lays[i]];
-        let items: Vec<Item> = (0..lays.len())
-            .map(|i| {
-                let [from, to] = lay(i).lengths();
-                Item {
-                    n: lay(i).places.len() as u32,
-                    from,
-                    to,
-                    step: if key.0 { own.fine_mm } else { own.round_mm },
-                }
-            })
-            .collect();
+    let places = places(yard, alike);
+    for (key, of) in groups {
+        let lays: Vec<&Lay> = of.iter().map(|i| &yard.lays[*i]).collect();
+        let places: Vec<Place> = of.iter().map(|i| places[*i]).collect();
+        let groups = twins::groups(&lays, &places);
+        let items = groups.iter().map(|g| Item {
+            n: g.of.iter().map(|(i, _)| lays[*i].places.len() as u32).sum(),
+            from: g.lengths[0],
+            to: g.lengths[1],
+            step: if key.0 { own.fine_mm } else { own.round_mm },
+        });
+        let items: Vec<Item> = items.collect();
         // What is bent alike at a length has one number.
         let kinds: RefCell<BTreeMap<Vec<[i64; 3]>, u64>> = RefCell::default();
         let known: RefCell<HashMap<(usize, i64), u64>> = RefCell::default();
         let shape = |i: usize, length: i64| -> u64 {
-            if lay(i).line.len() == 2 {
+            let lay = lays[groups[i].of[0].0];
+            if lay.line.len() == 2 {
                 return 0;
             }
             if let Some(k) = known.borrow().get(&(i, length)) {
                 return *k;
             }
-            let key = alike(&own_axes(&lay(i).cut_to(length as f64)).line);
+            let long = length as f64;
+            let start = groups[i].starts(&lays, long)[0].1;
+            let key = rough(&own_axes(&lay.cut_to(long, start)).line);
             let mut kinds = kinds.borrow_mut();
             let next = kinds.len() as u64 + 1;
             let k = *kinds.entry(key).or_insert(next);
@@ -508,8 +542,10 @@ fn lengths(yard: &Yard, stock: &[i64]) -> Lengths {
             k
         };
         let plan = plan(stock, kg_m(key.1 as f64), &items, shape);
-        for (i, l) in lays.iter().zip(&plan.lengths) {
-            out.of[*i] = *l;
+        for (g, l) in groups.iter().zip(&plan.lengths) {
+            for (i, start) in g.starts(&lays, *l as f64) {
+                out.of[of[i]] = (*l, start);
+            }
         }
         out.cut.push((key, plan.patterns));
     }
@@ -574,6 +610,21 @@ pub struct Listed {
 }
 
 impl Listed {
+    /// What each part of the house is tied of: its positions with what they are there for, and how
+    /// many bars of each.
+    pub fn of_parts(&self) -> BTreeMap<&str, Vec<(Role, u32, usize)>> {
+        let mut out: BTreeMap<&str, Vec<(Role, u32, usize)>> = BTreeMap::new();
+        for s in &self.sets {
+            let of = out.entry(s.part()).or_default();
+            match of.iter_mut().find(|o| (o.0, o.1) == (s.role, s.pos)) {
+                Some(o) => o.2 += s.places_mm.len(),
+                None => of.push((s.role, s.pos, s.places_mm.len())),
+            }
+        }
+        out.values_mut().for_each(|v| v.sort_unstable());
+        out
+    }
+
     /// The file of the bars of the design whose hash this is.
     pub fn file(self, design: Sha256Hex) -> Rebar {
         Rebar {
@@ -590,8 +641,8 @@ impl Listed {
 
 /// The bars with their lengths, by positions, and how they are cut of the bars `stock` of the
 /// shops, mm long.
-pub fn listed(yard: &Yard, stock: &[i64]) -> Listed {
-    let lengths = lengths(yard, stock);
+pub fn listed(yard: &Yard, stock: &[i64], alike: &Alike) -> Listed {
+    let lengths = lengths(yard, stock, alike);
     let mut positions: Vec<Position> = Vec::new();
     type Key = (bool, i64, i64, Vec<[i64; 3]>);
     let mut keys: BTreeMap<Key, u32> = BTreeMap::new();
@@ -605,17 +656,17 @@ pub fn listed(yard: &Yard, stock: &[i64]) -> Listed {
     for (i, lay) in yard.lays.iter().enumerate() {
         first.entry(&lay.part).or_insert(i);
     }
-    let mut all: Vec<(&Lay, &i64)> = yard.lays.iter().zip(&lengths.of).collect();
+    let mut all: Vec<(&Lay, &(i64, f64))> = yard.lays.iter().zip(&lengths.of).collect();
     all.sort_by_key(|(lay, _)| (first.get(lay.part.as_str()), lay.role));
-    for (lay, long) in all {
+    for (lay, (long, start)) in all {
         let m = lay.places.len() as f64 * *long as f64 / 1000.0;
         *metres.entry((lay.ties, lay.d)).or_default() += m;
         *parts.entry(lay.part.clone()).or_default() += m * kg_m(lay.d as f64);
-        let line = lay.cut_to(*long as f64);
+        let line = lay.cut_to(*long as f64, *start);
         let own = own_axes(&line);
         let next = positions.len() as u32 + 1;
         let n = lay.places.len() as u32;
-        let key = (lay.ties, lay.d, *long, alike(&own.line));
+        let key = (lay.ties, lay.d, *long, rough(&own.line));
         let pos = *keys.entry(key).or_insert_with(|| {
             let (shape, sides_mm) = shape(lay, &line);
             positions.push(Position {

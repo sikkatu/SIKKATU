@@ -1,0 +1,407 @@
+house	what	how	seen	of
+house-a	load, ceiling	lost	6	6
+house-a	load, floor	lost	6	6
+house-a	load, frame	lost	8	8
+house-a	load, people	lost	8	8
+house-a	load, repair	lost	8	8
+house-a	load, roof	lost	8	8
+house-a	load, soil	lost	8	8
+house-a	load, stair	lost	2	2
+house-a	load, wall	lost	8	8
+house-a	load, ceiling	x0.8	6	6
+house-a	load, floor	x0.8	6	6
+house-a	load, frame	x0.8	8	8
+house-a	load, people	x0.8	8	8
+house-a	load, repair	x0.8	6	8
+house-a	load, roof	x0.8	6	8
+house-a	load, soil	x0.8	8	8
+house-a	load, stair	x0.8	2	2
+house-a	load, wall	x0.8	8	8
+house-a	load, ceiling	x1.25	6	6
+house-a	load, floor	x1.25	6	6
+house-a	load, frame	x1.25	8	8
+house-a	load, people	x1.25	8	8
+house-a	load, repair	x1.25	8	8
+house-a	load, roof	x1.25	8	8
+house-a	load, soil	x1.25	8	8
+house-a	load, stair	x1.25	1	2
+house-a	load, wall	x1.25	8	8
+house-a	load, ceiling	aside-500	6	6
+house-a	load, floor	aside-500	6	6
+house-a	load, frame	aside-500	4	8
+house-a	load, people	aside-500	6	8
+house-a	load, repair	aside-500	5	8
+house-a	load, roof	aside-500	5	8
+house-a	load, soil	aside-500	3	8
+house-a	load, stair	aside-500	0	2
+house-a	load, wall	aside-500	8	8
+house-a	result, pile, its load	x0.8	8	8
+house-a	result, pile, its load	lost	8	8
+house-a	result, column, its load	x0.8	8	8
+house-a	result, column, its moment	x0.8	16	16
+house-a	result, column	lost	8	8
+house-a	result, beam, its moment	x0.8	8	8
+house-a	result, beam, its shear	x0.8	8	8
+house-a	result, beam	lost	8	8
+house-a	result, slab, its moment	x0.8	6	6
+house-a	result, slab	lost	6	6
+house-a	result, case, what the piles give back	x0.95	5	5
+house-a	design, column, its bars	thinner	8	8
+house-a	design, column, its stirrups	x1.5	8	8
+house-a	design, column, what is said	x0.5	5	8
+house-a	design, column, what is said of shear	x0.5	0	8
+house-a	design, column	lost	8	8
+house-a	design, beam, its lower bars	thinner	6	8
+house-a	design, beam, its upper bars	thinner	7	8
+house-a	design, beam, its stirrups	x1.5	2	8
+house-a	design, beam, what is said below	x0.5	5	8
+house-a	design, beam, what is said above	x0.5	6	8
+house-a	design, beam, what is said of shear	x0.5	3	8
+house-a	design, beam	lost	8	8
+house-a	design, slab, its net	thinner	0	1
+house-a	design, slab, its net	x1.5	1	1
+house-a	design, slab, what is said below	x0.5	8	8
+house-a	design, slab, what is said above	x0.5	8	8
+house-a	design, stair, its bars	x1.5	1	1
+house-a	design, stair, what is said	x0.5	1	1
+house-a	design, cap, its bars	thinner	8	8
+house-a	design, cap, what is said	x0.5	8	8
+house-a	design, cap	lost	8	8
+house-a	design, pile, what is said	x0.5	8	8
+house-a	bar, column	lost-first	8	8
+house-a	bar, column_tie	lost-first	8	8
+house-a	bar, top	lost-first	8	8
+house-a	bar, bottom	lost-first	8	8
+house-a	bar, tie	lost-first	8	8
+house-a	bar, net_bottom	lost-first	6	6
+house-a	bar, net_top	lost-first	8	8
+house-a	bar, edge	lost-first	8	8
+house-a	bar, round_edge	lost-first	3	3
+house-a	bar, basket	lost-first	8	8
+house-a	bar, basket_ring	lost-first	8	8
+house-a	bar, flight	lost-first	6	6
+house-a	bar, flight_across	lost-first	3	6
+house-a	bar, column_tie	lost-middle	8	8
+house-a	bar, top	lost-middle	8	8
+house-a	bar, bottom	lost-middle	8	8
+house-a	bar, tie	lost-middle	8	8
+house-a	bar, net_bottom	lost-middle	6	6
+house-a	bar, net_top	lost-middle	6	6
+house-a	bar, round_edge	lost-middle	3	3
+house-a	bar, basket	lost-middle	8	8
+house-a	bar, basket_ring	lost-middle	4	4
+house-a	bar, flight	lost-middle	6	6
+house-a	bar, flight_across	lost-middle	6	6
+house-a	bar, column_tie	lost-last	8	8
+house-a	bar, tie	lost-last	8	8
+house-a	bar, net_bottom	lost-last	5	5
+house-a	bar, net_top	lost-last	5	6
+house-a	bar, round_edge	lost-last	3	3
+house-a	bar, basket	lost-last	8	8
+house-a	bar, flight	lost-last	6	6
+house-a	bar, flight_across	lost-last	0	6
+house-a	bar, column	thinner	8	8
+house-a	bar, column_tie	thinner	8	8
+house-a	bar, top	thinner	8	8
+house-a	bar, bottom	thinner	8	8
+house-a	bar, tie	thinner	8	8
+house-a	bar, net_bottom	thinner	6	6
+house-a	bar, net_top	thinner	8	8
+house-a	bar, edge	thinner	8	8
+house-a	bar, round_edge	thinner	3	3
+house-a	bar, basket	thinner	8	8
+house-a	bar, basket_ring	thinner	8	8
+house-a	bar, flight	thinner	6	6
+house-a	bar, flight_across	thinner	6	6
+house-a	bar, column	moved-z+30	8	8
+house-a	bar, column_tie	moved-z+30	5	8
+house-a	bar, top	moved-z+30	3	8
+house-a	bar, bottom	moved-z+30	8	8
+house-a	bar, tie	moved-z+30	8	8
+house-a	bar, net_bottom	moved-z+30	6	6
+house-a	bar, net_top	moved-z+30	8	8
+house-a	bar, edge	moved-z+30	8	8
+house-a	bar, round_edge	moved-z+30	3	3
+house-a	bar, basket	moved-z+30	4	8
+house-a	bar, basket_ring	moved-z+30	0	8
+house-a	bar, flight	moved-z+30	5	6
+house-a	bar, flight_across	moved-z+30	2	6
+house-a	bar, column	moved-z-30	4	8
+house-a	bar, column_tie	moved-z-30	8	8
+house-a	bar, top	moved-z-30	8	8
+house-a	bar, bottom	moved-z-30	5	8
+house-a	bar, tie	moved-z-30	8	8
+house-a	bar, net_bottom	moved-z-30	6	6
+house-a	bar, net_top	moved-z-30	8	8
+house-a	bar, edge	moved-z-30	8	8
+house-a	bar, round_edge	moved-z-30	3	3
+house-a	bar, basket	moved-z-30	8	8
+house-a	bar, basket_ring	moved-z-30	0	8
+house-a	bar, flight	moved-z-30	6	6
+house-a	bar, flight_across	moved-z-30	3	6
+house-a	bar, column	moved-x+60	8	8
+house-a	bar, column_tie	moved-x+60	8	8
+house-a	bar, top	moved-x+60	8	8
+house-a	bar, bottom	moved-x+60	8	8
+house-a	bar, tie	moved-x+60	8	8
+house-a	bar, net_bottom	moved-x+60	5	6
+house-a	bar, net_top	moved-x+60	3	8
+house-a	bar, edge	moved-x+60	7	8
+house-a	bar, round_edge	moved-x+60	2	3
+house-a	bar, basket	moved-x+60	8	8
+house-a	bar, basket_ring	moved-x+60	8	8
+house-a	bar, flight	moved-x+60	6	6
+house-a	bar, flight_across	moved-x+60	6	6
+house-a	bar, column	moved-y+60	8	8
+house-a	bar, column_tie	moved-y+60	8	8
+house-a	bar, top	moved-y+60	8	8
+house-a	bar, bottom	moved-y+60	8	8
+house-a	bar, tie	moved-y+60	8	8
+house-a	bar, net_bottom	moved-y+60	5	6
+house-a	bar, net_top	moved-y+60	3	8
+house-a	bar, edge	moved-y+60	8	8
+house-a	bar, round_edge	moved-y+60	3	3
+house-a	bar, basket	moved-y+60	8	8
+house-a	bar, basket_ring	moved-y+60	8	8
+house-a	bar, flight	moved-y+60	6	6
+house-a	bar, flight_across	moved-y+60	2	6
+house-a	bar, column_tie	one-aside-100	8	8
+house-a	bar, tie	one-aside-100	8	8
+house-a	bar, net_bottom	one-aside-100	5	5
+house-a	bar, net_top	one-aside-100	3	6
+house-a	bar, round_edge	one-aside-100	2	3
+house-a	bar, basket	one-aside-100	8	8
+house-a	bar, flight	one-aside-100	6	6
+house-a	bar, flight_across	one-aside-100	2	6
+house-a	bar, column	start-short-200	8	8
+house-a	bar, bottom	start-short-200	8	8
+house-a	bar, net_bottom	start-short-200	6	6
+house-a	bar, net_top	start-short-200	7	7
+house-a	bar, edge	start-short-200	8	8
+house-a	bar, round_edge	start-short-200	3	3
+house-a	bar, basket	start-short-200	8	8
+house-a	bar, flight	start-short-200	0	3
+house-a	bar, flight_across	start-short-200	2	6
+house-a	bar, bottom	end-short-200	8	8
+house-a	bar, net_bottom	end-short-200	5	6
+house-a	bar, net_top	end-short-200	5	5
+house-a	bar, edge	end-short-200	8	8
+house-a	bar, round_edge	end-short-200	3	3
+house-a	bar, basket	end-short-200	8	8
+house-a	bar, flight	end-short-200	0	4
+house-a	bar, flight_across	end-short-200	2	6
+house-a	bar, column	no-leg	8	8
+house-a	bar, top	no-leg	6	8
+house-a	bar, net_top	no-leg	2	3
+house-a	bar, round_edge	no-leg	3	3
+house-a	bar, basket	no-leg	8	8
+house-a	bar, flight	no-leg	1	6
+house-a	bar, column	upside-down	3	8
+house-a	bar, column_tie	upside-down	8	8
+house-a	bar, top	upside-down	5	8
+house-a	bar, tie	upside-down	8	8
+house-a	bar, net_top	upside-down	3	3
+house-a	bar, round_edge	upside-down	3	3
+house-a	bar, basket	upside-down	8	8
+house-a	bar, basket_ring	upside-down	8	8
+house-a	bar, flight	upside-down	5	6
+house-b	load, ceiling	lost	7	7
+house-b	load, floor	lost	8	8
+house-b	load, frame	lost	8	8
+house-b	load, people	lost	8	8
+house-b	load, repair	lost	7	8
+house-b	load, roof	lost	7	8
+house-b	load, stair	lost	3	3
+house-b	load, wall	lost	8	8
+house-b	load, ceiling	x0.8	7	7
+house-b	load, floor	x0.8	8	8
+house-b	load, frame	x0.8	8	8
+house-b	load, people	x0.8	8	8
+house-b	load, repair	x0.8	6	8
+house-b	load, roof	x0.8	7	8
+house-b	load, stair	x0.8	1	3
+house-b	load, wall	x0.8	8	8
+house-b	load, ceiling	x1.25	7	7
+house-b	load, floor	x1.25	8	8
+house-b	load, frame	x1.25	8	8
+house-b	load, people	x1.25	8	8
+house-b	load, repair	x1.25	7	8
+house-b	load, roof	x1.25	7	8
+house-b	load, stair	x1.25	1	3
+house-b	load, wall	x1.25	8	8
+house-b	load, ceiling	aside-500	7	7
+house-b	load, floor	aside-500	4	8
+house-b	load, frame	aside-500	4	8
+house-b	load, people	aside-500	4	8
+house-b	load, repair	aside-500	8	8
+house-b	load, roof	aside-500	8	8
+house-b	load, stair	aside-500	0	3
+house-b	load, wall	aside-500	6	8
+house-b	result, pile, its load	x0.8	8	8
+house-b	result, pile, its load	lost	8	8
+house-b	result, column, its load	x0.8	8	8
+house-b	result, column, its moment	x0.8	16	16
+house-b	result, column	lost	8	8
+house-b	result, beam, its moment	x0.8	8	8
+house-b	result, beam, its shear	x0.8	8	8
+house-b	result, beam	lost	8	8
+house-b	result, slab, its moment	x0.8	8	8
+house-b	result, slab	lost	8	8
+house-b	result, case, what the piles give back	x0.95	5	5
+house-b	design, column, its bars	thinner	8	8
+house-b	design, column, its stirrups	x1.5	8	8
+house-b	design, column, what is said	x0.5	8	8
+house-b	design, column, what is said of shear	x0.5	5	8
+house-b	design, column	lost	8	8
+house-b	design, beam, its lower bars	thinner	8	8
+house-b	design, beam, its upper bars	thinner	8	8
+house-b	design, beam, more bars below	lost	1	1
+house-b	design, beam, more bars above	lost	6	6
+house-b	design, beam, its stirrups	x1.5	1	8
+house-b	design, beam, what is said below	x0.5	6	8
+house-b	design, beam, what is said above	x0.5	8	8
+house-b	design, beam, what is said of shear	x0.5	7	8
+house-b	design, beam	lost	8	8
+house-b	design, slab, its net	thinner	2	2
+house-b	design, slab, its net	x1.5	2	2
+house-b	design, slab, what is said below	x0.5	8	8
+house-b	design, slab, what is said above	x0.5	8	8
+house-b	design, stair, its bars	x1.5	1	1
+house-b	design, stair, what is said	x0.5	1	1
+house-b	design, pile, what is said	x0.5	4	8
+house-b	bar, column	lost-first	8	8
+house-b	bar, column_tie	lost-first	8	8
+house-b	bar, top	lost-first	8	8
+house-b	bar, bottom	lost-first	8	8
+house-b	bar, over_support	lost-first	6	6
+house-b	bar, in_span	lost-first	1	1
+house-b	bar, tie	lost-first	8	8
+house-b	bar, net_bottom	lost-first	8	8
+house-b	bar, net_top	lost-first	8	8
+house-b	bar, edge	lost-first	8	8
+house-b	bar, round_edge	lost-first	2	2
+house-b	bar, flight	lost-first	3	6
+house-b	bar, flight_across	lost-first	3	6
+house-b	bar, column_tie	lost-middle	7	7
+house-b	bar, top	lost-middle	8	8
+house-b	bar, bottom	lost-middle	8	8
+house-b	bar, tie	lost-middle	8	8
+house-b	bar, net_bottom	lost-middle	7	7
+house-b	bar, net_top	lost-middle	7	7
+house-b	bar, round_edge	lost-middle	2	2
+house-b	bar, flight	lost-middle	6	6
+house-b	bar, flight_across	lost-middle	6	6
+house-b	bar, column_tie	lost-last	6	6
+house-b	bar, tie	lost-last	8	8
+house-b	bar, net_bottom	lost-last	7	7
+house-b	bar, net_top	lost-last	7	7
+house-b	bar, round_edge	lost-last	2	2
+house-b	bar, flight	lost-last	6	6
+house-b	bar, flight_across	lost-last	0	6
+house-b	bar, column	thinner	8	8
+house-b	bar, column_tie	thinner	8	8
+house-b	bar, top	thinner	8	8
+house-b	bar, bottom	thinner	8	8
+house-b	bar, over_support	thinner	6	6
+house-b	bar, in_span	thinner	1	1
+house-b	bar, tie	thinner	8	8
+house-b	bar, net_bottom	thinner	8	8
+house-b	bar, net_top	thinner	8	8
+house-b	bar, edge	thinner	8	8
+house-b	bar, round_edge	thinner	2	2
+house-b	bar, flight	thinner	6	6
+house-b	bar, flight_across	thinner	6	6
+house-b	bar, column	moved-z+30	1	8
+house-b	bar, column_tie	moved-z+30	6	8
+house-b	bar, top	moved-z+30	8	8
+house-b	bar, bottom	moved-z+30	8	8
+house-b	bar, over_support	moved-z+30	6	6
+house-b	bar, in_span	moved-z+30	1	1
+house-b	bar, tie	moved-z+30	8	8
+house-b	bar, net_bottom	moved-z+30	8	8
+house-b	bar, net_top	moved-z+30	8	8
+house-b	bar, edge	moved-z+30	8	8
+house-b	bar, round_edge	moved-z+30	2	2
+house-b	bar, flight	moved-z+30	5	6
+house-b	bar, flight_across	moved-z+30	2	6
+house-b	bar, column	moved-z-30	4	8
+house-b	bar, column_tie	moved-z-30	6	8
+house-b	bar, top	moved-z-30	8	8
+house-b	bar, bottom	moved-z-30	8	8
+house-b	bar, over_support	moved-z-30	5	6
+house-b	bar, in_span	moved-z-30	1	1
+house-b	bar, tie	moved-z-30	8	8
+house-b	bar, net_bottom	moved-z-30	8	8
+house-b	bar, net_top	moved-z-30	8	8
+house-b	bar, edge	moved-z-30	8	8
+house-b	bar, round_edge	moved-z-30	2	2
+house-b	bar, flight	moved-z-30	6	6
+house-b	bar, flight_across	moved-z-30	3	6
+house-b	bar, column	moved-x+60	8	8
+house-b	bar, column_tie	moved-x+60	8	8
+house-b	bar, top	moved-x+60	8	8
+house-b	bar, bottom	moved-x+60	8	8
+house-b	bar, over_support	moved-x+60	6	6
+house-b	bar, in_span	moved-x+60	1	1
+house-b	bar, tie	moved-x+60	8	8
+house-b	bar, net_bottom	moved-x+60	6	8
+house-b	bar, net_top	moved-x+60	5	8
+house-b	bar, edge	moved-x+60	8	8
+house-b	bar, round_edge	moved-x+60	2	2
+house-b	bar, flight	moved-x+60	6	6
+house-b	bar, flight_across	moved-x+60	6	6
+house-b	bar, column	moved-y+60	8	8
+house-b	bar, column_tie	moved-y+60	8	8
+house-b	bar, top	moved-y+60	8	8
+house-b	bar, bottom	moved-y+60	8	8
+house-b	bar, over_support	moved-y+60	3	6
+house-b	bar, in_span	moved-y+60	0	1
+house-b	bar, tie	moved-y+60	7	8
+house-b	bar, net_bottom	moved-y+60	7	8
+house-b	bar, net_top	moved-y+60	8	8
+house-b	bar, edge	moved-y+60	7	8
+house-b	bar, round_edge	moved-y+60	0	2
+house-b	bar, flight	moved-y+60	6	6
+house-b	bar, flight_across	moved-y+60	2	6
+house-b	bar, column_tie	one-aside-100	5	6
+house-b	bar, tie	one-aside-100	8	8
+house-b	bar, net_bottom	one-aside-100	5	7
+house-b	bar, net_top	one-aside-100	7	7
+house-b	bar, round_edge	one-aside-100	2	2
+house-b	bar, flight	one-aside-100	6	6
+house-b	bar, flight_across	one-aside-100	0	6
+house-b	bar, column	start-short-200	8	8
+house-b	bar, bottom	start-short-200	8	8
+house-b	bar, over_support	start-short-200	1	6
+house-b	bar, in_span	start-short-200	0	1
+house-b	bar, net_bottom	start-short-200	8	8
+house-b	bar, net_top	start-short-200	4	4
+house-b	bar, edge	start-short-200	8	8
+house-b	bar, round_edge	start-short-200	2	2
+house-b	bar, flight	start-short-200	0	2
+house-b	bar, flight_across	start-short-200	2	6
+house-b	bar, column	end-short-200	1	1
+house-b	bar, bottom	end-short-200	8	8
+house-b	bar, over_support	end-short-200	0	4
+house-b	bar, in_span	end-short-200	0	1
+house-b	bar, net_bottom	end-short-200	3	4
+house-b	bar, edge	end-short-200	8	8
+house-b	bar, round_edge	end-short-200	2	2
+house-b	bar, flight	end-short-200	0	4
+house-b	bar, flight_across	end-short-200	2	6
+house-b	bar, column	no-leg	7	7
+house-b	bar, top	no-leg	2	8
+house-b	bar, over_support	no-leg	3	3
+house-b	bar, net_bottom	no-leg	4	4
+house-b	bar, net_top	no-leg	4	8
+house-b	bar, round_edge	no-leg	2	2
+house-b	bar, flight	no-leg	1	6
+house-b	bar, column	upside-down	0	7
+house-b	bar, column_tie	upside-down	8	8
+house-b	bar, top	upside-down	5	8
+house-b	bar, over_support	upside-down	0	3
+house-b	bar, tie	upside-down	8	8
+house-b	bar, net_bottom	upside-down	4	4
+house-b	bar, net_top	upside-down	8	8
+house-b	bar, round_edge	upside-down	2	2
+house-b	bar, flight	upside-down	6	6

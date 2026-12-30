@@ -360,6 +360,10 @@
       "message": "Los dos cálculos de la casa no coinciden: {detail}.",
       "hint": "Uno de los programas calcula mal esta casa. No construyas con estos números hasta encontrar la causa: muestra la casa a los desarrolladores de Sikkatu."
     },
+    "loads-differ": {
+      "message": "Las cargas de la casa no coinciden con la segunda cuenta: {detail}.",
+      "hint": "Arma las cargas otra vez con loads.build y repite el cálculo. Si vuelve a salir, el programa cuenta mal esta casa: muéstrala a los desarrolladores de Sikkatu."
+    },
     "modal-mass-low": {
       "message": "La vibración de la casa no se calculó completa: {detail}.",
       "hint": "El programa elige por sí mismo el número de modos: no es culpa del proyecto. Muestra la casa a los desarrolladores de Sikkatu."

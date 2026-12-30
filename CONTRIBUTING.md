@@ -82,13 +82,17 @@ choice of rafters `cargo xtask rafters-golden --update` writes them. So it does 
 of the samples (`tests/drawing`): after a change of a sheet `cargo xtask export-check --update`
 writes what they have, and `chain --update` the hash of the drawings of every house. Look at the
 sheets themselves before that: a hash says that one has changed, not that it can be read.
+It damages the samples as well (`tests/mutants`) and asks whether the checks notice it. After a
+change of a check, of the loads or of the bars `cargo xtask verify-mutants --update` writes how
+much of it they do; a number that goes down has to be explained in the PR. A mistake a check once
+missed gets a file of its own there.
 
 The other jobs: `cargo deny check licenses sources`; `cargo deny check advisories` for the
 workspace and for every spike (known vulnerabilities; one of the workspace fails the run,
 one of a spike is a warning in `SUMMARY.md`; run once a week without a push as well); each
-spike under `spikes/` with its own `cargo test --release --locked`; `chain`, twenty-three houses from
+spike under `spikes/` with its own `cargo test --release --locked`; `chain`, twenty-six houses from
 the words of the client to the forces in their piles, the bars of their columns and beams and the
-rafters of their roofs on x86_64 and arm64 (`cargo run --release --locked -p xtask -- chain`: after
+rafters of their roofs, with their journals repeated from the first line, on x86_64 and arm64 (`cargo run --release --locked -p xtask -- chain`: after
 a change of a plan, a frame, loads, the analysis, the choice of bars or of rafters `--update` writes
 their numbers, `tests/solve/houses.tsv`, for the reviewer to read); and `cad-lib`, the core of
 SikkatuCAD on x86_64 and arm64 (`cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D

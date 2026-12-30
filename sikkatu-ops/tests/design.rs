@@ -178,6 +178,19 @@ fn a_house_gets_its_bars() {
 
     // The same house has the same bars.
     assert_eq!(ok("design.run", json!({}), root)["run"], run.as_str());
+
+    // Numbers somebody has changed in a file of a run are of nobody's reckoning (PR 5.8): there is
+    // no analysis until it is made once more.
+    let file = root.join("runs").join(analysis.as_str().unwrap());
+    let file = file.join("results.json");
+    let text = fs::read_to_string(&file).unwrap();
+    let other = text.replacen("\"kn\": ", "\"kn\": 1", 1);
+    assert_ne!(other, text);
+    fs::write(&file, other).unwrap();
+    assert_eq!(refused(root), none());
+    ok("solve.run", json!({}), root);
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    assert_eq!(ok("design.run", json!({}), root)["run"], run.as_str());
 }
 
 /// Every bar of the house goes with the design: what to buy in the answer, how to cut and to bend

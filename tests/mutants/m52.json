@@ -1,0 +1,14 @@
+{
+  "title": "the floor of a room weighs nothing",
+  "house": "house-b",
+  "loads": true,
+  "patch": {
+    "project.json": [
+      {"op": "test", "path": "/loads/cases/lc-2/loads/16/what", "value": "floor"},
+      {"op": "test", "path": "/loads/cases/lc-2/loads/16/from", "value": "spc-10"},
+      {"op": "remove", "path": "/loads/cases/lc-2/loads/16"}
+    ]
+  },
+  "expect_errors": ["loads-differ"],
+  "expect_warnings": []
+}

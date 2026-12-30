@@ -1,0 +1,11 @@
+{
+  "title": "the house stands nearer to the side of the plot than it may",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/site/setbacks/value/3", "value": 3500}
+    ]
+  },
+  "expect_errors": ["plan-outside-buildable"],
+  "expect_warnings": []
+}

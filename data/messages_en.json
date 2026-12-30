@@ -360,6 +360,10 @@
       "message": "The two calculations of the house disagree: {detail}.",
       "hint": "One of the programs gets this house wrong. Do not build by these numbers until the reason is found: show the house to the developers of Sikkatu."
     },
+    "loads-differ": {
+      "message": "The loads of the house do not agree with a second count: {detail}.",
+      "hint": "Build the loads anew with loads.build and repeat the analysis. If it says so again, the program counts this house wrong: show it to the developers of Sikkatu."
+    },
     "modal-mass-low": {
       "message": "The sway of the house is not calculated in full: {detail}.",
       "hint": "The program chooses the number of modes by itself: it is not the fault of the design. Show the house to the developers of Sikkatu."

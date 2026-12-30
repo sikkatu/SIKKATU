@@ -1,0 +1,12 @@
+{
+  "title": "the stirrups of a beam are twice as far apart",
+  "house": "house-b",
+  "patch": {
+    "design.json": [
+      {"op": "replace", "path": "/lines/bem-13/spans/bem-14/ties/near_mm", "value": 300},
+      {"op": "replace", "path": "/lines/bem-13/spans/bem-14/ties/between_mm", "value": 300}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use sikkatu_design::acts::{Act, Place, Run};
-use sikkatu_design::bars::listed;
+use sikkatu_design::bars::{listed, Alike};
 use sikkatu_design::beam::{Asked, Face, Judge, Line, Row, Span, Support, Ties};
 use sikkatu_design::practice::{Shop, TieBar};
 use sikkatu_design::rod::{radius, P3};
@@ -114,6 +114,7 @@ impl Beam {
         };
         let support = Support {
             crossed: None,
+            thick: 13.8,
             busy: false,
             bare: false,
             under: false,
@@ -150,7 +151,8 @@ fn cut(yard: &mut Yard, d: i64, ties: bool, line: Vec<P3>, r: f64) -> Position {
         places: vec![0.0],
     }];
     let hash = sikkatu_model::sha256_hex(b"");
-    listed(yard, &[11_700]).file(hash).positions.remove(0)
+    let list = listed(yard, &[11_700], &Alike::new());
+    list.file(hash).positions.remove(0)
 }
 
 #[test]
@@ -305,5 +307,11 @@ fn detailing_hand_cases() {
     assert_eq!(p.shape, BarShape::Leg);
     within_1(&set, "/expected/mandrel_mm", p.mandrel_mm.unwrap().0);
     within_1(&set, "/expected/length_mm", p.length_mm as f64);
-    assert_eq!(p.sides_mm, outside.map(|v| v as i64));
+    // It is cut to a whole millimetre, and the leg takes what is over.
+    let far = p.sides_mm.iter().zip(outside).map(|(a, b)| *a as f64 - b);
+    assert!(
+        far.fold(0.0f64, |m, v| m.max(v.abs())) <= 1.0,
+        "{:?}",
+        p.sides_mm
+    );
 }

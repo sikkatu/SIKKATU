@@ -360,6 +360,10 @@
       "message": "两次计算的结果不一致：{detail}。",
       "hint": "其中一个程序把这座房子算错了。查明原因之前，不要按这些数字施工：请把房子交给 Sikkatu 的开发者查看。"
     },
+    "loads-differ": {
+      "message": "房屋的荷载与复核结果不一致：{detail}。",
+      "hint": "请用 loads.build 重新生成荷载，然后重新计算。如果仍然出现，说明程序对这座房子的计算有误：请把房子交给 Sikkatu 的开发者查看。"
+    },
     "modal-mass-low": {
       "message": "房屋的振动没有算全：{detail}。",
       "hint": "振型数由程序自行选取，与设计无关。请把房子交给 Sikkatu 的开发者查看。"

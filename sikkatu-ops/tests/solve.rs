@@ -285,6 +285,11 @@ fn an_analysis_of_an_earlier_version() {
     old["summary"].as_object_mut().unwrap().remove("sways");
     fs::write(&file, old.to_string()).unwrap();
     fs::remove_file(&modal).unwrap();
+    // Nor did it write the hashes of its files (PR 5.8).
+    let made = file.with_file_name("made.json");
+    let mut line: Value = serde_json::from_str(&fs::read_to_string(&made).unwrap()).unwrap();
+    line.as_object_mut().unwrap().remove("files");
+    fs::write(&made, line.to_string()).unwrap();
     assert_eq!(sways(root), Value::Null);
     let v = ok("verify.all", json!({"scope": "results"}), root);
     assert_eq!(codes(&v["issues"]), ["solver-version-mismatch"]);

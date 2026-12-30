@@ -1072,6 +1072,7 @@ mod tests {
         };
         let support = Support {
             crossed: None,
+            thick: 0.0,
             busy: false,
             bare: false,
             under: false,

@@ -196,22 +196,36 @@ pub fn mismatch(differences: &[String]) -> Issue {
 /// How much concrete is poured for a house, mm3. The bars do not reach into the steps of a stair:
 /// [`Concrete`] has none, and they are added here.
 pub fn poured(p: &Project) -> f64 {
+    let own = steps(p).iter().map(|s| s.1).sum::<f64>();
+    Concrete::new(p).poured(&heads(p), &wall_feet(p)) + own
+}
+
+/// The same of the frame and the foundation alone.
+pub(crate) fn framed(p: &Project) -> f64 {
+    Concrete::frame(p).poured(&heads(p), &[])
+}
+
+/// The concrete of the steps of each stair over its flights, mm3.
+pub(crate) fn steps(p: &Project) -> Vec<(&str, f64)> {
     let level = |id: &sikkatu_model::LvlId| p.levels.iter().find(|l| &l.id == id);
-    let mut steps = 0.0;
-    for s in &p.arch.stairs {
-        if let (Some(a), Some(b)) = (level(&s.from), level(&s.to)) {
-            let high = b.elevation_mm.0 - a.elevation_mm.0;
-            let one = high as f64 / f64::from(s.risers.max(1)) * s.tread_mm.0 as f64 / 2.0;
-            let n: u32 = flights(s.kind, s.risers, high).iter().map(|n| n - 1).sum();
-            steps += one * f64::from(n) * s.width_mm.0 as f64;
-        }
-    }
+    let of = |s: &'_ sikkatu_model::Stair| {
+        let (a, b) = (level(&s.from)?, level(&s.to)?);
+        let high = b.elevation_mm.0 - a.elevation_mm.0;
+        let one = high as f64 / f64::from(s.risers.max(1)) * s.tread_mm.0 as f64 / 2.0;
+        let n: u32 = flights(s.kind, s.risers, high).iter().map(|n| n - 1).sum();
+        Some(one * f64::from(n) * s.width_mm.0 as f64)
+    };
+    let all = p.arch.stairs.iter();
+    all.filter_map(|s| Some((s.id.as_str(), of(s)?))).collect()
+}
+
+/// The heads of the piles in the caps.
+fn heads(p: &Project) -> Vec<Block> {
     let size = |id: &SecId| {
         let s = p.lib.sections.iter().find(|s| &s.id == id);
         s.map_or([0.0; 2], |s| [s.b_mm.0 as f64, s.h_mm.0 as f64])
     };
-    // The heads of the piles in the caps.
-    let piles = p.structure.piles.iter().map(|q| {
+    let of = |q: &sikkatu_model::Pile| {
         let ([b, h], head) = (size(&q.section), q.head_z_mm.0 as f64);
         let (x, y) = (q.x_mm.0 as f64, q.y_mm.0 as f64);
         let c = |u: f64, v: f64| [x + u * b / 2.0, y + v * h / 2.0];
@@ -220,8 +234,8 @@ pub fn poured(p: &Project) -> f64 {
             holes: Vec::new(),
             z: [head - q.length_mm.0 as f64, head],
         }
-    });
-    Concrete::new(p).poured(&piles.collect::<Vec<_>>(), &wall_feet(p)) + steps
+    };
+    p.structure.piles.iter().map(of).collect()
 }
 
 /// The walls of the lowest storey where they go down to the grade beams under them.

@@ -1,0 +1,11 @@
+{
+  "title": "a part of the upper storey has no roof over it",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "remove", "path": "/arch/roofs/rof-2"}
+    ]
+  },
+  "expect_errors": ["roof-misplaced"],
+  "expect_warnings": []
+}

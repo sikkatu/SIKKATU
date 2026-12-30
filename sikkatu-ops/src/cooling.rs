@@ -266,10 +266,10 @@ impl Cooled {
 
 /// The loads in the file of a run.
 fn read_run(root: &Path, run: &str) -> Option<CoolingLoads> {
-    let file = run
+    let text = run
         .starts_with(LOADS_PREFIX)
-        .then(|| root.join(RUNS).join(run))?;
-    serde_json::from_str(&fs::read_to_string(file.join(COOLING_LOADS)).ok()?).ok()
+        .then(|| crate::runs::read_run(root, run, COOLING_LOADS))??;
+    serde_json::from_str(&text).ok()
 }
 
 /// The loads of a run.

@@ -1,0 +1,12 @@
+{
+  "title": "people are taken without a factor",
+  "house": "house-b",
+  "loads": true,
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/loads/cases/lc-4/gamma_f", "value": 1}
+    ]
+  },
+  "expect_errors": ["loads-differ"],
+  "expect_warnings": []
+}

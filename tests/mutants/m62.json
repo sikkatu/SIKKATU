@@ -1,0 +1,11 @@
+{
+  "title": "a bar of the net of a floor is not there",
+  "house": "house-b",
+  "patch": {
+    "rebar.json": [
+      {"op": "remove", "path": "/sets/slb-1.b1/places_mm/10"}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

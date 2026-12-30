@@ -1,0 +1,11 @@
+{
+  "title": "two columns with other bars have one mark",
+  "house": "house-b",
+  "patch": {
+    "design.json": [
+      {"op": "replace", "path": "/columns/col-5/mark", "value": 1}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

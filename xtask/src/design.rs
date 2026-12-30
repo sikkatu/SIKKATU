@@ -15,8 +15,9 @@
 use std::path::Path;
 
 use sikkatu_model::design::Design;
+use sikkatu_model::modal::Modal;
 use sikkatu_model::rebar::Rebar;
-use sikkatu_model::results::Forces;
+use sikkatu_model::results::{Forces, Results};
 use sikkatu_model::{sha256_hex, to_canonical, Project};
 
 pub use crate::solve::SAMPLES;
@@ -24,9 +25,12 @@ pub use crate::solve::SAMPLES;
 /// Where the files are.
 const DIR: &str = "tests/design";
 
-/// A sample with the forces of its analysis and its bars.
+/// A sample with its analysis and its bars.
+#[derive(Clone)]
 pub struct Designed {
     pub p: Project,
+    pub results: Results,
+    pub modal: Modal,
     pub forces: Forces,
     pub design: Design,
     pub rebar: Rebar,
@@ -56,6 +60,8 @@ pub fn designed_of(p: Project, name: &str) -> Result<Designed, String> {
         .map_err(|e| format!("{name}: {e:?}"))?;
     Ok(Designed {
         p,
+        results: a.results,
+        modal: a.modal,
         forces: a.forces,
         design,
         rebar,

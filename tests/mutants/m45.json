@@ -1,0 +1,11 @@
+{
+  "title": "a roof has a corner in the middle of a straight side",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "add", "path": "/arch/roofs/rof-1/planes/0/points/1", "value": [8400, 3400, 5920]}
+    ]
+  },
+  "expect_errors": ["roof-plane-point"],
+  "expect_warnings": []
+}

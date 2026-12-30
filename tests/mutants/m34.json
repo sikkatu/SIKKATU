@@ -1,0 +1,11 @@
+{
+  "title": "a slab does not name the stair that goes through it",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/struct/slabs/slb-7/holes", "value": []}
+    ]
+  },
+  "expect_errors": [],
+  "expect_warnings": ["relation-mismatch"]
+}

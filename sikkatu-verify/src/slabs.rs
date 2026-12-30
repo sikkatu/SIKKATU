@@ -13,14 +13,16 @@
 use std::collections::BTreeMap;
 
 use sikkatu_model::catalog::{flights, STAIR_WAIST_MM};
-use sikkatu_model::design::{FlightBars, MoreNet, PlateBars};
+use sikkatu_model::design::{FlightBars, MoreNet, NetUsed, PlateBars};
 use sikkatu_model::results::{Forces, SlabForces};
 use sikkatu_model::{Issue, LoadNature, LoadWhat, Real, RoomKind, StairKind, StairStart, Xy};
 use sikkatu_norms::ends::Ends;
 use sikkatu_norms::weights::{weights, G};
 
 use crate::cages::Laid;
-use crate::design::{area, broken, over, places, texts, Judge, Loads, APART};
+use crate::design::{
+    area, broken, over, places, said, said_crack, texts, Judge, Loads, APART, SAID, SAID_MORE,
+};
 
 /// A slab or a raft of the project.
 struct Slab<'a> {
@@ -264,10 +266,19 @@ fn both_ways([ax, ay]: [f64; 2], [mx, my]: [f64; 2], t: f64) -> f64 {
     1.0 / root
 }
 
+/// What the design says of a net of a slab may be so much less than what is counted here, `has`:
+/// the two add the twist of a slab to its bending in different ways, which makes up to a fifth. A
+/// number that is half of what it has to be is more than that.
+fn net_more(has: f64) -> [f64; 2] {
+    [(0.2 * has + 0.02).min(0.12), f64::INFINITY]
+}
+
 /// The largest shares found in a slab, and where on the plan its bars are used the most.
 #[derive(Default)]
 struct Worst {
     strength: f64,
+    /// The same of the bars along the bottom and along the top, those along X and those along Y.
+    by: [[f64; 2]; 2],
     at: [f64; 2],
     crack: f64,
     shear: f64,
@@ -421,9 +432,16 @@ fn bending(n: &Nets, s: &SlabForces, ends: &Ends, presses: &[Pushes]) -> Worst {
                 let Some(cell) = spot.cell else {
                     // A face, where the bars of this way are asked the most.
                     for (f, long) in combinations() {
+                        let by = std::cell::Cell::new(out.by);
                         let used = alone(&q, ends, f, |top, m| {
-                            m / n.takes(q.steel[usize::from(top)], n.deep(top, way), *long)
+                            let of = usize::from(top);
+                            let used = m / n.takes(q.steel[of], n.deep(top, way), *long);
+                            let mut now = by.get();
+                            now[of][way] = now[of][way].max(used);
+                            by.set(now);
+                            used
                         });
+                        out.by = by.get();
                         let across = (run.across[0] + run.across[1]) / 2.0;
                         let at = if way == 0 {
                             [spot.at, across]
@@ -453,6 +471,10 @@ fn bending(n: &Nets, s: &SlabForces, ends: &Ends, presses: &[Pushes]) -> Worst {
                 let able = [(0, &x.steel), (1, &y.steel)]
                     .map(|(w, s)| n.takes(s[usize::from(top)], n.deep(top, w), *long));
                 out.asked(both_ways(able, pull, twist), [x.at, y.at]);
+                for w in [0, 1] {
+                    let own = &mut out.by[usize::from(top)][w];
+                    *own = own.max(pull[w] / able[w]);
+                }
             }
         }
     }
@@ -748,17 +770,62 @@ fn plate(j: &Judge, p: &PlateBars, loads: Option<Loads>) -> Vec<Issue> {
         if worst.shear > 1.0 + APART {
             out.push(over(id, "shear", &t.shear, worst.shear));
         }
+        let most = |of: fn(&NetUsed) -> f64| {
+            let all = used.bottom.iter().chain(&used.top).map(of);
+            all.fold(0.0, f64::max)
+        };
+        for (check, says, has, apart) in [
+            (
+                "strength",
+                most(|u| u.used.0),
+                worst.strength,
+                net_more(worst.strength),
+            ),
+            (
+                "crack",
+                most(|u| u.crack.0),
+                worst.crack,
+                said_crack(most(|u| u.crack.0)),
+            ),
+            ("shear", used.shear.0, worst.shear, net_more(worst.shear)),
+        ] {
+            if has <= 1.0 + APART {
+                out.extend(said(id, check, says, has, apart));
+            }
+        }
+        // Of the four nets each: without what twists the slab, so that the design says no less.
+        if worst.strength <= 1.0 + APART {
+            let faces = [(&used.bottom, worst.by[0]), (&used.top, worst.by[1])];
+            let ways = faces.into_iter().flat_map(|(says, has)| {
+                let says = says.iter().map(|u| u.used.0);
+                says.zip(has).collect::<Vec<_>>()
+            });
+            let ways: Vec<(f64, f64)> = ways.collect();
+            let off = ways
+                .iter()
+                .max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)));
+            let more = off.filter(|_| !out.iter().any(|i: &Issue| i.ids == [id]));
+            let more =
+                more.and_then(|(says, has)| said(id, "strength", *says, *has, net_more(*has)));
+            out.extend(more);
+        }
         let rbt = j.norms.concrete(slab.concrete).map_or(1.0, |c| c.rbt_mpa);
         let rbt = rbt * j.norms.sections().long;
+        let mut punch = 0.0f64;
         for x in &presses {
             let deep = (nets.deep(x.below, 0) + nets.deep(x.below, 1)) / 2.0;
             let h0 = slab.h - deep - x.inside;
             let used = punched(x, h0, rbt, to_edges(slab.contour, x.at));
+            punch = punch.max(used);
             if used > 1.0 + APART {
                 let mut one = over(id, "punch", &t.punch.replace("{other}", &x.id), used);
                 one.ids.push(x.id.clone());
                 out.push(one);
             }
+        }
+        if punch <= 1.0 + APART {
+            let says = used.punched.iter().map(|p| p.used.0).fold(0.0, f64::max);
+            out.extend(said(id, "punch", says, punch, SAID_MORE));
         }
     }
     out
@@ -860,6 +927,11 @@ fn flight(j: &Judge, f: &FlightBars, ends: &Ends) -> Vec<Issue> {
     }
     if crack > 1.0 + 2.0 * APART {
         out.push(over(f.id.as_str(), "crack", &t.crack, crack));
+    }
+    if used.max(crack) <= 1.0 + APART {
+        let id = f.id.as_str();
+        out.extend(said(id, "strength", f.used.0, used, SAID));
+        out.extend(said(id, "crack", f.crack.0, crack, said_crack(f.crack.0)));
     }
     out
 }

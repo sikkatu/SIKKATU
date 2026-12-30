@@ -1,0 +1,11 @@
+{
+  "title": "the upper bars of a beam lie 60 mm too deep",
+  "house": "house-b",
+  "patch": {
+    "rebar.json": [
+      {"op": "replace", "path": "/sets/bem-13.b1/at_mm/2", "value": 2973}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

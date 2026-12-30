@@ -116,6 +116,15 @@ pub fn designed(
         };
         out.insert(on, part);
     }
+    // The floor on the ground: nothing asks how strong it is, and it has a mark and bars.
+    let ground = marks.iter().filter(|(id, _)| id.ends_with("/ground"));
+    out.extend(ground.map(|(id, mark)| {
+        let part = PartOf {
+            mark: mark.clone(),
+            left: Left::new(),
+        };
+        (guid(id), part)
+    }));
     let weak = |w: &Watch| WeakPlace {
         id: w.id.clone(),
         guid: guid(&w.id),

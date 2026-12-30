@@ -19,7 +19,6 @@
 //! The roof stands on the concrete of the house: there has to be a frame (`struct.derive`), and
 //! the snow of the place has to be known.
 
-use std::fs;
 use std::path::Path;
 
 use schemars::JsonSchema;
@@ -46,7 +45,7 @@ use crate::ops::{op_failed, rules_error};
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
 };
-use crate::runs::{internal, runs_in_order, write_run, RUNS};
+use crate::runs::{internal, read_run, runs_in_order, write_run, RUNS};
 
 const OP: &str = "roof.run";
 /// The schedule beside `roof.json`.
@@ -179,7 +178,7 @@ pub struct Framed {
 }
 
 fn read_frame(root: &Path, run: &str, model: &Project) -> Option<Framed> {
-    let text = fs::read_to_string(root.join(RUNS).join(run).join(ROOF)).ok()?;
+    let text = read_run(root, run, ROOF)?;
     let frame: RoofFrame = serde_json::from_str(&text).ok()?;
     let now = roof_inputs_hash(model).ok()?;
     let g = pitched(model).and_then(|r| given(model, r));

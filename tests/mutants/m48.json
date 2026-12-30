@@ -1,0 +1,11 @@
+{
+  "title": "the area of a room is not that of its outline",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/spaces/spc-13/net_area_m2", "value": 21.9}
+    ]
+  },
+  "expect_errors": ["room-area-mismatch"],
+  "expect_warnings": []
+}

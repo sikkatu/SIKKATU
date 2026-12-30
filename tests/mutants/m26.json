@@ -1,0 +1,13 @@
+{
+  "title": "a column stands half on its cap",
+  "house": "house-a",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/struct/footings/ftg-2/contour", "value": [[4925, 3775], [6075, 3775], [6075, 4225], [4925, 4225]]},
+      {"op": "replace", "path": "/struct/piles/pil-3/x_mm", "value": 5150},
+      {"op": "replace", "path": "/struct/piles/pil-4/x_mm", "value": 5850}
+    ]
+  },
+  "expect_errors": ["bearing-length-low"],
+  "expect_warnings": []
+}

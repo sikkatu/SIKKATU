@@ -1,0 +1,11 @@
+{
+  "title": "a pile is said to carry less than it is pressed with",
+  "house": "house-b",
+  "patch": {
+    "results.json": [
+      {"op": "replace", "path": "/piles/pil-7/kn", "value": 87.8}
+    ]
+  },
+  "expect_errors": ["equilibrium-error"],
+  "expect_warnings": []
+}

@@ -19,7 +19,9 @@ use sikkatu_model::{Column, FootingKind, GrdId, Issue, PilId, Pile};
 use sikkatu_norms::ends::{Ends, Factors};
 use sikkatu_norms::pile::{PileSide, PileSpec};
 
-use crate::design::{area, broken, over, places, texts, Judge, Loads, APART};
+use crate::design::{
+    area, broken, over, places, said, said_crack, texts, Judge, Loads, APART, SAID, SAID_MORE,
+};
 use crate::strays::strays;
 
 /// How much thicker a bar is over its ribs.
@@ -353,6 +355,8 @@ fn cap(j: &Judge, c: &CapBars, loads: Option<Loads>) -> Vec<Issue> {
     if let Some([has, needs]) = foot(j, &cap, c, loads) {
         if has < needs {
             out.push(broken(id, "foot", &t.foot, has, needs));
+        } else {
+            out.extend(said(id, "foot", c.foot.0, needs / has, SAID_MORE));
         }
     }
     let Some((_, ends, _)) = loads else {
@@ -402,6 +406,16 @@ fn cap(j: &Judge, c: &CapBars, loads: Option<Loads>) -> Vec<Issue> {
     if w.punch > 1.0 + APART {
         let text = t.punch.replace("{other}", cap.column.id.as_str());
         out.push(over(id, "punch", &text, w.punch));
+    }
+    for (check, says, has, apart) in [
+        ("strength", c.used.0, w.strength, SAID),
+        ("crack", c.crack.0, w.crack, said_crack(c.crack.0)),
+        ("shear", c.shear.0, w.shear, SAID),
+        ("punch", c.punch.0, w.punch, SAID),
+    ] {
+        if has <= 1.0 + APART {
+            out.extend(said(id, check, says, has, apart));
+        }
     }
     out
 }
@@ -537,8 +551,13 @@ pub(crate) fn caps(j: &Judge, loads: Option<Loads>) -> Vec<Issue> {
     if let Some((f, ends, _)) = loads {
         for q in &s.piles {
             let used = pile(j, q, f, ends).unwrap_or(0.0);
+            let id = q.id.as_str();
             if used > 1.0 + 2.0 * APART {
-                out.push(over(q.id.as_str(), "strength", &t.strength, used.min(99.0)));
+                out.push(over(id, "strength", &t.strength, used.min(99.0)));
+            } else {
+                let says = j.design.piles.iter().find(|s| s.id == q.id);
+                let says = says.map_or(0.0, |s| s.used.0);
+                out.extend(said(id, "strength", says, used, SAID));
             }
         }
     }

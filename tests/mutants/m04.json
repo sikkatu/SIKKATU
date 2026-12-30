@@ -1,0 +1,11 @@
+{
+  "title": "nobody has written where a wall comes from",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "remove", "path": "/arch/walls/wal-33/origin"}
+    ]
+  },
+  "expect_errors": ["origin-missing"],
+  "expect_warnings": []
+}

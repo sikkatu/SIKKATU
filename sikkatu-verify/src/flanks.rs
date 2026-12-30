@@ -18,7 +18,8 @@ use sikkatu_model::facade::flank_rect;
 use sikkatu_model::rebar::Role;
 use sikkatu_model::{Footing, GrdId, Issue, Load, Node, Xy};
 
-use crate::bars::Solid;
+use crate::bars::{Solid, P3, RIBS};
+use crate::cages::{corners, in_corner};
 use crate::design::{area, broken, over, texts, Judge, Made, APART};
 
 /// A ring may stand so far aside of its place to pass a bar, mm.
@@ -199,6 +200,35 @@ impl<'m> Flank<'m> {
         }
     }
 
+    /// A corner of a ring at the side of the flank without a bar in it.
+    fn loose(&self, bars: &Bars) -> Option<Issue> {
+        /// The corners of its rings are so near to its side; the lower bars lie in the bends of
+        /// the hooks, which are wider, by so much farther from them, mm.
+        const SIDE: f64 = 80.0;
+        const HOOKED: f64 = 30.0;
+        let away = |p: &P3| (p[1 - self.k] - self.axis) * self.out;
+        let empty = |ring: &&&Solid| {
+            let all = corners(ring).unwrap_or_default();
+            let mut outer = all.iter().filter(|p| away(p) > self.far - SIDE);
+            outer.any(|p| {
+                !bars.all.iter().any(|s| {
+                    let [a, b] = reach(s, self.k);
+                    let q = s.line[0];
+                    let (v, z) = (q[1 - self.k] - p[1 - self.k], q[2] - p[2]);
+                    let lower = if p[2] < self.top - self.h / 2.0 {
+                        HOOKED
+                    } else {
+                        0.0
+                    };
+                    let near = in_corner(ring, RIBS * s.position.d_mm as f64) + lower;
+                    a <= p[self.k] && p[self.k] <= b && (v * v + z * z).sqrt() <= near
+                })
+            })
+        };
+        let first = bars.rings.iter().find(empty)?;
+        Some(broken(&first.id(), "loose", &texts().loose, 0.0, 1.0))
+    }
+
     /// The loads on it in small parts: where each is and how heavy, by what `of` says of a line.
     fn parts(&self, [a, b]: [f64; 2], of: impl Fn(&Laid) -> f64) -> Vec<(f64, f64)> {
         const LONG: f64 = 40.0;
@@ -310,6 +340,7 @@ fn flank(j: &Judge, all: &[Flank], f: &Flank, bars: &Bars) -> Vec<Issue> {
         let has = usize::from(!bars.all.is_empty()) + usize::from(!bars.rings.is_empty());
         return vec![broken(id, "missing", &t.missing, has as f64, 2.0)];
     }
+    out.extend(f.loose(bars));
     let details = j.details();
     let rbt = j.norms.concrete(f.concrete).map_or(1.0, |c| c.rbt_mpa);
     let whole = |d: i64| details.whole_length(d as f64, true, m.rs, rbt);

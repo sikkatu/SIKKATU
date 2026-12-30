@@ -74,7 +74,38 @@ fn within(contour: &[P2], [x, y]: P2) -> bool {
     odd
 }
 
+/// How far a point is from the nearest edge of a contour, on either side of it.
+fn aside(contour: &[P2], [x, y]: P2) -> f64 {
+    let far = |(i, a): (usize, &P2)| {
+        let b = contour[(i + 1) % contour.len()];
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy).max(1e-9);
+        let t = t.clamp(0.0, 1.0);
+        let (u, v) = (a[0] + dx * t - x, a[1] + dy * t - y);
+        (u * u + v * v).sqrt()
+    };
+    contour
+        .iter()
+        .enumerate()
+        .map(far)
+        .fold(f64::INFINITY, f64::min)
+}
+
 impl Block {
+    /// Whether all that is no farther than `far` from a place is in this part alone.
+    fn deep(&self, p: P3, far: f64) -> bool {
+        let Block::Plan { contour, holes, z } = self else {
+            return false;
+        };
+        let at = [p[0], p[1]];
+        let clear = |c: &[P2]| aside(c, at) >= far;
+        z[0] <= p[2] - far
+            && p[2] + far <= z[1]
+            && clear(contour)
+            && within(contour, at)
+            && holes.iter().all(|h| clear(h) && !within(h, at))
+    }
+
     fn has(&self, p: P3) -> bool {
         match self {
             Block::Plan { contour, holes, z } => {
@@ -460,13 +491,22 @@ impl Concrete {
 
     /// Whether there is concrete at a place.
     pub fn has(&self, p: P3) -> bool {
+        self.near(p).any(|b| b.has(p))
+    }
+
+    /// The parts over the cell of the plan a place is in.
+    fn near(&self, p: P3) -> impl Iterator<Item = &Block> {
         let cell = [p[0], p[1]].map(|v| (v / CELL).floor() as i32);
         let here = self.cells.get(&cell).into_iter().flatten();
-        here.into_iter().any(|i| self.blocks[*i as usize].has(p))
+        here.map(|i| &self.blocks[*i as usize])
     }
 
     /// Whether there is so much of it round a place, whatever way one goes.
     pub fn round(&self, p: P3, far: f64) -> bool {
+        // Most bars lie deep in one part, and there is no need to look around.
+        if self.near(p).any(|b| b.deep(p, far)) {
+            return true;
+        }
         let steps = [-1.0f64, 0.0, 1.0];
         steps.iter().all(|x| {
             steps.iter().all(|y| {
@@ -497,6 +537,59 @@ impl Concrete {
             };
         }
         low
+    }
+
+    /// Where the frame is on an upright line, the floor on the ground left out: from the lowest
+    /// piece, those that touch as one.
+    pub(crate) fn upright(&self, at: P2) -> Vec<P2> {
+        let cell = at.map(|v| (v / CELL).floor() as i32);
+        let here = self.cells.get(&cell).into_iter().flatten();
+        let mine = here.filter(|i| !self.ground.contains(&(**i as usize)));
+        let mut all: Vec<P2> = mine
+            .flat_map(|i| self.blocks[*i as usize].heights(at))
+            .collect();
+        all.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let mut out: Vec<P2> = Vec::new();
+        for [a, b] in all {
+            match out.last_mut() {
+                Some(l) if a <= l[1] => l[1] = l[1].max(b),
+                _ => out.push([a, b]),
+            }
+        }
+        out
+    }
+
+    /// Only the frame of it: without the floor on the ground and without the stairs.
+    pub(crate) fn frame(p: &Project) -> Concrete {
+        let mut out = Concrete::new(p);
+        out.blocks.truncate(out.ground.start);
+        out.ground = 0..0;
+        out.cells.clear();
+        out
+    }
+
+    /// The concrete of each flight and landing of a stair, and of what stands under these, less what
+    /// of it is in the frame or in the floor on the ground, mm3: in the order they come on the
+    /// way up, the flights first.
+    pub(crate) fn of_stair(&self, p: &Project, s: &Stair) -> Vec<(bool, f64)> {
+        let high = p.levels.iter().find(|l| l.id == s.to);
+        let high = high.map_or(0.0, |l| l.elevation_mm.0 as f64);
+        let house = &self.blocks[..self.ground.end];
+        let mut out = Vec::new();
+        for b in stair(p, s) {
+            let flight = matches!(b, Block::Slope { .. });
+            if matches!(&b, Block::Plan { z, .. } if z[1] > high - 1.0) {
+                continue;
+            }
+            let one = Concrete {
+                blocks: vec![b],
+                ground: 0..0,
+                cells: HashMap::new(),
+            };
+            out.push((flight, one.poured(house, &[])));
+        }
+        out.sort_by_key(|o| !o.0);
+        out
     }
 
     /// How much of it is poured, mm3: upright lines through the middles of the pieces the plan is

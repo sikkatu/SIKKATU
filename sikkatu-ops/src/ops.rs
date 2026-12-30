@@ -1268,7 +1268,10 @@ pub(crate) fn files_of(
     // The loads beside the model, for a program that draws them, with the piles by the
     // analysis where it may go out.
     let uuid = model.meta.uuid.as_str();
-    let name = |id: &str| sikkatu_ifc::guid(uuid, &[id]);
+    let name = |id: &str| {
+        let words: Vec<&str> = id.split('/').collect();
+        sikkatu_ifc::guid(uuid, &words)
+    };
     let run = match released {
         crate::solve::Released::Run(r) => Some(r.of()),
         _ => None,

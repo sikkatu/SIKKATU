@@ -1,0 +1,16 @@
+{
+  "title": "an inside wall stands 100 mm beside its axis",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/walls/wal-23/a", "value": [3000, 11300]},
+      {"op": "replace", "path": "/arch/walls/wal-23/b", "value": [6600, 11300]},
+      {"op": "replace", "path": "/arch/spaces/spc-4/contour", "value": [[3000, 8800], [6600, 8800], [6600, 11300], [3000, 11300]]},
+      {"op": "replace", "path": "/arch/spaces/spc-4/net_area_m2", "value": 8.28},
+      {"op": "replace", "path": "/arch/spaces/spc-7/contour", "value": [[3000, 11300], [6600, 11300], [6600, 14800], [3000, 14800]]},
+      {"op": "replace", "path": "/arch/spaces/spc-7/net_area_m2", "value": 11.5575}
+    ]
+  },
+  "expect_errors": ["wall-off-grid"],
+  "expect_warnings": []
+}

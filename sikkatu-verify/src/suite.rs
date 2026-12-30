@@ -38,6 +38,7 @@ use crate::structure::{
     ContinuityCheck, LateralCheck, LoadPathCheck, PilesCheck, StaleLoadsCheck, StaleStructCheck,
 };
 use crate::vrf::VrfCheck;
+use crate::weighed::WeightsCheck;
 
 /// Why a check did not run.
 pub const BLOCKED_BY_SCHEMA: &str = "blocked-by-schema";
@@ -172,6 +173,7 @@ impl Suite {
                 Box::new(OverlapCheck),
                 Box::new(RelationsCheck),
                 Box::new(StaleLoadsCheck),
+                Box::new(WeightsCheck),
                 Box::new(ResultsCheck),
                 Box::new(DesignCheck),
                 Box::new(BarsCheck),

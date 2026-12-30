@@ -1,0 +1,11 @@
+{
+  "title": "the edge of a slab ends 150 mm before its beam",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/struct/slabs/slb-6/contour", "value": [[10200, 8800], [13650, 8800], [13650, 11200], [10200, 11200]]}
+    ]
+  },
+  "expect_errors": ["bearing-missing"],
+  "expect_warnings": []
+}

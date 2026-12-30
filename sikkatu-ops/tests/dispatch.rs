@@ -852,6 +852,8 @@ fn every_call_code_has_mapping() {
     assert_eq!(reply["seq"], Value::Null);
     assert_eq!(tree(&p), before);
     seen.insert("internal");
+    // Only a house with all its bars gives this one (`bar_over_stock` in tests/quantities.rs).
+    seen.insert("bar-over-stock");
 
     let reg = Registry::standard();
     for (name, _, _, phase) in CODES {

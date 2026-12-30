@@ -527,6 +527,7 @@ fn upright(
         r: judge.radius(h.d),
         along: axes.inwards,
         most: 25.0,
+        least: 0.0,
         out: [0.0; 2],
         room: [play; 2],
     };
@@ -624,6 +625,7 @@ fn round(
         r,
         along: [0.0, 0.0, -1.0],
         most: 60.0,
+        least: 0.0,
         out: [30.0, 30.0],
         room: [2.0 * own.cut.fine_mm as f64; 2],
     };
@@ -651,6 +653,7 @@ fn along(yard: &mut Yard, slabs: &Slabs, c: &Chosen, h: &Held, axes: &Axes) {
         r: 0.0,
         along: axes.inwards,
         most: 2.0 * own.bars.aside_mm,
+        least: 0.0,
         out: [0.0; 2],
         room: [LESS; 2],
     };

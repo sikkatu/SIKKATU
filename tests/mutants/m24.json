@@ -1,0 +1,14 @@
+{
+  "title": "there are no piles under a column",
+  "house": "house-a",
+  "patch": {
+    "project.json": [
+      {"op": "remove", "path": "/struct/piles/pil-19"},
+      {"op": "remove", "path": "/struct/piles/pil-20"},
+      {"op": "remove", "path": "/struct/piles/pil-21"},
+      {"op": "replace", "path": "/struct/footings/ftg-8/piles", "value": []}
+    ]
+  },
+  "expect_errors": ["load-path-broken", "pile-missing-under-column"],
+  "expect_warnings": []
+}

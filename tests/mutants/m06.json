@@ -1,0 +1,12 @@
+{
+  "title": "the upper storey is under the lower one",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/levels/lvl-1/elevation_mm", "value": 3100},
+      {"op": "replace", "path": "/levels/lvl-2/elevation_mm", "value": 0}
+    ]
+  },
+  "expect_errors": ["level-order"],
+  "expect_warnings": []
+}

@@ -17,7 +17,7 @@ use sikkatu_norms::NormPackage;
 
 use crate::acts::Acts;
 use crate::aside::aside;
-use crate::bars::{listed, Site};
+use crate::bars::{listed, Alike, Listed, Site};
 use crate::beam::{Face, Judge, Line, Used};
 use crate::caps::{Basket, Cap, CapHeld};
 use crate::house::{Chosen, Ends, House, Refused};
@@ -325,9 +325,17 @@ fn made(
             .collect(),
     };
     let laid = site.laid();
-    let list = listed(&laid.yard, &shop.stock);
     let mut caps = of_caps(&drawn, &caps, &held);
     let mut parapets = of_parapets(&house, &laid.guards);
+    let mut told = Marked {
+        columns: &mut columns,
+        lines: &mut lines,
+        flights: &mut flights,
+        caps: &mut caps,
+        parapets: &mut parapets,
+    };
+    let list = listed(&laid.yard, &shop.stock, &told.alike());
+    told.by_bars(&list);
     let piles = of_piles(p, forces, &acts, (&house, country));
     // What each part weighs, by the bars that are cut for it.
     let weighs = |ids: &[&str]| -> f64 { ids.iter().filter_map(|i| list.kg.get(*i)).sum() };
@@ -454,6 +462,77 @@ fn made(
         steps: house.steps(),
         ends: chosen.ends,
     })
+}
+
+/// The parts of a house that have marks.
+struct Marked<'m> {
+    columns: &'m mut [ColumnBars],
+    lines: &'m mut [LineBars],
+    flights: &'m mut [FlightBars],
+    caps: &'m mut [CapBars],
+    parapets: &'m mut [ParapetBars],
+}
+
+impl Marked<'_> {
+    /// Each sort of them by itself: the parts of concrete each is of, and its mark.
+    fn all(&mut self) -> Vec<Vec<(Vec<String>, &mut u32)>> {
+        let lines = self.lines.iter_mut().map(|l| {
+            let ids: Vec<String> = l.spans.iter().map(|s| s.id.clone()).collect();
+            (ids, &mut l.mark)
+        });
+        let (grade, beams) = lines.partition(|l| l.0[0].starts_with("ftg"));
+        let columns = self.columns.iter_mut();
+        let caps = self.caps.iter_mut();
+        let flights = self.flights.iter_mut();
+        let parapets = self.parapets.iter_mut();
+        vec![
+            columns
+                .map(|c| (vec![c.id.to_string()], &mut c.mark))
+                .collect(),
+            grade,
+            beams,
+            flights
+                .map(|f| (vec![f.id.to_string()], &mut f.mark))
+                .collect(),
+            caps.map(|c| (vec![c.id.to_string()], &mut c.mark))
+                .collect(),
+            parapets
+                .map(|w| (vec![w.id.to_string()], &mut w.mark))
+                .collect(),
+        ]
+    }
+
+    /// The parts of concrete that are built alike before their bars are laid: those with one mark
+    /// are to have the same bars.
+    fn alike(&mut self) -> Alike {
+        let mut out = Alike::new();
+        let mut known: BTreeMap<(usize, u32, usize), u64> = BTreeMap::new();
+        for (sort, of) in self.all().into_iter().enumerate() {
+            for (ids, mark) in of {
+                for (i, id) in ids.into_iter().enumerate() {
+                    let next = known.len() as u64;
+                    out.insert(id, *known.entry((sort, *mark, i)).or_insert(next));
+                }
+            }
+        }
+        out
+    }
+
+    /// The marks by the bars as they are laid (PR 5.8): where something in the way of one part has
+    /// it tied of other bars than the next one, that is another mark.
+    fn by_bars(&mut self, list: &Listed) {
+        let bars = list.of_parts();
+        for of in self.all() {
+            let tied = of.iter().map(|(ids, mark)| {
+                let bars: Vec<_> = ids.iter().map(|i| bars.get(i.as_str())).collect();
+                (**mark, bars)
+            });
+            let found = marks(tied);
+            for ((_, mark), found) in of.into_iter().zip(found) {
+                *mark = found;
+            }
+        }
+    }
 }
 
 /// The parapets, those that are alike with one mark: as long, and with the same ones at their ends.

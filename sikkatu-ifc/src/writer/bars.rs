@@ -441,16 +441,18 @@ impl Writer<'_> {
             solids.push(self.extrude(profile, mm(*thick), Some(low)));
         }
         let body = self.body(&solids);
-        let key = map::ground_key(&floor.level);
-        let e = self.occ(
+        let (key, own) = (map::ground_key(&floor.level), map::ground_id(&floor.level));
+        let mut draft = OccurrenceDraft::new().name(id).placement(place);
+        if let Some(mark) = self.marks.and_then(|m| m.get(&own)) {
+            draft = draft.tag(mark);
+        }
+        let e = self.occurrence(
             table::IFCSLAB,
             &self.gid(&[&key[0], &key[1]]),
             "BASESLAB",
-            id,
-            place,
-            Some(body),
+            draft.representation(body),
         );
-        self.skt_element(&map::ground_id(&floor.level), None, e);
+        self.skt_element(&own, None, e);
         // It is of the concrete of the foundation.
         let of = self
             .p

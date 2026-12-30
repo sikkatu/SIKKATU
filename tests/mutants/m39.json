@@ -1,0 +1,11 @@
+{
+  "title": "a column has more steel than concrete can be poured round",
+  "house": "house-b",
+  "patch": {
+    "design.json": [
+      {"op": "replace", "path": "/columns/col-5/bars", "value": {"n": 12, "d_mm": 28}}
+    ]
+  },
+  "expect_errors": ["detailing-violation", "rebar-over-max"],
+  "expect_warnings": []
+}

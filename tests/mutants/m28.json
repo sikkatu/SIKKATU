@@ -1,0 +1,18 @@
+{
+  "title": "the beams of one direction hold the house on one side only",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "remove", "path": "/struct/beams/bem-1"},
+      {"op": "remove", "path": "/struct/beams/bem-2"},
+      {"op": "remove", "path": "/struct/beams/bem-3"},
+      {"op": "remove", "path": "/struct/beams/bem-4"},
+      {"op": "remove", "path": "/struct/beams/bem-5"},
+      {"op": "remove", "path": "/struct/beams/bem-6"},
+      {"op": "remove", "path": "/struct/beams/bem-7"},
+      {"op": "remove", "path": "/struct/beams/bem-8"}
+    ]
+  },
+  "expect_errors": ["lateral-system-missing"],
+  "expect_warnings": []
+}

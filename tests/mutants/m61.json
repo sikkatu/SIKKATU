@@ -1,0 +1,11 @@
+{
+  "title": "a stirrup of a column is not there",
+  "house": "house-b",
+  "patch": {
+    "rebar.json": [
+      {"op": "remove", "path": "/sets/col-2.b1001/places_mm/5"}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

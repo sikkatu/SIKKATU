@@ -1191,6 +1191,15 @@ impl<'a> Builder<'a> {
                     true => rect(x.lo, x.pos - half, x.hi, x.pos + half),
                     false => rect(x.pos - half, x.lo, x.pos + half, x.hi),
                 });
+                // The flank its facing stands on (PR 4.9).
+                if let Some(l) = b.flank {
+                    let [near, far] = l.aside.map(|v| x.pos + v);
+                    let ([v0, v1], [u0, u1]) = ([near.min(far), near.max(far)], l.ends);
+                    bodies.push(match x.along_x {
+                        true => rect(u0, v0, u1, v1),
+                        false => rect(v0, u0, v1, u1),
+                    });
+                }
             }
             let area = without(&s.contour, &bodies).map_or(0, |r| r.area());
             let kn = area as f64 * (up_to - s.top) as f64 * kn_mm3(weights().soil_kg_m3);

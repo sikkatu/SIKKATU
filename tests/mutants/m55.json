@@ -1,0 +1,13 @@
+{
+  "title": "a beam of the roof weighs half of what it does",
+  "house": "house-b",
+  "loads": true,
+  "patch": {
+    "project.json": [
+      {"op": "test", "path": "/loads/cases/lc-1/loads/39/on", "value": "bem-32"},
+      {"op": "replace", "path": "/loads/cases/lc-1/loads/39/kn_m", "value": [1.227, 1.227]}
+    ]
+  },
+  "expect_errors": ["loads-differ"],
+  "expect_warnings": []
+}

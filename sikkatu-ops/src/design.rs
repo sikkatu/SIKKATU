@@ -22,7 +22,6 @@
 //! error, has no forces to choose for.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
 use schemars::JsonSchema;
@@ -51,7 +50,7 @@ use crate::rafters::roof_of;
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
 };
-use crate::runs::{analysis_of, internal, runs_in_order, write_run, Analysed, RUNS};
+use crate::runs::{analysis_of, internal, read_run, runs_in_order, write_run, Analysed, RUNS};
 use crate::sizes::size_text;
 use crate::structure::{is_local, keep_local, local_bytes, local_files};
 
@@ -143,7 +142,7 @@ pub struct Designed {
 }
 
 fn read_design(root: &Path, run: &str, model: &Project) -> Option<Designed> {
-    let text = fs::read_to_string(root.join(RUNS).join(run).join(DESIGN)).ok()?;
+    let text = read_run(root, run, DESIGN)?;
     let design: Design = serde_json::from_str(&text).ok()?;
     let norms = sikkatu_norms::package(model.meta.norm_package.as_str())?;
     let now = scheme_hash(model, norms.hash()).ok()?;
@@ -182,7 +181,7 @@ pub fn design_of(root: &Path, model: &Project) -> Option<Designed> {
 
 /// Every bar of the design of a run; none of one that was made before there were such files.
 pub fn rebar_of(root: &Path, run: &str) -> Option<Rebar> {
-    let text = fs::read_to_string(root.join(RUNS).join(run).join(REBAR)).ok()?;
+    let text = read_run(root, run, REBAR)?;
     serde_json::from_str(&text).ok()
 }
 
@@ -195,7 +194,7 @@ pub(crate) fn design_in(root: &Path, run: &str, model: &Project) -> Option<Desig
 
 /// The forces of the analysis a design was made for, when its file is as it was written.
 pub fn forces_of(root: &Path, a: &Analysed) -> Option<Forces> {
-    let text = fs::read_to_string(root.join(RUNS).join(&a.run).join(FORCES)).ok()?;
+    let text = read_run(root, &a.run, FORCES)?;
     let whole = sha256_hex(text.as_bytes()) == a.results.forces_sha256;
     whole.then(|| serde_json::from_str(&text).ok()).flatten()
 }
@@ -204,7 +203,7 @@ pub fn forces_of(root: &Path, a: &Analysed) -> Option<Forces> {
 /// written.
 pub fn brought_of(root: &Path, run: &str, design: &Design) -> Option<Brought> {
     let own = design.roof.as_ref()?;
-    let text = fs::read_to_string(root.join(RUNS).join(run).join(BROUGHT)).ok()?;
+    let text = read_run(root, run, BROUGHT)?;
     let found: Brought = serde_json::from_str(&text).ok()?;
     (content_hash(&found).ok()? == own.brought).then_some(found)
 }

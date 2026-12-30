@@ -1,0 +1,15 @@
+{
+  "title": "a column has grown since the house was analysed",
+  "house": "house-b",
+  "stale": true,
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/struct/columns/col-9/section", "value": "sec-5"}
+    ],
+    "results.json": [
+
+    ]
+  },
+  "expect_errors": [],
+  "expect_warnings": ["stale-design", "stale-plan", "stale-results"]
+}

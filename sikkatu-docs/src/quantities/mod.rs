@@ -159,11 +159,16 @@ impl<'p> Bill<'p> {
     pub fn marks(&self) -> BTreeMap<String, String> {
         let mut out = BTreeMap::new();
         for k in &self.kinds {
-            let Some(n) = k.mark.filter(|_| k.sort != Sort::Ground) else {
+            let Some(n) = k.mark else {
                 continue;
             };
             let name = words::mark(k.sort.key(), n);
-            out.extend(k.ids().map(|id| (id.to_string(), name.clone())));
+            // The floor on the ground is a part of its storey.
+            let of = |id: &str| match k.sort {
+                Sort::Ground => format!("{id}/ground"),
+                _ => id.to_string(),
+            };
+            out.extend(k.ids().map(|id| (of(id), name.clone())));
         }
         let piles = self.bars.iter().flat_map(|b| &b.design.piles);
         out.extend(piles.map(|q| (q.id.to_string(), words::mark("pile", q.mark))));

@@ -300,7 +300,7 @@ impl TieBar {
     /// The radius of the corners of a stirrup round bars `d` thick: its ends go round one.
     pub fn corner(&self, r: &Details, d: i64) -> f64 {
         let bar = practice().spacer_mm.ribs * d as f64;
-        radius(self.d, r.mandrel(self.d, self.ribbed).max(bar))
+        radius(self.d, r.mandrel(self.d, self.ribbed).max(bar.ceil()))
     }
 
     /// How much farther in than the two sides of a stirrup a bar `d` thick sits in its corner:

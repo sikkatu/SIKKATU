@@ -1,0 +1,11 @@
+{
+  "title": "an outside wall is not there",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "remove", "path": "/arch/walls/wal-7"}
+    ]
+  },
+  "expect_errors": ["envelope-open"],
+  "expect_warnings": []
+}

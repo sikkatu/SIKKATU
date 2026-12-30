@@ -212,7 +212,7 @@ pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallE
         .collect();
     let mut out = Vec::new();
     for name in names {
-        let Ok(text) = fs::read_to_string(dir.join(&name).join("candidates.json")) else {
+        let Some(text) = crate::runs::read_run(root, &name, "candidates.json") else {
             continue;
         };
         let Ok(file) = serde_json::from_str::<Value>(&text) else {

@@ -1,0 +1,11 @@
+{
+  "title": "a column is said to be used a third of what it is",
+  "house": "house-b",
+  "patch": {
+    "design.json": [
+      {"op": "replace", "path": "/columns/col-12/used", "value": 0.2}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

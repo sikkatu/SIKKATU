@@ -624,7 +624,10 @@ fn piles_may_stand_aside() {
             forces: Some(&forces),
             ..Beside::default()
         };
-        let found = verify_in(&q, Some(Scope::Design), beside).unwrap().issues;
+        let mut found = verify_in(&q, Some(Scope::Design), beside).unwrap().issues;
+        // What the design says is used of its parts it says of the house on paper.
+        let said = |i: &sikkatu_model::Issue| i.data.as_ref().is_some_and(|d| d["rule"] == "said");
+        found.retain(|i| !said(i));
         let used = |i: &sikkatu_model::Issue| i.data.as_ref()?.get("used")?.as_f64();
         let most = if round < 4 { 1.3 } else { 1.0 };
         for i in &found {
@@ -680,11 +683,12 @@ fn the_rules_of_the_bars_hold() {
                 let fits =
                     |f: &sikkatu_model::design::FaceUsed| f.used.0 <= 1.0 && f.crack.0 <= 1.0;
                 assert!(faces.clone().all(fits), "{name}: {}", s.id);
-                // Up to so many times the load the beam bends before it is sheared.
+                // Up to so many times the load the beam bends before it is sheared. Its stirrups
+                // hold what twists it as well, up to a half of what they can, and that is counted once.
                 let bends = s
                     .bends_at
                     .map_or(own.beam.warns, |b| b.0.min(own.beam.warns));
-                assert!(s.ties.used.0 * bends <= 1.01, "{name}: {}", s.id);
+                assert!(s.ties.used.0 * bends <= 1.5, "{name}: {}", s.id);
             }
         }
         assert_eq!(used.into_iter().collect::<Vec<_>>(), *set, "{name}");

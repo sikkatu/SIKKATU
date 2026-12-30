@@ -1,0 +1,11 @@
+{
+  "title": "a wall of the lower storey ends under the floor over it",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/walls/wal-12/height_mm", "value": 2700}
+    ]
+  },
+  "expect_errors": ["wall-height-mismatch"],
+  "expect_warnings": []
+}

@@ -17,7 +17,8 @@ use sikkatu_model::ColId;
 
 use crate::column::{Foot, Held, Judge, Post};
 use crate::practice::practice;
-use crate::rod::{length, plus, times, way, P3};
+use crate::rod::{length, longer, plus, times, way, P3};
+use crate::space::Body;
 use crate::yard::{stations, Lay, Stirrups, Yard};
 
 /// A column where it stands.
@@ -267,13 +268,39 @@ impl Stand<'_, '_> {
                     along: [1.0, 0.0, 0.0],
                     places: vec![0.0],
                 };
-                let longest = lay.cut_to(lay.lengths()[1]);
+                let longest = longer(&lay.line, lay.room, lay.start);
                 let solid = yard.body(c.d, false, &longest, r);
                 yard.space.put(solid);
                 yard.lays.push(lay);
             }
             yard.laps += cuts.len() as u64;
         }
+    }
+
+    /// How far to each side of its middle its stirrups go.
+    fn half(&self, judge: &Judge) -> [f64; 2] {
+        let out = judge.over + judge.tie.d / 2.0;
+        self.post.sides.map(|s| s / 2.0 - out)
+    }
+
+    /// Where its stirrups will go round it at a height, if it stands there: what turns down there
+    /// before these are laid keeps out of the way of all of them.
+    pub fn round(&self, yard: &Yard, judge: &Judge, z: f64) -> Option<Body> {
+        if z <= self.z[0] || self.z[1] <= z {
+            return None;
+        }
+        let [a, b] = self.half(judge);
+        let corners = [[a, b], [-a, b], [-a, -b], [a, -b], [a, b]];
+        let line = corners.map(|[x, y]| [self.at[0] + x, self.at[1] + y, z]);
+        let r = yard.corner(self.held.cage.d);
+        Some(yard.body(judge.tie.d as i64, true, &line, r))
+    }
+
+    /// The middle of its last beam.
+    pub fn head(&self) -> f64 {
+        let last = self.post.run.free.last();
+        let from = last.map_or(self.z[0], |f| self.z[0] + f[1]);
+        (from + self.z[1]) / 2.0
     }
 
     /// The stirrups round the bars of the column.
@@ -311,10 +338,7 @@ impl Stand<'_, '_> {
             }
             fill(high[1] - first, self.z[1] - first / 2.0);
         }
-        let half = self
-            .post
-            .sides
-            .map(|s| s / 2.0 - judge.over - judge.tie.d / 2.0);
+        let half = self.half(judge);
         let square = half[0] == half[1];
         let middle = self.at;
         let (x, y) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
@@ -343,5 +367,42 @@ impl Stand<'_, '_> {
         yard.stirrups(&stirrups, &at, line);
         stirrups.far = 5.0 * rules.aside_mm;
         yard.stirrups(&stirrups, &inside, line);
+        // The bars of the beams push them aside. Where they leave more of the bars free than these
+        // may be pressed without a stirrup (SP 63, 10.3.14), or the upper ends of these, there is one
+        // more between them.
+        let held = &judge.norms.details().held;
+        let most = (held.bars * self.held.cage.d as f64).min(held.mm).max(step);
+        let of = |yard: &Yard, role: Role| -> Vec<Lay> {
+            let mine = yard.lays.iter();
+            let mine = mine.filter(|l| l.part == self.id.as_str() && l.role == role);
+            mine.cloned().collect()
+        };
+        let bars = of(yard, Role::Column);
+        let top = bars.iter().map(|l| {
+            let longest = longer(&l.line, l.room, l.start);
+            let high = longest.iter().map(|p| p[2]);
+            high.fold(f64::NEG_INFINITY, f64::max)
+        });
+        let top = top.fold(f64::NEG_INFINITY, f64::max);
+        for _ in 0..3 {
+            let mut z: Vec<f64> = of(yard, Role::ColumnTie)
+                .iter()
+                .flat_map(|l| {
+                    let middle = l.line.iter().map(|p| p[2]).sum::<f64>() / l.line.len() as f64;
+                    l.places.iter().map(move |v| middle + v)
+                })
+                .chain([top])
+                .collect();
+            z.sort_by(f64::total_cmp);
+            let wide = z.windows(2).filter(|w| w[1] - w[0] > most);
+            let wide: Vec<[f64; 2]> = wide.map(|w| [w[0], w[1]]).collect();
+            if wide.is_empty() {
+                break;
+            }
+            for [a, b] in wide {
+                stirrups.far = (b - a) / 4.0;
+                yard.one_more(&stirrups, (a + b) / 2.0, line);
+            }
+        }
     }
 }

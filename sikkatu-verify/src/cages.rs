@@ -16,7 +16,7 @@
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use sikkatu_model::design::{LineBars, PlateBars};
+use sikkatu_model::design::{CapBars, ColumnBars, LineBars, PlateBars};
 use sikkatu_model::rebar::{BarShape, Role};
 use sikkatu_model::results::Forces;
 use sikkatu_model::{FootingKind, GrdId, Issue, Node};
@@ -27,10 +27,22 @@ use crate::bars::{dot, on, sub, Solid, P3, RIBS};
 use crate::design::{area, bent, broken, places, texts, Judge, Lifted, Places, Rod, APART};
 use crate::slabs;
 
-/// By how much a stirrup may stand aside of its place to pass a bar, mm.
+/// By how much more than a step two stirrups may be apart, for one of them to pass a bar: between
+/// the supports of a beam or a column, and where beams meet at a column or a flight has its bars,
+/// mm.
+const MOVED: f64 = 25.0;
 const ASIDE: f64 = 50.0;
 /// Lengths are written with so little left out, mm.
 const WRITTEN: f64 = 1.5;
+/// Where the bars of beams leave a stirrup of a column no other place it is so far from its own,
+/// mm: less than half of what a builder may be off (SP 70, table 5.10).
+const PLACED: f64 = 10.0;
+/// The bars of a beam end no farther than this from the far side of its last support, mm.
+const FAR_SIDE: f64 = 120.0;
+/// The first stirrup of a beam is nearer to the face than this part of a step.
+const FIRST: f64 = 0.85;
+/// The bars of a basket turn up no lower than so much under what the design says, mm.
+const LOWER: f64 = 100.0;
 
 /// A bar with how long it is up to each of its places.
 struct Rope<'s, 'a> {
@@ -349,6 +361,16 @@ fn line(
                 own.ties.between_mm
             }) as f64
         }));
+        // The first and the last of them stand beside the faces.
+        let inside = || at.iter().filter(|u| (a..=z).contains(u));
+        if let Some((first, last)) = inside().next().zip(inside().next_back()) {
+            let near = own.ties.near_mm as f64;
+            let (has, needs) = ((first - a).max(z - last), near / 2.0);
+            // Out of the way of another bar it may stand a little farther, but not a whole step.
+            if has > (needs + MOVED).max(FIRST * near) + WRITTEN {
+                out.push(broken(s.id, "step", &t.step, has, needs));
+            }
+        }
         let Some(c) = j.norms.concrete(s.concrete) else {
             continue;
         };
@@ -424,12 +446,61 @@ fn line(
     }
     let faces = |c: &Rope| c.solid.set.role;
     out.extend(laps(j, ropes, k, faces));
+    out.extend(into_last(j, l, ropes, forces));
     // A bend of a stirrup always has a bar in it.
     for q in ties {
         let here = section(ropes, &r.anchor, k, mean(q, k));
         out.extend(loose(q, &here, ropes));
     }
     out
+}
+
+/// Whether the bars in the corners of a line go into its last supports as far as concrete needs to
+/// hold all of them, or to their far side.
+fn into_last(
+    j: &Judge,
+    l: &Line,
+    ropes: &[Rope],
+    forces: &dyn Fn(&str) -> Option<Places>,
+) -> Option<Issue> {
+    let k = l.along;
+    let free = |s: &Span| forces(s.id).filter(|p| !p.free.is_empty()).map(|p| p.free);
+    let (first, last) = (l.spans.first()?, l.spans.last()?);
+    // The axis of a support and how far from it its face is.
+    let begins = (first.from, free(first)?[0][0]);
+    let ends = free(last)?;
+    let ends = (last.to, last.to - last.from - ends[ends.len() - 1][1]);
+    let mut worst: Option<(f64, f64, &str)> = None;
+    for (role, d) in [
+        (Role::Top, l.bars.top_d_mm),
+        (Role::Bottom, l.bars.bottom_d_mm),
+    ] {
+        let mine = || ropes.iter().filter(|r| r.solid.set.role == role);
+        let whole = mine().map(|r| r.whole).fold(0.0, f64::max);
+        let holds = j.details().anchored(d as f64, whole, 1.0);
+        for (end, (axis, half)) in [begins, ends].into_iter().enumerate() {
+            let sign = [-1.0, 1.0][end];
+            let mut past: Vec<f64> = mine()
+                .map(|r| (r.reach(k)[end] - axis) * sign + half)
+                .collect();
+            past.sort_by(|a, b| b.total_cmp(a));
+            // Of the two in the corners the shorter one.
+            let has = past.get(1).copied().unwrap_or(0.0).max(0.0);
+            // A thick one turns down between the bars of the beam that crosses there; on the ground
+            // there is more concrete over them.
+            let ground = if first.id.starts_with("ftg") {
+                15.0
+            } else {
+                0.0
+            };
+            let short = FAR_SIDE + ground + 2.0 * (d as f64 - 16.0).max(0.0);
+            let needs = holds.min(2.0 * half - short);
+            if has < needs - WRITTEN && worst.is_none_or(|w| has - needs < w.0 - w.1) {
+                worst = Some((has, needs, [first.id, last.id][end]));
+            }
+        }
+    }
+    worst.map(|(has, needs, id)| broken(id, "ends", &texts().ends, has, needs))
 }
 
 /// The moment a section takes with the bars that are pulled and those of its other face, each
@@ -472,7 +543,7 @@ fn steps(id: &str, at: &[f64], [a, z]: [f64; 2], step: impl Fn(f64) -> f64) -> O
     let inside = at.iter().copied().filter(|u| (a..=z).contains(u));
     for u in inside.chain([z]) {
         let needs = step(before).max(step(u));
-        let more = u - before - needs - ASIDE - WRITTEN;
+        let more = u - before - needs - MOVED - WRITTEN;
         if more > 0.0 && worst.is_none_or(|w| more > w.0) {
             worst = Some((more, u - before, needs));
         }
@@ -583,25 +654,32 @@ fn laps(j: &Judge, ropes: &[Rope], k: usize, face: impl Fn(&Rope) -> Role) -> Ve
     out
 }
 
-/// A corner of a stirrup without a bar; where bars are lapped one of the two is beside it.
-fn loose(q: &Solid, here: &[Cross], ropes: &[Rope]) -> Option<Issue> {
+/// The corners of a stirrup that goes round. Its two whole sides are in the middle; the corner its
+/// ends go round is where the others would meet.
+pub(crate) fn corners(q: &Solid) -> Option<[P3; 4]> {
     if q.position.shape != BarShape::Ring {
         return None;
     }
     let axis = q.set.axis(q.position, q.n);
-    let tie = q.position.d_mm as f64;
-    let r = q.position.mandrel_mm.map_or(0.0, |m| (m.0 + tie) / 2.0);
-    // Its two whole sides are in the middle; the corner its ends go round is where the others
-    // would meet.
     let k = axis.len() / 2;
     let [a, b, c] = [axis[k - 1], axis[k], axis[k + 1]];
-    let corners = [a, b, c, on(b, on(a, c, 0.5), 2.0)];
-    let empty = corners.iter().any(|p| {
+    Some([a, b, c, on(b, on(a, c, 0.5), 2.0)])
+}
+
+/// How far from a corner of a stirrup the middle of a bar `thick` in it is at the most: where bars
+/// are lapped one of the two is beside it.
+pub(crate) fn in_corner(q: &Solid, thick: f64) -> f64 {
+    let tie = q.position.d_mm as f64;
+    let r = q.position.mandrel_mm.map_or(0.0, |m| (m.0 + tie) / 2.0);
+    (thick + tie) / 2.0 + r + thick + WRITTEN
+}
+
+/// A corner of a stirrup without a bar.
+fn loose(q: &Solid, here: &[Cross], ropes: &[Rope]) -> Option<Issue> {
+    let empty = corners(q)?.iter().any(|p| {
         !here.iter().any(|c| {
             let v = sub(c.at, *p);
-            let thick = ropes[c.rope].thick();
-            let near = (thick + tie) / 2.0 + r + thick;
-            dot(v, v).sqrt() <= near + WRITTEN
+            dot(v, v).sqrt() <= in_corner(q, ropes[c.rope].thick())
         })
     });
     empty.then(|| broken(&q.id(), "loose", &texts().loose, 0.0, 1.0))
@@ -677,11 +755,12 @@ fn columns(j: &Judge, by: &Parts, forces: &dyn Fn(&str) -> Option<Places>) -> Ve
                 out.push(broken(id, "foot", &t.foot, has, needs));
             }
         }
+        let mut z: Vec<f64> = ties.iter().map(|q| mean(q, 2)).collect();
+        z.sort_by(f64::total_cmp);
+        out.extend(all_along(j, c, &ropes, &z));
         let Some(p) = forces(id).filter(|p| !p.free.is_empty()) else {
             continue;
         };
-        let mut z: Vec<f64> = ties.iter().map(|q| mean(q, 2)).collect();
-        z.sort_by(f64::total_cmp);
         let side = size[0].max(size[1]);
         let lapped = |z: f64| {
             // Where the pieces of its bars end.
@@ -709,7 +788,7 @@ fn columns(j: &Judge, by: &Parts, forces: &dyn Fn(&str) -> Option<Places>) -> Ve
         let all = rods(&here);
         let judged = |here: &[Cross], only: Option<usize>| {
             let of = (size, edge, concrete);
-            bent(j, of, (&rods(here), &all), &p, high - low, only)
+            bent(j, of, (&rods(here), &all), &p, high - low, (only, 1.0))
         };
         let mut worst = (judged(&here, None), (high - low) / 2.0);
         for (i, u) in p.at.iter().enumerate() {
@@ -727,6 +806,47 @@ fn columns(j: &Judge, by: &Parts, forces: &dyn Fn(&str) -> Option<Places>) -> Ve
         }
     }
     out
+}
+
+/// Whether the stirrups of a column go on in its foundation and in the beams that meet at it, from
+/// the lower ends of its bars to the upper ones.
+fn all_along(j: &Judge, c: &ColumnBars, ropes: &[Rope], z: &[f64]) -> Option<Issue> {
+    let n = c.bars.n as usize;
+    let [mut low, mut high]: [Vec<f64>; 2] =
+        [0, 1].map(|k| ropes.iter().map(|r| r.reach(2)[k]).collect());
+    low.sort_by(f64::total_cmp);
+    high.sort_by(|a, b| b.total_cmp(a));
+    // The last of them to end, of as many as there are.
+    let (low, high) = (low.get(n - 1)?, high.get(n - 1)?);
+    let (dense, step) = (c.dense_mm as f64, c.step_mm as f64);
+    // The bars of the beams push them aside there: as far as pressed bars may go without one.
+    let r = &j.details().held;
+    let most = (r.bars * c.bars.d_mm as f64).min(r.mm).max(step + MOVED);
+    let (first, last) = match z {
+        [first, .., last] => (first, last),
+        _ => {
+            return Some(broken(
+                c.id.as_str(),
+                "step",
+                &texts().step,
+                high - low,
+                step,
+            ))
+        }
+    };
+    let mut worst = (0.0, 0.0, 0.0);
+    let mut asks = |has: f64, needs: f64, more: f64| {
+        if has - needs - more > worst.0 {
+            worst = (has - needs - more, has, needs);
+        }
+    };
+    asks(first - low, dense, MOVED);
+    asks(high - last, most, PLACED);
+    for w in z.windows(2) {
+        asks(w[1] - w[0], most, PLACED);
+    }
+    let (over, has, needs) = worst;
+    (over > 0.0).then(|| broken(c.id.as_str(), "step", &texts().step, has, needs))
 }
 
 /// The middle of the bars of a column along `k`.
@@ -1103,10 +1223,68 @@ fn heights(j: &Judge, id: &str) -> Option<[f64; 2]> {
     Some([top - f.thickness_mm?.0 as f64, top])
 }
 
+/// The bars of a basket: evenly from side to side, and turned up at both ends as far as the design
+/// says.
+fn basket(c: &CapBars, mine: &[&Solid]) -> Option<Issue> {
+    let (t, id) = (texts(), c.id.as_str());
+    let mut low = f64::INFINITY;
+    for k in [0usize, 1] {
+        let mut at: Vec<f64> = Vec::new();
+        for s in mine.iter().filter(|s| s.set.role == Role::Basket) {
+            let line = s.set.axis(s.position, s.n);
+            let [Some(a), Some(b)] = [line.first(), line.last()] else {
+                continue;
+            };
+            if (a[k] - b[k]).abs() < (a[1 - k] - b[1 - k]).abs() {
+                continue;
+            }
+            at.push(a[1 - k]);
+            let foot = line.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+            low = low.min(a[2].min(b[2]) - foot);
+        }
+        at.sort_by(f64::total_cmp);
+        let [first, .., last] = at[..] else {
+            continue;
+        };
+        let even = (last - first) / (at.len() - 1) as f64;
+        let widest = at.windows(2).map(|w| w[1] - w[0]).fold(0.0, f64::max);
+        if widest > 1.5 * even + WRITTEN {
+            return Some(broken(id, "far", &t.far, widest, even));
+        }
+    }
+    let up = c.up_mm as f64;
+    (low < up - LOWER).then(|| broken(id, "ends", &t.ends, low, up))
+}
+
+/// Bars thinner than the design says: the stirrups and rings of a part, a basket, a parapet.
+fn thin(j: &Judge, by: &Parts) -> Vec<Issue> {
+    let mut out = Vec::new();
+    let mut asks = |id: &str, bars: &mut dyn Iterator<Item = &&Solid>, d: i64| {
+        let least = bars.map(|s| s.position.d_mm).min();
+        if let Some(has) = least.filter(|v| *v < d) {
+            out.push(broken(id, "thin", &texts().thin, has as f64, d as f64));
+        }
+    };
+    for (id, all) in &by.0 {
+        let mut ties = all.iter().filter(|s| s.position.ties);
+        asks(id, &mut ties, j.design.steel.ties.d_mm);
+    }
+    for c in &j.design.caps {
+        let id = c.id.as_str();
+        let mut bars = by.get(id).iter().filter(|s| s.set.role == Role::Basket);
+        asks(id, &mut bars, c.d_mm);
+    }
+    for p in &j.design.parapets {
+        let id = p.id.as_str();
+        asks(id, &mut by.get(id).iter(), p.net.d_mm);
+    }
+    out
+}
+
 /// The caps, the flights and the floor on the ground: as many bars as the design says.
 fn others(j: &Judge, by: &Parts) -> Vec<Issue> {
     let t = texts();
-    let mut out = Vec::new();
+    let mut out = thin(j, by);
     for c in &j.design.caps {
         let id = c.id.as_str();
         let mine = by.get(id);
@@ -1126,6 +1304,7 @@ fn others(j: &Judge, by: &Parts) -> Vec<Issue> {
                 out.push(broken(id, "missing", &t.missing, has, needs));
             }
         }
+        out.extend(basket(c, mine));
         let rings = mine.iter().filter(|s| s.set.role == Role::BasketRing);
         let (has, needs) = (rings.count() as f64, f64::from(c.rings));
         if has < needs {

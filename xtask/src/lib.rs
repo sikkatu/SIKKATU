@@ -15,6 +15,7 @@ pub mod licences;
 pub mod loads;
 pub mod look;
 pub mod mep;
+pub mod mutants;
 pub mod operit;
 pub mod pile;
 pub mod plan;

@@ -1,0 +1,11 @@
+{
+  "title": "two of the ways the house sways were not found",
+  "house": "house-b",
+  "patch": {
+    "modal.json": [
+      {"op": "replace", "path": "/missed", "value": 2}
+    ]
+  },
+  "expect_errors": ["modal-mass-low"],
+  "expect_warnings": []
+}

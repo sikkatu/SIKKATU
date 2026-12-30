@@ -1,0 +1,11 @@
+{
+  "title": "a column ends at the first floor and begins again over the second",
+  "house": "house-a",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/struct/columns/col-7/top_z_mm", "value": 4000}
+    ]
+  },
+  "expect_errors": ["column-gap"],
+  "expect_warnings": []
+}

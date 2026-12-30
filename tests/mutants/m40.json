@@ -1,0 +1,11 @@
+{
+  "title": "the bars of a column have too little concrete over them",
+  "house": "house-b",
+  "patch": {
+    "design.json": [
+      {"op": "replace", "path": "/columns/col-3/cover_mm", "value": 10}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

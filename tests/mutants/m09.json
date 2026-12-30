@@ -1,0 +1,11 @@
+{
+  "title": "a window goes past the end of its wall",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/openings/opn-30/offset_mm", "value": 2600}
+    ]
+  },
+  "expect_errors": ["opening-outside-wall"],
+  "expect_warnings": []
+}

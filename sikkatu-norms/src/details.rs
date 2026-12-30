@@ -232,15 +232,17 @@ impl Details {
             .max(a.share * whole)
     }
 
-    /// The thickness of what a bar `d` thick is bent round, mm.
+    /// The thickness of what a bar `d` thick is bent round, whole mm: a machine is told no parts
+    /// of one.
     pub fn mandrel(&self, d: f64, ribbed: bool) -> f64 {
         let b = &self.bend;
-        d * match (ribbed, d < b.thick_from_mm) {
+        let times = match (ribbed, d < b.thick_from_mm) {
             (true, true) => b.ribbed,
             (true, false) => b.ribbed_thick,
             (false, true) => b.plain,
             (false, false) => b.plain_thick,
-        }
+        };
+        (d * times - 1e-9).ceil()
     }
 
     /// The lap of two pulled bars, `all` when every bar is lapped in one place.

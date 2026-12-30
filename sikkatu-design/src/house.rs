@@ -718,6 +718,20 @@ impl<'a> House<'a> {
         b.along_x && self.across(b, end, chosen).is_some_and(|o| o.1 > 0)
     }
 
+    /// Tells the ends of the lines how thick the bars of the beams are that cross under them.
+    fn thicken(&self, lines: &mut [Line], chosen: &[Tied]) {
+        for (l, line) in lines.iter_mut().enumerate() {
+            let (ids, last) = (&self.lines[l], line.supports.len() - 1);
+            for end in [0usize, 1] {
+                let b = &self.beams[ids[end * (ids.len() - 1)]];
+                let of = self.crossing(b, end).filter(|_| b.along_x);
+                let thick = of.map_or(0.0, |c| practice().spacer_mm.ribs * chosen[c].top as f64);
+                let support = &mut line.supports[end * last];
+                support.thick = support.thick.max(thick);
+            }
+        }
+    }
+
     /// The beams that end on the beam `i` between its ends, with what they bring.
     fn hung(&self, i: usize) -> Vec<Hung> {
         let on = &self.beams[i];
@@ -1065,6 +1079,7 @@ impl<'a> House<'a> {
                     let deep = besides[n].deep[k];
                     Support {
                         width: 2.0 * half,
+                        thick: practice().spacer_mm.ribs * self.shop.main[0] as f64,
                         busy: false,
                         bare: false,
                         under: last && behind[k],
@@ -1159,7 +1174,9 @@ impl<'a> House<'a> {
     pub fn lines(&self, c: &Chosen) -> Vec<Line<'a>> {
         let thick = c.set[c.set.len() - 1];
         let cages: Vec<Cage> = c.columns.iter().map(|h| h.cage).collect();
-        self.placed(&c.tie, (passes(thick), c.ends), &cages)
+        let mut lines = self.placed(&c.tie, (passes(thick), c.ends), &cages);
+        self.thicken(&mut lines, &c.lines);
+        lines
     }
 
     pub fn beams<'b>(&'b self, tie: &'b TieBar) -> Beams<'b> {
@@ -1362,11 +1379,13 @@ impl<'a> House<'a> {
             for (s, r) in spans.iter().enumerate() {
                 let ask = asked(l, s);
                 let used = judge.by_steps(r, &ask, steps);
+                let said = judge.by_steps(r, &Asked { times: 1.0, ..ask }, steps);
                 let one = |k: usize| (steps[k], used[k].as_slice());
-                let of: Vec<Option<(Ties, f64)>> = pairs
-                    .iter()
-                    .map(|(d, w)| judge.ties(&lines[l], r, ask.times, one(*d), one(*w)))
-                    .collect();
+                let of = |(d, w): &(usize, usize)| {
+                    let said = [*d, *w].map(|k| said[k].as_slice());
+                    judge.ties(&lines[l], r, one(*d), one(*w), said)
+                };
+                let of: Vec<Option<(Ties, f64)>> = pairs.iter().map(of).collect();
                 costs.push(of.iter().map(|o| o.map(|t| t.1)).collect::<Vec<_>>());
                 found.push(of);
             }
@@ -1676,6 +1695,7 @@ impl<'a> House<'a> {
                     support.busy |= busy;
                 }
             }
+            self.thicken(&mut lines, &chosen);
             let lines = lines.as_slice();
             // From the face to the middle of the bars pulled.
             let deep = |t: &Tied, l: usize, s: usize| {

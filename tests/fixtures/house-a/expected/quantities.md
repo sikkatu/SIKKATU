@@ -42,7 +42,7 @@ On the ground lie, and need none: the caps 9.1195 less 29 x 0.0484, 7.716 m2; th
 
 ## Bars
 
-The lengths of all positions, each times how many there are of it, times the area of the bar and 7850 kg/m3: 2085.99 m of 10 mm x 0.61654; 1071.30 m of 12 mm x 0.88781; 1874.83 m of 9 mm x 0.49940.
+The lengths of all positions, each times how many there are of it, times the area of the bar and 7850 kg/m3: 2080.22 m of 10 mm x 0.61654; 1071.30 m of 12 mm x 0.88781; 1881.19 m of 9 mm x 0.49940.
 
 ## The rest
 
@@ -82,9 +82,9 @@ The lengths of all positions, each times how many there are of it, times the are
 | under_m2 | 82.757 |
 | beside_m2 | 217.764 |
 | on_ground_m2 | 77.202 |
-| steel_10_kg | 1286.1 |
+| steel_10_kg | 1282.5 |
 | steel_12_kg | 951.1 |
-| steel_9_kg | 936.3 |
+| steel_9_kg | 939.5 |
 | lvl-1_outside_m2 | 72.52 |
 | lvl-2_outside_m2 | 72.52 |
 | lvl-1_inside_m2 | 65.8 |

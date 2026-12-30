@@ -33,7 +33,8 @@ use crate::yard::{Row, Yard};
 const COVER: f64 = 30.0;
 /// How much farther from an end than that a bar may be, so that its length comes out round.
 const LESS: f64 = 15.0;
-/// From a bar beside an opening to the one that would have gone through that, mm.
+/// Between a bar beside an opening and the one that would have gone through that, mm: concrete
+/// falls down between bars that stand (SP 63, 10.3.5).
 const NEXT: f64 = 50.0;
 
 /// The parapet of a terrace with its bars.
@@ -496,6 +497,14 @@ fn line_of(g: &Guard, plane: Plane, down: Down, back: bool) -> Vec<P3> {
 fn row<'s>(g: &'s Guard, judge: &Judge, role: Role) -> Row<'s> {
     let d = g.net.d;
     let r = radius(d as f64, judge.norms.details().mandrel(d as f64, true));
+    let thick = practice().spacer_mm.ribs * d as f64;
+    let least = |role| {
+        if role == Role::Parapet {
+            NEXT + thick
+        } else {
+            0.0
+        }
+    };
     let along = match role {
         Role::Parapet => g.at(1.0, 0.0, 0.0),
         _ => [0.0, 0.0, 1.0],
@@ -507,6 +516,7 @@ fn row<'s>(g: &'s Guard, judge: &Judge, role: Role) -> Row<'s> {
         r,
         along,
         most: 30.0,
+        least: least(role),
         out: [LESS; 2],
         room: [0.0; 2],
     }
@@ -564,13 +574,14 @@ fn places(g: &Guard, all: &[Guard], judge: &Judge) -> Vec<Vec<f64>> {
     let mut out: Vec<Vec<f64>> = Vec::new();
     // From the last opening: what it has cut stands beside it.
     let (mut from, mut cut) = (ends[0], false);
+    let next = NEXT + own.spacer_mm.ribs * d;
     let mut put = |a: f64, b: f64, more: [bool; 2]| {
         let n = ((b - a) / step - 1e-9).ceil().max(0.0) as u32;
         let each = if n > 0 { (b - a) / f64::from(n) } else { 0.0 };
         let mut at: Vec<f64> = (0..=n).map(|i| a + each * f64::from(i)).collect();
-        if each > 2.0 * NEXT {
-            at.extend(more[0].then_some(a + NEXT));
-            at.extend(more[1].then_some(b - NEXT));
+        if each > 2.0 * next {
+            at.extend(more[0].then_some(a + next));
+            at.extend(more[1].then_some(b - next));
         }
         at.sort_by(f64::total_cmp);
         out.push(at);
@@ -813,8 +824,8 @@ mod tests {
         assert_eq!(g.levels(&[[2920.0, 3020.0], [2980.0, 3080.0]], 11.1), plain);
     }
 
-    /// An overflow of 250 mm: a bar stands 36.4 mm from each side of it and one more 50 mm farther;
-    /// none is between.
+    /// An overflow of 250 mm: a bar stands 36.4 mm from each side of it and one more with 50 mm of
+    /// concrete between them, 60.8 mm farther (10.8 mm is a bar with its ribs); none is between.
     #[test]
     fn upright_bars_stand_beside_an_opening() {
         let norms = package("sp-ru").unwrap();
@@ -832,8 +843,8 @@ mod tests {
         let near = |v: f64, w: f64| (v - w).abs() < 0.01;
         let (a, b) = (&at[0], &at[1]);
         assert!(near(a[0], 200.0) && near(a[a.len() - 1], 1875.0 - 36.4));
-        assert!(near(a[a.len() - 2], 1875.0 - 86.4));
-        assert!(near(b[0], 2125.0 + 36.4) && near(b[1], 2125.0 + 86.4));
+        assert!(near(a[a.len() - 2], 1875.0 - 97.2), "{a:?}");
+        assert!(near(b[0], 2125.0 + 36.4) && near(b[1], 2125.0 + 97.2));
         assert!(near(b[b.len() - 1], 3800.0));
         // As many as without it.
         let plain = places(&guard(&w, Vec::new()), &all, &judge);

@@ -93,7 +93,14 @@ fn cad_view_clean_records_give_nothing() {
         // The samples have no loads, no analysis, no bars and no rafters; every other check
         // runs.
         let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
-        let want = ["stale-loads", "results", "design", "bars", "rafters"];
+        let want = [
+            "stale-loads",
+            "weights",
+            "results",
+            "design",
+            "bars",
+            "rafters",
+        ];
         assert_eq!(skipped, want, "{name}");
         assert_eq!(r.stats["mesh_products"], products, "{name}");
         let lines = skipped_lines(&r.checks_skipped);

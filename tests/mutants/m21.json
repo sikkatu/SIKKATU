@@ -1,0 +1,11 @@
+{
+  "title": "a window begins in a column",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/openings/opn-32/offset_mm", "value": 100}
+    ]
+  },
+  "expect_errors": ["opening-near-node"],
+  "expect_warnings": []
+}

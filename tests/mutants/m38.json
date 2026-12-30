@@ -1,0 +1,11 @@
+{
+  "title": "a beam has thinner lower bars than it needs",
+  "house": "house-b",
+  "patch": {
+    "design.json": [
+      {"op": "replace", "path": "/lines/bem-13/bottom_d_mm", "value": 10}
+    ]
+  },
+  "expect_errors": ["detailing-violation", "util-over"],
+  "expect_warnings": []
+}

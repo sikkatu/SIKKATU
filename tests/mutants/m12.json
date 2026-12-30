@@ -1,0 +1,11 @@
+{
+  "title": "there is a hole between a room and its wall",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/spaces/spc-10/contour", "value": [[10200, 4000], [13800, 4000], [13800, 7600], [10200, 7600], [10200, 6200], [10400, 6200], [10400, 5800], [10200, 5800]]}
+    ]
+  },
+  "expect_errors": ["plan-gap"],
+  "expect_warnings": []
+}

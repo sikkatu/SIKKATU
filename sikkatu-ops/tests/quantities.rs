@@ -92,10 +92,16 @@ fn spoil(root: &Path, file: &str, change: impl Fn(&mut Value)) {
             .to_string_lossy()
             .starts_with("design-")
     });
-    let path = run.last().unwrap().join(file);
+    let run = run.last().unwrap();
+    let path = run.join(file);
     let mut v: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     change(&mut v);
     fs::write(path, v.to_string()).unwrap();
+    // As if it had been so from the beginning: a run of an earlier version has no hashes.
+    let made = run.join("made.json");
+    let mut v: Value = serde_json::from_str(&fs::read_to_string(&made).unwrap()).unwrap();
+    v.as_object_mut().unwrap().remove("files");
+    fs::write(made, v.to_string()).unwrap();
 }
 
 /// Every file under `dir` with its bytes.
@@ -173,12 +179,12 @@ fn a_question_gets_the_quantities() {
     let root = dir.path();
     let a = ok("quantities.get", json!({}), root);
     assert!(a["design"].as_str().unwrap().starts_with("design-"));
-    assert_eq!((&a["steel_kg"], a.get("note")), (&json!(3173.5), None));
+    assert_eq!((&a["steel_kg"], a.get("note")), (&json!(3173.1), None));
     let kg = |a: &Value| -> f64 {
         let all = a["pours"].as_array().unwrap().iter();
         all.map(|p| p["steel_kg"].as_f64().unwrap()).sum()
     };
-    assert!((kg(&a) - 3173.5).abs() < 0.5, "{a}");
+    assert!((kg(&a) - 3173.1).abs() < 0.5, "{a}");
     let a = ok("quantities.get", json!({"part": "pours"}), root);
     let tie = a["tie"].as_object().unwrap();
     assert_eq!(
@@ -296,7 +302,7 @@ fn export_only_schedules_twice_the_same() {
         (&m["options"]["only"], &m["left_out"]),
         (&json!("schedules"), &json!([]))
     );
-    assert_eq!(m["quantities"]["steel_kg"], 3173.5);
+    assert_eq!(m["quantities"]["steel_kg"], 3173.1);
     let first = tree(&root.join("out"));
     assert_eq!(first.len(), want.len() + 1);
     ok("export.all", json!({"only": "schedules"}), root);

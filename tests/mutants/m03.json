@@ -1,0 +1,11 @@
+{
+  "title": "two columns have one id",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/struct/columns/col-13/id", "value": "col-12"}
+    ]
+  },
+  "expect_errors": ["id-duplicate", "ref-missing"],
+  "expect_warnings": []
+}

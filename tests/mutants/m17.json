@@ -1,0 +1,12 @@
+{
+  "title": "a bedroom has no window",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "remove", "path": "/arch/openings/opn-26"},
+      {"op": "remove", "path": "/arch/openings/opn-23"}
+    ]
+  },
+  "expect_errors": ["room-no-daylight"],
+  "expect_warnings": []
+}

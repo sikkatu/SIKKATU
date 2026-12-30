@@ -1,0 +1,11 @@
+{
+  "title": "the basket of a cap has bars half as thick",
+  "house": "house-a",
+  "patch": {
+    "design.json": [
+      {"op": "replace", "path": "/caps/ftg-7/d_mm", "value": 6}
+    ]
+  },
+  "expect_errors": ["detailing-violation"],
+  "expect_warnings": []
+}

@@ -1,0 +1,11 @@
+{
+  "title": "a beam is said to be bent half as much as it is",
+  "house": "house-b",
+  "patch": {
+    "results.json": [
+      {"op": "replace", "path": "/beams/bem-14/bottom_knm", "value": 22.1}
+    ]
+  },
+  "expect_errors": ["equilibrium-error"],
+  "expect_warnings": []
+}

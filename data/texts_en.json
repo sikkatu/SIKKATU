@@ -644,6 +644,7 @@
     "balance": "{case}: {loads} kN lie on the house and the piles answer with {piles} kN",
     "middle": "{case}: the middle of the loads and the middle of what the piles give back are {mm} mm apart",
     "by_hand": "column {id}: {t} t by the analysis, {hand} t by the areas it holds",
+    "said": "{id}: {has} is said, and the forces of the run give {needs}",
     "over": "{kn} kN come to it and it may carry {allow} kN",
     "pulled": "it is pulled up with {kn} kN",
     "sag": "it sags {mm} mm over a span of {span} m, the limit is {limit} mm",
@@ -672,7 +673,8 @@
     "stair": "ST",
     "cap": "PC",
     "pile": "P",
-    "parapet": "PW"
+    "parapet": "PW",
+    "ground": "SG"
   },
   "contact_check": {
     "length": "{has} mm, and at least {needs} mm are needed",
@@ -707,7 +709,19 @@
     "short": "its bars, each as far as concrete holds it, take {has} % of what is asked for",
     "lap": "two bars are lapped for {has} mm, and {needs} mm is needed",
     "missing": "{has} bars are laid, and {needs} are needed",
-    "loose": "there is no bar in a corner of a stirrup"
+    "loose": "there is no bar in a corner of a stirrup",
+    "place": "a bar lies {has} mm higher or lower than it is to",
+    "ends": "a bar goes on for {has} mm, and {needs} mm is needed",
+    "mark": "the mark is that of {other}, and the bars are others",
+    "said": "the design says that {has} % is used, and the second count finds {needs} %"
+  },
+  "loads_check": {
+    "weight": "{id}: {has} kN in the loads, {needs} kN counted again",
+    "frame": "the concrete of the frame",
+    "walls": "all the walls",
+    "aside": "the load of {id} is {has} mm away from it",
+    "part": "{id}: {has} kN/m on a part of its length, and {needs} kN/m by the second count",
+    "factor": "{id}: a factor of {has}, and the norms say {needs}"
   },
   "arch": {
     "titles": {
@@ -1250,6 +1264,7 @@
     "on_stud": "{of} stands on a stud",
     "studs_near": "two studs stand in the concrete {got} mm from each other, and need {want}",
     "beyond": "a steel plate of the joint \"{joint}\" goes beyond what it is welded to or lies on",
+    "list": "{mark}: {got} pieces are in their places, and the list has {want}",
     "build_hint": "Call roof.run again; if the finding stays, the program is wrong here: do not build by this joint."
   },
   "terrace": {

@@ -100,9 +100,8 @@ house-a-quantities	tests/fixtures/house-a/expected/quantities.md	ref	PR	5.5
 roof-rf	tests/roof/rf{01..06}.json	ref	PR	5.7
 brief-b08-sketch	tests/briefs/b08.dxf	ref	PR	5.7
 plan-b08	tests/plans/b08.seed1.json	golden	PR	5.7
-mutants	tests/mutants/*.json	broken	coder	5.8
-house-b-script	tests/fixtures/house-b/script.jsonl	sample	coder	5.8
-house-b-replay	tests/fixtures/house-b/house-b.replay.json	recorded	PR	5.8
+mutants	tests/mutants/*.json	broken	PR	5.8
+mutants-seen	tests/mutants/seen.tsv	golden	PR	5.8
 ref-11-12	tests/ref/ref-{11,12}/{hand.md,expected.json}	ref	partner	6.1
 ref-11-12-gen	tests/ref/ref-{11,12}/{scheme.json,expected.sp}	golden	PR	6.1
 ref-12-h5	tests/ref/ref-12/frozen/*.h5	recorded	PR	6.1

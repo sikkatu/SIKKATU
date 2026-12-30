@@ -493,7 +493,8 @@ fn roofs(p: &Project, out: &mut Vec<Issue>) {
     let rules = plan_rules();
     let order = levels_in_order(p);
     let Some(top) = order.last() else { return };
-    if p.arch.roofs.is_empty() {
+    // A plan may be without one yet; a house with a frame has none only by mistake.
+    if p.arch.roofs.is_empty() && p.structure.beams.is_empty() {
         return;
     }
     let z_top = (top.elevation_mm.0 + top.height_mm.0) as f64;
@@ -516,7 +517,10 @@ fn roofs(p: &Project, out: &mut Vec<Issue>) {
     if rooms.is_empty() {
         return;
     }
-    let ids: Vec<String> = p.arch.roofs.iter().map(|r| r.id.to_string()).collect();
+    let ids: Vec<String> = match p.arch.roofs.is_empty() {
+        true => vec![top.id.to_string()],
+        false => p.arch.roofs.iter().map(|r| r.id.to_string()).collect(),
+    };
     let planes: Vec<Poly> = p
         .arch
         .roofs
@@ -928,8 +932,12 @@ mod tests {
             q.2 = Mm(q.2 .0 - 300);
         }
         assert_eq!(found(&p), vec![(Code::RoofMisplaced, vec!["rof-1".into()])]);
-        // No roof yet is not a misplaced one.
+        // A plan may have no roof yet; a house with its frame may not.
         p.arch.roofs.clear();
+        let bare = found(&p);
+        assert_eq!(bare.len(), 1);
+        assert_eq!(bare[0].0, Code::RoofMisplaced);
+        p.structure = Default::default();
         assert!(found(&p).is_empty());
     }
 

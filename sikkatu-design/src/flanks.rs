@@ -911,6 +911,7 @@ fn bars(yard: &mut Yard, judge: &Judge, c: &Course, (run, held): (&Run, &Held)) 
         r: judge.radius(d),
         along: f.beside(),
         most: 0.0,
+        least: 0.0,
         out: [0.0; 2],
         room: [play; 2],
     };

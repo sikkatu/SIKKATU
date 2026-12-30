@@ -1,0 +1,11 @@
+{
+  "title": "the outline of a room has two corners",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/spaces/spc-14/contour", "value": [[10200, 8800], [13800, 8800]]}
+    ]
+  },
+  "expect_errors": ["contour-open"],
+  "expect_warnings": []
+}

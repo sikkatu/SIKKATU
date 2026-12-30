@@ -276,7 +276,13 @@ fn stale_plan_loads() {
     let suite = |p: &Project| {
         let r = verify(p, Some(Scope::Struct)).unwrap();
         let ran = r.checks_run.iter().any(|c| c == "stale-loads");
-        (r.issues, ran)
+        // That nothing lies on the house at all is what the check `weights` says of it (PR 5.8).
+        let (light, others): (Vec<_>, Vec<_>) = r
+            .issues
+            .into_iter()
+            .partition(|i| i.code == Code::LoadsDiffer);
+        assert!(light.is_empty() || ran && others.is_empty(), "{light:?}");
+        (others, ran)
     };
     assert_eq!(suite(&p), (vec![], false), "no loads yet");
     let hash = |v: Result<sikkatu_model::Sha256Hex, serde_json::Error>| v.unwrap();

@@ -1,0 +1,11 @@
+{
+  "title": "a bedroom has no door",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "remove", "path": "/arch/openings/opn-22"}
+    ]
+  },
+  "expect_errors": ["room-unreachable"],
+  "expect_warnings": []
+}

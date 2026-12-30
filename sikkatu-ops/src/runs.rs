@@ -5,7 +5,9 @@
 //!
 //! The name of a run is its kind and a hash of what it gave (`plan-...`, `solve-...`), so the
 //! same answer given twice is one run. `made.json` in it names the journal line that made it
-//! last: a hash does not say which of two runs is newer.
+//! last: a hash does not say which of two runs is newer. It has the hash of every file the
+//! program wrote there as well (PR 5.8): a file somebody has changed since is not read, as if it
+//! were not there, for its numbers are of nobody's reckoning.
 //!
 //! * `runs.list`: every run, the newest first, with its kind and whether it was made for the
 //!   house as it stands (`fresh`).
@@ -20,7 +22,7 @@
 //!   marks of `ids`. `ids` leaves the named elements. Without `run` it is the analysis, the
 //!   design or the frame of the roof of the house as it stands, or the newest there is.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -35,7 +37,7 @@ use sikkatu_model::modal::{Modal, Mode, MODAL};
 use sikkatu_model::rafters::ROOF_PREFIX;
 use sikkatu_model::rebar::{BarSet, Cut, Position, Rebar};
 use sikkatu_model::results::{scheme_hash, Results, Second, RESULTS, RUN_PREFIX};
-use sikkatu_model::{sha256_hex, Project, SpcId};
+use sikkatu_model::{sha256_hex, Project, Sha256Hex, SpcId};
 
 use crate::call::{CallCode, CallError};
 use crate::design::Designed;
@@ -69,11 +71,34 @@ pub fn write_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), CallError>
 pub fn write_run(ctx: &OpCtx, run: &str, files: &[(&str, &[u8])]) -> Result<(), CallError> {
     let dir = ctx.root.join(RUNS).join(run);
     fs::create_dir_all(&dir).map_err(internal)?;
-    let made = json!({"seq": ctx.seq}).to_string();
+    // What an earlier line has put there besides stays as it was.
+    let mut hashes = hashes_of(&dir);
+    hashes.extend(files.iter().map(|(n, b)| (n.to_string(), sha256_hex(b))));
+    let made = json!({"seq": ctx.seq, "files": hashes}).to_string();
     for (name, bytes) in files.iter().chain(&[(MADE_FILE, made.as_bytes())]) {
         write_file(&dir, name, bytes)?;
     }
     Ok(())
+}
+
+/// The hashes of the files of a run, by their names; none of a run of an earlier version.
+fn hashes_of(dir: &Path) -> BTreeMap<String, Sha256Hex> {
+    let made = fs::read_to_string(dir.join(MADE_FILE)).ok();
+    let made = made.and_then(|t| serde_json::from_str::<Value>(&t).ok());
+    let files = made.map(|m| m["files"].clone()).unwrap_or_default();
+    serde_json::from_value(files).unwrap_or_default()
+}
+
+/// A file of a run as the program wrote it; none when it has been changed since. The runs of an
+/// earlier version do not tell.
+pub fn read_run(root: &Path, run: &str, name: &str) -> Option<String> {
+    let dir = root.join(RUNS).join(run);
+    let text = fs::read_to_string(dir.join(name)).ok()?;
+    let hashes = hashes_of(&dir);
+    let same = hashes
+        .get(name)
+        .is_none_or(|h| *h == sha256_hex(text.as_bytes()));
+    same.then_some(text)
 }
 
 /// The runs of `runs/`, oldest first: by the line that made them (a run of an earlier
@@ -123,7 +148,7 @@ fn modal_of(dir: &Path, results: &Results) -> Option<Modal> {
 
 fn read_analysis(root: &Path, run: &str, model: &Project) -> Option<Analysed> {
     let dir = root.join(RUNS).join(run);
-    let text = fs::read_to_string(dir.join(RESULTS)).ok()?;
+    let text = read_run(root, run, RESULTS)?;
     let results: Results = serde_json::from_str(&text).ok()?;
     let norms = sikkatu_norms::package(model.meta.norm_package.as_str())?;
     let now = scheme_hash(model, norms.hash()).ok()?;
@@ -156,7 +181,7 @@ pub fn analysis_of(root: &Path, model: &Project) -> Option<Analysed> {
 }
 
 fn candidates(root: &Path, run: &str) -> Option<Value> {
-    let text = fs::read_to_string(root.join(RUNS).join(run).join("candidates.json")).ok()?;
+    let text = read_run(root, run, "candidates.json")?;
     serde_json::from_str(&text).ok()
 }
 
@@ -248,6 +273,7 @@ struct Letters {
     cap: String,
     pile: String,
     parapet: String,
+    ground: String,
 }
 
 fn letters() -> &'static Letters {
@@ -273,9 +299,9 @@ fn named<T: Serialize>(
 }
 
 /// The bars of a design: of the columns, the lines of beams, the slabs, the flights, the parapets of
-/// terraces and the caps asked for, and how the piles asked for stand; or the steel and the summary
-/// alone.
-fn bars_of(d: &Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
+/// terraces and the caps asked for, the net of the floor on the ground with its storey, and how the
+/// piles asked for stand; or the steel and the summary alone.
+fn bars_of(model: &Project, d: &Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
     let mut out = json!({"run": d.run, "fresh": d.fresh});
     let Some(ids) = ids else {
         out["steel"] = serde_json::to_value(&d.design.steel)?;
@@ -306,6 +332,13 @@ fn bars_of(d: &Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value>
     out["caps"] = named(caps, |_| &l.cap)?;
     let piles = d.design.piles.iter().filter(|q| asked(q.id.as_str()));
     out["piles"] = named(piles, |_| &l.pile)?;
+    let low = model.levels.iter().min_by_key(|l| l.elevation_mm.0);
+    let low = low.is_some_and(|l| asked(l.id.as_str()));
+    if let Some(g) = d.design.ground.as_ref().filter(|_| low) {
+        // There is one of these in a house.
+        out["ground"] = serde_json::to_value(g)?;
+        out["ground"]["name"] = json!(format!("{}1", l.ground));
+    }
     Ok(out)
 }
 
@@ -419,8 +452,7 @@ fn turns_of(
     root: &Path,
 ) -> Result<Option<Value>, CallError> {
     let of = |run: &String| {
-        let file = root.join(RUNS).join(run).join(crate::iterate::ITERATIONS);
-        let text = fs::read_to_string(file).ok()?;
+        let text = read_run(root, run, crate::iterate::ITERATIONS)?;
         let table: Value = serde_json::from_str(&text).ok()?;
         let bars = crate::design::design_in(root, run, model).map(|d| d.fresh);
         let fresh = bars.or_else(|| read_analysis(root, run, model).map(|a| a.fresh));
@@ -538,7 +570,7 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
                 _ => every_bar(&found, &r, &a.ids),
             });
         }
-        return bars_of(&found, &a.ids).map_err(internal);
+        return bars_of(model, &found, &a.ids).map_err(internal);
     }
     let found = match &a.run {
         Some(run) => read_analysis(ctx.root, run, model),
@@ -645,6 +677,7 @@ mod tests {
                 &l.cap,
                 &l.pile,
                 &l.parapet,
+                &l.ground,
             ];
             for (i, a) in of.iter().enumerate() {
                 assert!(!a.is_empty() && !of[..i].contains(a), "{} {a}", lang.tag());

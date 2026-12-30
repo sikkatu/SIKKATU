@@ -644,6 +644,7 @@
     "balance": "{case}: sobre la casa hay {loads} kN y los pilotes responden con {piles} kN",
     "middle": "{case}: el centro de las cargas y el centro de lo que devuelven los pilotes están a {mm} mm uno del otro",
     "by_hand": "la columna {id}: {t} t según el cálculo, {hand} t según las áreas que sostiene",
+    "said": "{id}: se dice {has} y las fuerzas del cálculo dan {needs}",
     "over": "le llegan {kn} kN y puede cargar {allow} kN",
     "pulled": "lo jalan hacia arriba con {kn} kN",
     "sag": "la flecha es de {mm} mm en un claro de {span} m y el límite es de {limit} mm",
@@ -672,7 +673,8 @@
     "stair": "E",
     "cap": "D",
     "pile": "P",
-    "parapet": "M"
+    "parapet": "M",
+    "ground": "FP"
   },
   "contact_check": {
     "length": "{has} mm; se necesitan al menos {needs} mm",
@@ -707,7 +709,19 @@
     "short": "sus varillas, hasta donde el concreto las ancla, toman el {has} % de lo que se les pide",
     "lap": "dos varillas se traslapan {has} mm y se necesitan {needs} mm",
     "missing": "hay {has} varillas colocadas y se necesitan {needs}",
-    "loose": "no hay varilla en una esquina de un estribo"
+    "loose": "no hay varilla en una esquina de un estribo",
+    "place": "una varilla está {has} mm más arriba o más abajo de su lugar",
+    "ends": "la varilla sigue {has} mm y se necesitan {needs} mm",
+    "mark": "tiene la misma marca que {other}, pero otras varillas",
+    "said": "el diseño dice que se usa el {has} % y la segunda cuenta da {needs} %"
+  },
+  "loads_check": {
+    "weight": "{id}: {has} kN en las cargas y {needs} kN en la segunda cuenta",
+    "frame": "el concreto de la estructura",
+    "walls": "todos los muros",
+    "aside": "la carga de {id} está a {has} mm de su lugar",
+    "part": "{id}: {has} kN/m en una parte de su longitud, y {needs} kN/m según el segundo cálculo",
+    "factor": "{id}: un factor de {has}, y la norma dice {needs}"
   },
   "arch": {
     "titles": {
@@ -1250,6 +1264,7 @@
     "on_stud": "{of} queda sobre un espárrago",
     "studs_near": "dos espárragos quedan en el concreto a {got} mm uno del otro, y se necesitan {want}",
     "beyond": "en la unión «{joint}» una placa de acero sobresale de aquello a lo que va soldada o sobre lo que descansa",
+    "list": "{mark}: hay {got} piezas en su lugar y la lista dice {want}",
     "build_hint": "Llame de nuevo a roof.run; si el aviso sigue, el programa se equivoca aquí: no construya con esta unión."
   },
   "terrace": {

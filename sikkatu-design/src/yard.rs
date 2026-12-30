@@ -38,9 +38,10 @@ impl Lay {
         [least, least + self.room]
     }
 
-    /// Its middle when it is `length` long.
-    pub fn cut_to(&self, length: f64) -> Vec<P3> {
-        longer(&self.line, length - self.lengths()[0], self.start)
+    /// Its middle when it is `length` long, `start` of what that is more at its start.
+    pub fn cut_to(&self, length: f64, start: f64) -> Vec<P3> {
+        let more = length - self.lengths()[0];
+        longer(&self.line, more, start / more.max(1e-9))
     }
 }
 
@@ -235,11 +236,11 @@ impl Yard<'_> {
         let mut rows: Vec<Option<(f64, Lay)>> = vec![None; 2 * s.ways.len()];
         let mut before: Option<(f64, f64)> = None;
         for (n, u) in at.iter().enumerate() {
-            let place = self.stirrup(s, n, *u, &mut rows, &line);
+            let place = self.stirrup(s, (n, *u, true), &mut rows, &line);
             if let Some((was, planned)) = before {
                 let gap = place - was;
                 if gap > u - planned + practice().bars.aside_mm && gap > s.gap {
-                    self.stirrup(s, n + 1, (was + place) / 2.0, &mut rows, &line);
+                    self.stirrup(s, (n + 1, (was + place) / 2.0, true), &mut rows, &line);
                 }
             }
             before = Some((place, *u));
@@ -247,17 +248,30 @@ impl Yard<'_> {
         self.lays.extend(rows.into_iter().flatten().map(|r| r.1));
     }
 
-    /// Lays the stirrup `n` at `u` or near it: where it is.
+    /// Lays one more at `u` or near it, if it goes through nothing there.
+    pub fn one_more(
+        &mut self,
+        s: &Stirrups,
+        u: f64,
+        line: impl Fn(&Self, f64, [P3; 2], (f64, bool)) -> Vec<P3>,
+    ) {
+        let mut rows: Vec<Option<(f64, Lay)>> = vec![None; 2 * s.ways.len()];
+        self.stirrup(s, (0, u, false), &mut rows, line);
+        self.lays.extend(rows.into_iter().flatten().map(|r| r.1));
+    }
+
+    /// Lays the stirrup `n` at `u` or near it: where it is. Where no place is free only one that
+    /// the design counts on, a `must`, is laid; the ends of another are as short as they may be.
     fn stirrup(
         &mut self,
         s: &Stirrups,
-        n: usize,
-        u: f64,
+        (n, u, must): (usize, f64, bool),
         rows: &mut [Option<(f64, Lay)>],
         line: impl Fn(&Self, f64, [P3; 2], (f64, bool)) -> Vec<P3>,
     ) -> f64 {
         let d = self.tie.d as i64;
         let [least, longest] = self.hook();
+        let longest = if must { longest } else { least };
         // First as its turn comes, then the other ways; the first of the ways are the best, and
         // those with the ends turned back come last.
         let (all, count) = (s.ways.len(), s.turns.min(s.ways.len()));
@@ -306,6 +320,9 @@ impl Yard<'_> {
         }
         // One that goes through another is counted there.
         let (k, by, (roomy, clear)) = best;
+        if clear < -TOUCH && !must {
+            return u;
+        }
         self.tight += usize::from(!roomy && clear >= -IN_THE_WAY);
         self.space.put(moved(&bodies[k], times(s.along, by)));
         let place = u + by;
@@ -342,6 +359,9 @@ pub struct Row<'s> {
     /// Which way they follow, and how far aside one may come.
     pub along: P3,
     pub most: f64,
+    /// How far each has to stay from the one before it, between their middles; nought where what
+    /// is beside it says that.
+    pub least: f64,
     /// How far of that the first and the last of them may go out of the row, before the first
     /// place and past the last: there is concrete there.
     pub out: [f64; 2],
@@ -465,8 +485,53 @@ impl Row<'_> {
         (body, by)
     }
 
+    /// Free places for all of them that keep as far apart as they have to, `at` going up: where the
+    /// nearest place of one leaves the next none, the first goes farther aside.
+    fn spread(&self, yard: &Yard, line: &[P3], at: &[f64]) -> Option<Vec<f64>> {
+        /// So many places are looked at, and no more.
+        const MOST: usize = 2000;
+        let (first, last) = outer(at.iter().copied());
+        let (first, last) = (first - self.out[0] - 1e-6, last + self.out[1] + 1e-6);
+        let free = |v: &f64| -> Vec<f64> {
+            let drawn = line.iter().map(|q| plus(*q, times(self.along, *v)));
+            let body = yard.body(self.d, false, &drawn.collect::<Vec<P3>>(), self.r);
+            let by = yard.steps(self.most);
+            let by = by.filter(|by| (first..=last).contains(&(v + by)));
+            let free = by.filter(|by| yard.free(&moved(&body, times(self.along, *by)), &[]));
+            free.map(|by| v + by).collect()
+        };
+        let all: Vec<Vec<f64>> = at.iter().map(free).collect();
+        if all.is_empty() {
+            return Some(Vec::new());
+        }
+        // Which of its places each of them has now.
+        let mut now: Vec<usize> = vec![0];
+        for _ in 0..MOST {
+            let i = now.len() - 1;
+            let before = (i > 0).then(|| all[i - 1][now[i - 1]]);
+            let good = |v: &f64| before.is_none_or(|b| v - b >= self.least - 1e-6);
+            match all[i][now[i]..].iter().position(good) {
+                Some(n) => {
+                    now[i] += n;
+                    if now.len() == at.len() {
+                        return Some(now.iter().zip(&all).map(|(n, a)| a[*n]).collect());
+                    }
+                    now.push(0);
+                }
+                None => {
+                    now.pop();
+                    *now.last_mut()? += 1;
+                }
+            }
+        }
+        None
+    }
+
     /// Puts a bar at or near each place: where they are, with their bodies.
     fn puts(&self, yard: &mut Yard, line: &[P3], at: &[f64]) -> Vec<(f64, u32)> {
+        let apart = (self.least > 0.0).then(|| self.spread(yard, line, at));
+        let apart = apart.flatten();
+        let at = apart.as_deref().unwrap_or(at);
         let mut out = Vec::new();
         for v in at {
             let (body, by) = self.finds(yard, line, *v, at);
@@ -487,16 +552,19 @@ impl Row<'_> {
 
     /// Whether all of them have places at or near `at`.
     pub fn fits(&self, yard: &Yard, line: &[P3], at: &[f64]) -> bool {
-        let longest = self.longest(line).0;
-        at.iter()
-            .all(|v| self.finds(yard, &longest, *v, at).1.is_some())
+        self.misses(yard, line, at) == 0
     }
 
     /// How many of them have none.
     pub fn misses(&self, yard: &Yard, line: &[P3], at: &[f64]) -> usize {
         let longest = self.longest(line).0;
+        if self.least > 0.0 && self.spread(yard, &longest, at).is_some() {
+            return 0;
+        }
         let none = |v: &&f64| self.finds(yard, &longest, **v, at).1.is_none();
-        at.iter().filter(none).count()
+        let none = at.iter().filter(none).count();
+        // They have places, and some are too near to each other.
+        none.max(usize::from(self.least > 0.0 && !at.is_empty()))
     }
 
     /// Whether two of the places are nearer to each other than bars beside each other may be.
@@ -624,6 +692,7 @@ mod tests {
             r: 0.0,
             along: [1.0, 0.0, 0.0],
             most: 50.0,
+            least: 0.0,
             out: [0.0; 2],
             room: [0.0; 2],
         };
@@ -687,6 +756,7 @@ mod tests {
             r: 0.0,
             along: [1.0, 0.0, 0.0],
             most: 25.0,
+            least: 0.0,
             out: [0.0; 2],
             room: [0.0; 2],
         };
@@ -712,7 +782,8 @@ mod tests {
             ribbed: false,
             rsw: 170.0,
         };
-        let r = (2.5 * 9.0 + 9.0) / 2.0;
+        // Round a mandrel of 2.5 diameters, in whole millimetres.
+        let r = (23.0 + 9.0) / 2.0;
         let y = Yard::new(&tie, package("sp-ru").unwrap().details(), 0);
         let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
         assert_eq!((y.corner(12), y.corner(25)), (r, 18.0));
@@ -733,7 +804,7 @@ mod tests {
         let near = near.fold(f64::INFINITY, f64::min);
         assert!(near > 10.0 && near < 14.0, "{near}");
         // Its ends go through a bar that stands near that corner; turned back along the sides they
-        // pass under it, and the bar in the corner is held as well: it sits in the bend, 1 mm off
+        // pass under it, and the bar in the corner is held as well: it sits in the bend, 1.1 mm off
         // both sides.
         let beside = [20.0, 120.0 - 4.5 - 10.0, 0.0];
         let clear = |line: &[P3], bar: P3, d: f64| {
@@ -752,7 +823,7 @@ mod tests {
         };
         let back = y.ring([0.0; 3], [70.0, 120.0], axes, r, (75.0, true));
         assert!(clear(&line, beside, 20.0) < -2.0 && clear(&back, beside, 20.0) > -0.1);
-        assert!(clear(&back, plus(bar, [-1.0, -1.0, 0.0]), 16.0) > -0.1);
+        assert!(clear(&back, plus(bar, [-1.1, -1.1, 0.0]), 16.0) > -0.1);
         // The same sides, three right bends and two half turns.
         let half = core::f64::consts::PI * r;
         let hand = sides + 1.5 * half + 2.0 * (half + 75.0);

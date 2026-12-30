@@ -15,7 +15,9 @@
 //! * `detailing-violation` with `data.rule`: `least` steel at a face, `thin` bars or stirrups,
 //!   a `gap` too narrow for concrete, bars too `far` apart, too little concrete over them
 //!   (`cover`), stirrups with a `step` too wide, bars over a support that `reach` past it too
-//!   little, bars of two parts in each other's way in a `joint` ([`crate::joints`]).
+//!   little, bars of two parts in each other's way in a `joint` ([`crate::joints`]), and what the
+//!   design `said` is used of a part where the second count finds more: the calculation of the
+//!   house is printed with these numbers (PR 5.8).
 //!
 //! The nets of slabs, rafts and flights are looked at in [`crate::slabs`]; a raft may also give
 //! way to what presses on it (`util-over`, `punch`). The caps of the piles and the piles are in
@@ -55,6 +57,11 @@ pub const DESIGN: &str = "design";
 pub const NO_DESIGN: &str = "no-design";
 /// By how much two ways to reckon the same section may differ.
 pub const APART: f64 = 0.05;
+/// By how much more or less than the design says the second count may find used of a part, where
+/// it looks at all that the design does; and what the design asks a part for besides may have it
+/// say much more.
+pub(crate) const SAID: [f64; 2] = [0.06, 0.2];
+pub(crate) const SAID_MORE: [f64; 2] = [0.06, f64::INFINITY];
 /// Of a face of concrete no more than this share is let to be steel.
 const MOST_COLUMN: f64 = 0.05;
 const MOST_FACE: f64 = 0.03;
@@ -100,6 +107,14 @@ pub(crate) struct Texts {
     pub lap: String,
     pub missing: String,
     pub loose: String,
+    /// A bar lies `{has}` mm higher or lower than the design says; goes on for `{has}` mm where
+    /// `{needs}` mm are needed.
+    pub place: String,
+    pub ends: String,
+    /// It has the mark of `{other}` and other bars.
+    pub mark: String,
+    /// The design says that `{has}` % of a part is used and the second count finds `{needs}` %.
+    said: String,
 }
 
 pub(crate) fn texts() -> &'static Texts {
@@ -244,7 +259,7 @@ pub(crate) struct Act {
     pub m: [f64; 2],
     pub side: [f64; 2],
     /// The largest shear forces in the two planes, and the largest moment that twists the bar.
-    v: [f64; 2],
+    pub v: [f64; 2],
     twist: f64,
     /// The largest of the parts that act long, without a sign.
     n_long: f64,
@@ -498,13 +513,35 @@ pub(crate) fn broken(id: &str, rule: &str, text: &str, has: f64, needs: f64) -> 
     found(Code::DetailingViolation, id, detail, data)
 }
 
-/// The share of the forces a part can carry of those it is asked for, found by halving: one or
-/// more when it holds.
-fn carries(holds: impl Fn(f64) -> bool) -> f64 {
-    if holds(1.0) {
-        return 1.0;
+/// How much wider than the design `says` a crack may be found. A little more of a moment than what
+/// opens it makes it at once a third as wide as it may be, and there a part that bends by a fifth
+/// more has a crack two thirds wider.
+pub(crate) fn said_crack(says: f64) -> [f64; 2] {
+    [
+        (0.35 - says).max(0.65 * says + 0.05).max(0.15),
+        f64::INFINITY,
+    ]
+}
+
+/// What the design says is used of a part, where the second count finds more, or less, by so much
+/// as two ways to reckon do not make.
+pub(crate) fn said(id: &str, check: &str, says: f64, has: f64, apart: [f64; 2]) -> Option<Issue> {
+    let [more, less] = apart;
+    let off = has > says + more + 1e-6 || says > has + less;
+    off.then(|| {
+        let pct = |v: f64| (v.min(99.0) * 100.0).round();
+        let issue = broken(id, "said", &texts().said, pct(says), pct(has));
+        issue.with_data("check", json!(check))
+    })
+}
+
+/// How many times the forces a part is asked for it can carry, found by halving: `most` when it
+/// carries them so many times.
+fn carries(most: f64, holds: impl Fn(f64) -> bool) -> f64 {
+    if holds(most) {
+        return most;
     }
-    let (mut lo, mut hi) = (0.0, 1.0);
+    let (mut lo, mut hi) = (0.0, most);
     for _ in 0..10 {
         let mid = (lo + hi) / 2.0;
         (lo, hi) = if holds(mid) { (mid, hi) } else { (lo, mid) };
@@ -512,16 +549,22 @@ fn carries(holds: impl Fn(f64) -> bool) -> f64 {
     lo
 }
 
+/// How many times the forces a part has to carry at the least for no more of it to be used than
+/// the design says.
+fn enough(says: f64) -> f64 {
+    (1.0 / (says + SAID[0])).max(1.0)
+}
+
 /// How much of the strength of a column with the bars `rods` is used at all its places, or at one
-/// of them, where it may have fewer than `all` that make it stiff from its foot to its head;
-/// `edge` is from its face to the middle of its outer bars.
+/// of them, where it may have fewer than `all` that make it stiff from its foot to its head; so
+/// little as `1 / most` is not looked for. `edge` is from its face to the middle of its outer bars.
 pub(crate) fn bent(
     j: &Judge,
     ([x, y], edge, concrete): ([f64; 2], f64, &str),
     (rods, all): (&[Rod], &[Rod]),
     p: &Places,
     length: f64,
-    only: Option<usize>,
+    (only, most): (Option<usize>, f64),
 ) -> f64 {
     let r = j.details();
     let steel: f64 = rods.iter().map(|q| q.2).sum();
@@ -577,7 +620,7 @@ pub(crate) fn bent(
         }
     }
     worst.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let mut used = 1.0f64;
+    let mut used = most;
     for (_, lasts, [n, mx, my]) in worst.iter().take(4) {
         let Some(made) = j.made(concrete, *lasts, true) else {
             continue;
@@ -588,7 +631,7 @@ pub(crate) fn bent(
             rods,
             made,
         };
-        used = used.min(carries(|k| cells.holds(n * k, mx * k, my * k)));
+        used = used.min(carries(most, |k| cells.holds(n * k, mx * k, my * k)));
     }
     1.0 / used.max(1e-6)
 }
@@ -627,6 +670,13 @@ fn column(j: &Judge, c: &ColumnBars, forces: Option<&Places>) -> Vec<Issue> {
     let d = c.bars.d_mm as f64;
     let r = j.details();
     let edge = c.cover_mm as f64 + j.tie() + d / 2.0;
+    out.extend(covered(j, id, &[c.cover_mm]));
+    // As many at every side.
+    if c.bars.n < 4 || !c.bars.n.is_multiple_of(4) {
+        let needs = f64::from(c.bars.n.div_ceil(4).max(1) * 4);
+        out.push(broken(id, "missing", &t.missing, c.bars.n.into(), needs));
+        return out;
+    }
     let side = c.bars.n / 4 + 1;
     let between = |s: f64| (s - 2.0 * edge) / f64::from(side - 1);
     let gap = between(x).min(between(y)) - d;
@@ -709,9 +759,13 @@ fn column(j: &Judge, c: &ColumnBars, forces: Option<&Places>) -> Vec<Issue> {
             }
         }
     }
-    let used = bent(j, ([x, y], edge, concrete), (&rods, &rods), p, length, None);
+    let says = enough(c.used.0);
+    let of = ([x, y], edge, concrete);
+    let used = bent(j, of, (&rods, &rods), p, length, (None, says));
     if used > 1.0 + APART {
         out.push(over(id, "strength", &t.strength, used));
+    } else {
+        out.extend(said(id, "strength", c.used.0, used, SAID_MORE));
     }
     let mut shear = 0.0f64;
     for a in p.strength.iter().flatten() {
@@ -723,8 +777,24 @@ fn column(j: &Judge, c: &ColumnBars, forces: Option<&Places>) -> Vec<Issue> {
     }
     if shear > 1.0 + APART {
         out.push(over(id, "shear", &t.shear, shear));
+    } else {
+        out.extend(said(id, "shear", c.shear.0, shear, SAID));
     }
     out
+}
+
+/// Whether the concrete over the stirrups is said to be as thick as the code asks for where the
+/// part stands.
+fn covered(j: &Judge, id: &str, over: &[i64]) -> Option<Issue> {
+    let c = &j.details().cover;
+    let place = if id.starts_with("ftg") {
+        c.ground
+    } else {
+        c.dry
+    };
+    let needs = c.over(place, j.tie(), true);
+    let has = over.iter().min().map_or(0.0, |v| *v as f64);
+    (has < needs).then(|| broken(id, "cover", &texts().cover, has, needs))
 }
 
 /// A face of a beam: the two bars in its corners and those between them.
@@ -843,6 +913,7 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
         (top(1), r.gap.top),
     ];
     let beside = l.beside_mm as f64;
+    out.extend(covered(j, id, &[l.over_mm, l.under_mm, l.beside_mm]));
     let mut rows = Vec::new();
     for (f, gap) in &faces {
         let q = match f.rows(b, beside, tie, *gap) {
@@ -921,6 +992,7 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
     };
     let mut used = 1.0f64;
     let mut crack = 0.0f64;
+    let says = [s.bottom.as_ref(), s.top[0].as_ref(), s.top[1].as_ref()];
     let near = |x: f64| (x - from).min(to - x) < s.ties.zone_mm.0;
     let step = |x: f64| {
         if near(x) {
@@ -947,6 +1019,9 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
         let here = |x: f64| k == 0 || (x <= middle) == (k == 1);
         let mut all = rods(q, up);
         all.extend(rods(&rows[if up { 0 } else { 1 }], !up));
+        let says = says[k].map_or([0.0; 2], |u| [u.used.0, u.crack.0]);
+        let most = enough(says[0]);
+        let mut carried = most;
         let pulls = |a: &Act| if up { -a.m[0] } else { a.m[1] };
         for lasts in [false, true] {
             let acts = p.at.iter().zip(&p.strength).filter(|(x, _)| here(**x));
@@ -977,8 +1052,12 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
             let left = (1.0 - part * part).max(1e-6).sqrt();
             for n in a.n {
                 let holds = |k: f64| cells.holds(n * k / left, m * k / left, side * k / left);
-                used = used.min(carries(holds));
+                carried = carried.min(carries(most, holds));
             }
+        }
+        used = used.min(carried);
+        if carried > 1.0 / (1.0 + APART) {
+            out.extend(said(id, "strength", says[0], 1.0 / carried, SAID_MORE));
         }
         // The crack after long, of a section under a moment alone (8.2.15). What bends it aside
         // pulls at the bars of one side, and so at the one in the corner too.
@@ -991,7 +1070,11 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
         };
         let long = p.at.iter().zip(&p.long).filter(|(x, _)| here(**x));
         let m = long.flat_map(|(_, a)| a).map(both).fold(0.0f64, f64::max);
-        crack = crack.max(j.cracked(concrete, [b, h], q, m));
+        let opens = j.cracked(concrete, [b, h], q, m);
+        crack = crack.max(opens);
+        if opens <= 1.0 + 2.0 * APART {
+            out.extend(said(id, "crack", says[1], opens, said_crack(says[1])));
+        }
     }
     if 1.0 / used > 1.0 + APART {
         out.push(over(id, "strength", &t.strength, 1.0 / used));
@@ -1029,6 +1112,8 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
     }
     if shear > 1.0 + APART {
         out.push(over(id, "shear", &t.shear, shear));
+    } else {
+        out.extend(said(id, "shear", s.ties.used.0, shear, SAID));
     }
     if wide > 0 {
         out.push(broken(id, "step", &t.step, wide as f64, close));
@@ -1088,11 +1173,42 @@ pub(crate) fn judge<'a>(ctx: &CheckCtx<'a>, d: &'a Design) -> Option<Judge<'a>> 
         .design_rules
         .is_none_or(|r| r == &d.rules_hash && roof == ctx.roof_now);
     let known = ctx.forces.is_none() || roof == ctx.brought.map(|b| &b.roof);
+    // Every line has a support at both ends of each of its spans.
+    let whole = |l: &LineBars| l.supports.len() == l.spans.len() + 1;
+    let known = known && d.lines.iter().all(whole);
     (now.as_ref() == Some(&d.scheme_hash) && rules && known).then_some(Judge {
         model: ctx.model,
         norms,
         design: d,
     })
+}
+
+/// The stairs, the parapets and the floor on the ground that the design has nothing of.
+fn unlaid<'a>(p: &'a Project, d: &Design) -> Vec<&'a str> {
+    let stairs = p
+        .arch
+        .stairs
+        .iter()
+        .filter(|s| !d.flights.iter().any(|f| f.id == s.id));
+    let guards = p.arch.walls.iter().filter(|w| {
+        let known = d.parapets.iter().any(|q| q.id == w.id);
+        !known && sikkatu_model::terrace::parapet_of(p, w).is_some()
+    });
+    let mut out: Vec<&str> = stairs.map(|s| s.id.as_str()).collect();
+    out.extend(guards.map(|w| w.id.as_str()));
+    // A house on a raft walks on that one.
+    let s = &p.structure;
+    let raft = s.footings.iter().any(|f| f.kind == FootingKind::Raft);
+    let low = p.levels.iter().min_by_key(|l| l.elevation_mm.0);
+    out.extend(
+        low.filter(|l| {
+            let walked = p.arch.spaces.iter().any(|r| r.level == l.id);
+            let slab = s.slabs.iter().any(|q| q.level == l.id);
+            walked && !slab && !raft && !s.footings.is_empty() && d.ground.is_none()
+        })
+        .map(|l| l.id.as_str()),
+    );
+    out
 }
 
 fn issues(ctx: &CheckCtx, d: &Design) -> Vec<Issue> {
@@ -1139,10 +1255,11 @@ fn issues(ctx: &CheckCtx, d: &Design) -> Vec<Issue> {
     let rafts = s.footings.iter().filter(|f| f.kind == FootingKind::Raft);
     let bare = slabs.chain(rafts.map(|f| f.id.as_str()));
     let bare = bare.filter(|id| d.slab(id).is_none());
+    let bare = bare.chain(unlaid(ctx.model, d));
     out.extend(bare.map(|id| broken(id, "least", &t.least, 0.0, least)));
     // Where every bar has its place the check `bars` looks at them there.
-    let unlaid = ctx.rebar.is_none();
-    for w in unlaid.then(|| joints(ctx.model, d)).into_iter().flatten() {
+    let none = ctx.rebar.is_none();
+    for w in none.then(|| joints(ctx.model, d)).into_iter().flatten() {
         let text = t.joint.replace("{other}", &w.b);
         let mut issue = broken(&w.a, "joint", &text, 0.0, w.short);
         issue.ids.push(w.b);

@@ -11,6 +11,7 @@
 //! the application itself.
 
 pub mod bars;
+mod borne;
 pub mod brief;
 pub mod cad;
 pub mod cad_api;
@@ -29,6 +30,7 @@ pub mod input;
 pub mod joints;
 pub mod layout;
 pub mod mep;
+mod nets;
 pub mod norms;
 pub mod packs;
 mod parapets;
@@ -49,6 +51,7 @@ pub mod sun;
 mod terrace;
 pub mod vrf;
 pub mod walk;
+pub mod weighed;
 pub mod whole;
 
 pub use bars::{BarsCheck, BARS};
@@ -85,3 +88,4 @@ pub use suite::{
     Suite, SuiteRun, VerifyReport, BLOCKED_BY_SCHEMA,
 };
 pub use vrf::{VrfCheck, VRF};
+pub use weighed::{WeightsCheck, WEIGHTS};

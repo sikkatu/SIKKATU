@@ -22,6 +22,10 @@
       "reason": "no-loads"
     },
     {
+      "check": "weights",
+      "reason": "no-loads"
+    },
+    {
       "check": "results",
       "reason": "no-results"
     },

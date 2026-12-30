@@ -1,0 +1,11 @@
+{
+  "title": "the outline of a room crosses itself",
+  "house": "house-b",
+  "patch": {
+    "project.json": [
+      {"op": "replace", "path": "/arch/spaces/spc-7/contour", "value": [[3000, 11200], [6600, 14800], [6600, 11200], [3000, 14800]]}
+    ]
+  },
+  "expect_errors": ["contour-self-intersect"],
+  "expect_warnings": []
+}

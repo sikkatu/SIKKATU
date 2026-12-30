@@ -258,11 +258,65 @@ fn rise(r: &Roof, deep: f64) -> f64 {
     low.1 + (deep - low.0) * tangent(r.slope_deg)
 }
 
+/// A gable: where it goes from and to, and which way the roof lies behind it.
+struct End {
+    ends: [P2; 2],
+    inwards: P2,
+}
+
+impl End {
+    /// All of the sides in one line with `part`, one after another.
+    fn of(part: &Part, all: &[&Part]) -> End {
+        let on = |g: &&&Part, q: P2| g.ends.iter().any(|e| near(*e, q));
+        let other = |g: &Part, q: P2| g.ends[usize::from(near(g.ends[0], q))];
+        let far = |from: P2, to: P2| {
+            let (mut end, way) = (to, sub(to, from));
+            for _ in 0..all.len() {
+                let next = all.iter().filter(|g| on(g, end)).find(|g| {
+                    let on = sub(other(g, end), end);
+                    dot(on, way) > 0.0 && cross(on, way).abs() <= NEAR_MM * length(way)
+                });
+                let Some(next) = next else {
+                    break;
+                };
+                end = other(next, end);
+            }
+            end
+        };
+        let [a, b] = part.ends;
+        End {
+            ends: [far(b, a), far(a, b)],
+            inwards: part.out().map(|v| -v),
+        }
+    }
+
+    /// How deep a point is under the two slopes that meet over it, where it is nearer to the gable
+    /// than to the eaves of these: a hip would begin there, and nothing else says how high it is.
+    fn deep(&self, q: P2) -> Option<f64> {
+        let [a, b] = self.ends;
+        let way = sub(b, a);
+        let along = way.map(|v| v / length(way));
+        let (u, behind) = (dot(sub(q, a), along), dot(sub(q, a), self.inwards));
+        let deep = u.min(length(way) - u);
+        (-NEAR_MM <= behind && behind < deep).then_some(deep)
+    }
+
+    /// What of some eaves is on the side of the gable the roof lies on: what is in front of it are
+    /// the eaves of another wing.
+    fn behind(&self, [a, b]: [P2; 2]) -> Option<[P2; 2]> {
+        let far = |q: P2| dot(sub(q, self.ends[0]), self.inwards);
+        let back = |q: P2| {
+            let front = (-far(q)).max(0.0);
+            [0, 1].map(|k| q[k] + front * self.inwards[k])
+        };
+        (far(a).max(far(b)) >= -NEAR_MM).then(|| [back(a), back(b)])
+    }
+}
+
 /// Where a gable or a hip is not as high as its eaves and its angle make it, the worst of its
 /// corners and of the points of a lattice. Asked of a roof whose eaves run along x and along y.
 fn heights(r: &Roof, all: &[Face], parts: &[Part]) -> Option<Wrong> {
     const LATTICE: i64 = 13;
-    const FAR: f64 = 1e6;
     let outer: Vec<(&Part, [f64; 2])> = parts
         .iter()
         .filter(|p| p.across.is_none())
@@ -276,6 +330,7 @@ fn heights(r: &Roof, all: &[Face], parts: &[Part]) -> Option<Wrong> {
         .filter(|p| !hip && !level(p))
         .map(|p| p.0)
         .collect();
+    let gables: Vec<End> = gables.iter().map(|g| End::of(g, &gables)).collect();
     let mut eaves: Vec<[P2; 2]> = Vec::new();
     let mut low = f64::MAX;
     for (p, z) in outer.iter().filter(|p| hip || level(p)) {
@@ -284,26 +339,26 @@ fn heights(r: &Roof, all: &[Face], parts: &[Part]) -> Option<Wrong> {
             return None;
         }
         low = low.min(z[0]).min(z[1]);
-        // Where a gable begins the eaves go on as if the roof did.
-        let way = way.map(|v| v / p.long());
-        let on = |q: P2| gables.iter().any(|g| g.ends.iter().any(|e| near(*e, q)));
-        let far = [-1.0, 1.0].map(|s| s * FAR);
-        let end = |k: usize| {
-            let (q, far) = (p.ends[k], if on(p.ends[k]) { far[k] } else { 0.0 });
-            [q[0] + far * way[0], q[1] + far * way[1]]
-        };
-        eaves.push([end(0), end(1)]);
+        eaves.push(p.ends);
     }
     if eaves.is_empty() {
         return None;
     }
-    // Half the side of the largest square round a point that reaches no eaves.
+    // Half the side of the largest square round a point that reaches no eaves. Beside a gable the
+    // slopes go on past it, and the square is held by them and by the eaves behind it.
     let deep = |q: P2| {
-        let to = |[a, b]: &[P2; 2]| {
+        let beside = || gables.iter().filter(|g| g.deep(q).is_some());
+        let to = |e: &[P2; 2]| {
+            let [a, b] = beside().try_fold(*e, |e, g| g.behind(e))?;
             let off = |k: usize| (a[k].min(b[k]) - q[k]).max(q[k] - a[k].max(b[k])).max(0.0);
-            off(0).max(off(1))
+            Some(off(0).max(off(1)))
         };
-        eaves.iter().map(to).fold(f64::MAX, f64::min)
+        let ends = gables.iter().filter_map(|g| g.deep(q));
+        eaves
+            .iter()
+            .filter_map(to)
+            .chain(ends)
+            .fold(f64::MAX, f64::min)
     };
     let mut points: Vec<P2> = Vec::new();
     let corners = || all.iter().flat_map(|f| f.ring.iter().map(|q| flat(*q)));
