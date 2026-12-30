@@ -1,24 +1,24 @@
-# ci on main: failure
+# ci on main: success
 
-- commit: `d3ac0fc6691d3a7f66b2f315e7623a89cf297bbe` Project status: PR 6.4 completed, the drawings of a house
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52621199961 (attempt 1, event push)
-- written: 2026-12-29T22:14:36Z
+- commit: `37695a192b496242600a5d49d4b4522f2d6f5da2` Project status: PR 5.8 completed, phase 5 with it
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52686033612 (attempt 1, event push)
+- written: 2026-12-30T06:10:34Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| test | failure | 24.6 | 8. cargo test --workspace |
-| cad-lib (ubuntu-latest) | success | 7.6 |  |
-| spike-suanpan | success | 1.4 |  |
-| chain (ubuntu-latest, amd64) | success | 15.6 |  |
-| spike-operit | success | 0.4 |  |
-| advisories | success | 0.5 |  |
-| deny | success | 0.3 |  |
-| spike-dxf | success | 8.8 |  |
-| spike-ifc | success | 0.9 |  |
-| arm64 | failure | 11.9 | 5. the geometry, the checks, the brief, the generator, the frame, its loads, analysis and bars, the sheets, IFC, the makers' documents, the cooling loads |
-| cad-lib (ubuntu-22.04-arm) | success | 9.2 |  |
-| spike-geopdf | success | 4.9 |  |
-| chain (ubuntu-22.04-arm, arm64) | success | 13.3 |  |
+| spike-operit | success | 0.5 |  |
+| spike-ifc | success | 0.6 |  |
+| cad-lib (ubuntu-latest) | success | 8.7 |  |
+| test | success | 49.1 |  |
+| spike-dxf | success | 8.4 |  |
+| spike-geopdf | success | 3.6 |  |
+| advisories | success | 0.3 |  |
+| spike-suanpan | success | 1.1 |  |
+| chain (ubuntu-22.04-arm, arm64) | success | 16.6 |  |
+| chain (ubuntu-latest, amd64) | success | 20.7 |  |
+| arm64 | success | 22 |  |
+| deny | success | 0.4 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 8.6 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
